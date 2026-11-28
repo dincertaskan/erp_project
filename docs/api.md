@@ -91,7 +91,7 @@ Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipari
 
 ### Stok sayımı
 
-Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İptal). Açık sayıma ürün başına sayılan miktar girilir; stok ancak sayım tamamlanınca değişir. Tamamlanırken her satırın farkı (sayılan − o anki sistem stoğu) `count_in` ya da `count_out` hareketiyle, "Sayım düzeltmesi #<sayım no>" açıklamasıyla stoğa işlenir; farkı 0 olan satır hareket yazmaz. Satırlarda sistem stoğu (`system_qty`), sayılan miktar (`counted_qty`), fark (`difference`), giriş zamanı (`counted_at`) ve yazılan hareket (`movement_id`) saklanır. Açık sayımda `system_qty` ve `difference` ürünün güncel stoğuna göre hesaplanır. Tamamlanma `audit_logs`'a `stock_count_completed` olayı olarak yazılır.
+Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İptal). Açık sayıma ürün başına sayılan miktar girilir; stok ancak sayım tamamlanınca değişir. Stok sipariş onayında düşülür ama ürün raftan kargoda çıkar; bu yüzden rafta beklenen miktar (`expected_qty`) sistem stoğu (`system_qty`) ile Hazırlanıyor durumundaki uygulama siparişlerindeki miktarın (`reserved_qty`) toplamıdır. Kargolanmış siparişler ve Olist'ten aktarılan siparişler dahil edilmez. Tamamlanırken her satırın farkı (`difference` = sayılan − beklenen) `count_in` ya da `count_out` hareketiyle, "Sayım düzeltmesi #<sayım no>" açıklamasıyla stoğa işlenir; yeni stok sayılan − `reserved_qty` olur. Farkı 0 olan satır hareket yazmaz. Bir üründe sayılan miktar `reserved_qty`'den azsa sayım tamamlanmaz (`STOCK_COUNT_BELOW_RESERVED`, `details` içinde `product_id`, `sku`, `name`, `counted`, `reserved`). Satırlarda `system_qty`, `reserved_qty`, sayılan miktar (`counted_qty`), `difference`, giriş zamanı (`counted_at`) ve yazılan hareket (`movement_id`) saklanır. Açık sayımda bu değerler güncel stok ve siparişlere göre hesaplanır. Tamamlanma `audit_logs`'a `stock_count_completed` olayı olarak yazılır.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
@@ -100,7 +100,7 @@ Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İp
 | GET | `/stock/counts/{count_id}` | Personel | Sayım ve satırları | |
 | PUT | `/stock/counts/{count_id}/lines` | Personel | Ürünün sayılan miktarını girer (`product_id`, `counted_qty` ≥ 0); ürün sayımda varsa günceller | `STOCK_COUNT_CLOSED` (409), `PRODUCT_INACTIVE` (400) |
 | DELETE | `/stock/counts/{count_id}/lines/{product_id}` | Personel | Ürünü açık sayımdan çıkarır | `STOCK_COUNT_CLOSED` (409) |
-| POST | `/stock/counts/{count_id}/complete` | Personel | Farkları stoğa işler ve sayımı kapatır | `STOCK_COUNT_EMPTY` (400), `STOCK_COUNT_CLOSED` (409), `STOCK_CONFLICT` (409) |
+| POST | `/stock/counts/{count_id}/complete` | Personel | Farkları stoğa işler ve sayımı kapatır | `STOCK_COUNT_EMPTY` (400), `STOCK_COUNT_BELOW_RESERVED` (409), `STOCK_COUNT_CLOSED` (409), `STOCK_CONFLICT` (409) |
 | POST | `/stock/counts/{count_id}/cancel` | Personel | Açık sayımı stoğa dokunmadan kapatır | `STOCK_COUNT_CLOSED` (409) |
 
 ## Siparişler

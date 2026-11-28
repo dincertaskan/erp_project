@@ -128,8 +128,10 @@ Raftaki miktarı sistemdeki stokla karşılaştırmak için sayım yapın.
 
 1. "STOK" grubundan "Stok Sayımı" sayfasını açın ve "Yeni Sayım" butonuna basın. İsterseniz bir not yazın (ör. "A rafı") ve "Sayımı Başlat" ile devam edin.
 2. "Sayılan Miktarı Gir" alanında ürünü adı ya da SKU'su ile bulun, raftaki miktarı yazıp "Ekle" butonuna basın. Aynı ürünü yeniden seçerseniz miktarı güncellenir.
-3. Tabloda her ürünün "Sistem Stoğu", "Sayılan" ve "Fark" değerleri görünür: fazla "+3" yeşil, eksik "−4" kırmızı gösterilir. Sayılan miktarı tablodan da düzeltebilir, ürünü çöp kutusu simgesiyle sayımdan çıkarabilirsiniz.
-4. Bitince "Sayımı Tamamla" butonuna basın ve pencereyi onaylayın. Farklar tamamlanma anındaki stoğa göre hesaplanır ve "Sayım düzeltmesi" açıklamasıyla stoğa işlenir; farkı olmayan ürünlerde hareket yazılmaz.
+3. Tabloda her ürünün "Sistem Stoğu", "Hazırlanan Siparişlerde", "Beklenen", "Sayılan" ve "Fark" değerleri görünür. Onaylanan siparişin stoğu hemen düşülür ama ürün kargoya verilene kadar raftadır; bu yüzden rafta beklenen miktar sistem stoğu ile hazırlanan siparişlerdeki miktarın toplamıdır. Fark, sayılan ile beklenen arasındadır: fazla "+3" yeşil, eksik "−4" kırmızı gösterilir. Sayılan miktarı tablodan da düzeltebilir, ürünü çöp kutusu simgesiyle sayımdan çıkarabilirsiniz.
+4. Bitince "Sayımı Tamamla" butonuna basın ve pencereyi onaylayın. Farklar tamamlanma anındaki beklenen miktara göre hesaplanır ve "Sayım düzeltmesi" açıklamasıyla stoğa işlenir; farkı olmayan ürünlerde hareket yazılmaz.
+
+Bir üründe sayılan miktar hazırlanan siparişlerin ihtiyacından azsa sayım tamamlanmaz ve hangi ürünlerin eksik olduğu gösterilir. Bu durumda rafı yeniden sayın ya da ilgili siparişleri kontrol edin.
 
 Sayım açıkken stok değişmez. Tamamlanan sayım değiştirilemez; vazgeçerseniz "Sayımı İptal Et" ile sayımı stoğa dokunmadan kapatın. Sayımdan doğan hareketler "Stok Hareketleri" sayfasında "Sayım Fazlası" ya da "Sayım Eksiği" türüyle görünür.
 
