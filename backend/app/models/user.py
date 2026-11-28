@@ -56,7 +56,8 @@ class Customer(TimestampMixin, Base):
 
 
 class LoginAttempt(Base):
-    """Hatalı giriş denemesi. Giriş sınırı (app.services.login_throttle) e-posta ve IP başına bunları sayar.
+    """Hatalı giriş denemesi. Giriş sınırı (app.services.login_throttle) (e-posta, IP) çifti, e-posta ve IP başına
+    bunları sayar.
 
     Sayaç veritabanında tutulduğu için uygulama yeniden başlayınca korunur ve tüm uvicorn süreçleri aynı sayacı görür.
     Pencereden eski kayıtlar yeni deneme yazılırken silinir.
@@ -66,6 +67,8 @@ class LoginAttempt(Base):
     __table_args__ = (
         Index("ix_login_attempts_email_created_at", "email", "created_at"),
         Index("ix_login_attempts_ip_address_created_at", "ip_address", "created_at"),
+        # Pencereden eski kayıtları silen sorgu için
+        Index("ix_login_attempts_created_at", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
