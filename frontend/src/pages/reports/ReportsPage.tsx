@@ -13,6 +13,7 @@ import { ReportError } from './ReportError';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
 import { StockReportTab } from './StockReportTab';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { useTheme } from '@/hooks/useTheme';
 
 type GroupBy = 'day' | 'week' | 'month' | 'product' | 'category';
 
@@ -56,6 +57,10 @@ const money = (value: string) => <span className="tabular-nums">{formatCurrency(
 /** E-25 Raporlar: satış, stok ve sipariş raporları. Ciro onaylanmış ve iptal edilmemiş siparişlerden hesaplanır. */
 export function ReportsPage() {
   usePageTitle('Raporlar');
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const chartColor = isDark ? '#93C5FD' : colors.primary;
+  const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
   const { message } = App.useApp();
   const { data: categories = [] } = useCategories();
   const [draft, setDraft] = useState<ReportFilters>(() => ({ range: defaultRange(), groupBy: 'day' }));
@@ -152,10 +157,18 @@ export function ReportsPage() {
             yField="revenue"
             height={220}
             autoFit
-            style={{ fill: colors.primary, radiusTopLeft: 4, radiusTopRight: 4, maxWidth: 32 }}
+            style={{ fill: chartColor, radiusTopLeft: 4, radiusTopRight: 4, maxWidth: 32 }}
             axis={{
-              x: { labelAutoRotate: false, tickFilter: (_: unknown, i: number) => rows.length <= 12 || i % 5 === 0 },
-              y: { labelFormatter: (v: number) => formatCurrency(v).replace(',00', ''), gridStrokeOpacity: 0.4 },
+              x: {
+                labelFill: labelColor,
+                labelAutoRotate: false,
+                tickFilter: (_: unknown, i: number) => rows.length <= 12 || i % 5 === 0,
+              },
+              y: {
+                labelFill: labelColor,
+                labelFormatter: (v: number) => formatCurrency(v).replace(',00', ''),
+                gridStrokeOpacity: 0.4,
+              },
             }}
             tooltip={{ items: [{ channel: 'y', name: 'Ciro', valueFormatter: (v: number) => formatCurrency(v) }] }}
           />

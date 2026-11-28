@@ -15,7 +15,6 @@ import { ActiveTag, RoleTag } from '@/components/StatusTag';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { roleLabels, type UserRole } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
-import { colors } from '@/theme';
 import { ActionLink } from '@/components/ActionLink';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -29,7 +28,7 @@ interface UserFilters {
 
 const SELF_HINT = 'Kendi hesabınızda bu işlem yapılamaz.';
 // Kendi hesabındaki işlemler: ipucu klavyeyle de okunabilsin diye odaklanabilir, metin AA kontrastında.
-const disabledActionStyle = { color: colors.textSubtle, cursor: 'not-allowed' } as const;
+const disabledActionStyle = { color: 'var(--c-text-subtle)', cursor: 'not-allowed' } as const;
 
 /** E-26 Kullanıcılar (yalnızca yönetici). Personel hesapları kayıt + rol atama ile oluşur (karar 10). */
 export function UsersPage() {

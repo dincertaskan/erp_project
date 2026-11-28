@@ -49,7 +49,7 @@ export function CriticalStockPage() {
       align: 'right',
       width: 110,
       render: (_, row) => (
-        <strong className="tabular-nums" style={{ color: '#DC2626' }}>
+        <strong className="tabular-nums" style={{ color: 'var(--c-danger)' }}>
           {formatNumber(row.stock)}
         </strong>
       ),

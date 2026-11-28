@@ -169,7 +169,7 @@ export function DashboardPage() {
                   title="Kritik Stoktaki Ürün"
                   value={s?.critical_stock_count ?? '–'}
                   groupSeparator="."
-                  valueStyle={s?.critical_stock_count ? { color: '#DC2626' } : undefined}
+                  valueStyle={s?.critical_stock_count ? { color: 'var(--c-danger)' } : undefined}
                 />
                 <Typography.Text type="secondary">Kritik stoka git</Typography.Text>
               </Card>
@@ -246,7 +246,7 @@ export function DashboardPage() {
                 />
               ) : critical.data && critical.data.length === 0 ? (
                 <Space>
-                  <CheckCircleOutlined style={{ color: '#059669' }} />
+                  <CheckCircleOutlined style={{ color: 'var(--c-success)' }} />
                   <Typography.Text>Kritik stokta ürün yok.</Typography.Text>
                 </Space>
               ) : (
