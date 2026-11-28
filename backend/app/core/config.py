@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     # Her kayıt bcrypt yüzünden yaklaşık 250 ms CPU harcar; betikle toplu hesap açılmasını önler.
     REGISTER_RATE_LIMIT: int = Field(5, ge=1)
     REGISTER_RATE_WINDOW_MINUTES: int = Field(10, ge=1)
+    # Başarısız ve engellenen giriş denetim kayıtları bu kadar gün saklanır; eskileri yeni hatalı denemede silinir.
+    AUDIT_LOGIN_FAILED_RETENTION_DAYS: int = Field(90, ge=1)
 
     @field_validator("DATABASE_URL")
     @classmethod

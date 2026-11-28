@@ -9,7 +9,8 @@ export type AuditEvent =
   | 'customer_status_changed'
   | 'product_price_changed'
   | 'order_cancelled'
-  | 'login_failed';
+  | 'login_failed'
+  | 'login_throttled';
 
 export const roleLabels: Record<UserRole, string> = {
   admin: 'Yönetici',
@@ -45,6 +46,7 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   product_price_changed: 'Fiyat Değişikliği',
   order_cancelled: 'Sipariş İptali',
   login_failed: 'Başarısız Giriş',
+  login_throttled: 'Engellenen Giriş',
 };
 
 export const stockStatusLabels: Record<StockStatus, string> = {
