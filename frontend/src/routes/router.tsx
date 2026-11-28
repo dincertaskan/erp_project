@@ -56,7 +56,7 @@ const appRoutes: RouteObject[] = [
     ),
     children: [
       // Yazdırılabilir toplama listesi menüsüz açılır (PBI-56).
-      { path: '/orders/pick-list', lazy: lazyPage(adminPages, 'PickListPage') },
+      { path: '/orders/pick-list', element: lazyPage(loadAdminPages, 'PickListPage') },
       {
         element: lazyPage(loadAdminPages, 'AdminLayout'),
         children: [
