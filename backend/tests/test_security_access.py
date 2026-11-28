@@ -79,6 +79,13 @@ def test_route_inventory_is_complete():
     assert len(PROTECTED) > 40
 
 
+def test_bulk_warehouse_routes_are_open_to_staff_only():
+    roles = {(m, p): r for m, p, r in ENDPOINTS}
+    staff = frozenset({UserRole.ADMIN, UserRole.WAREHOUSE})
+    assert roles[("POST", "/orders/pick-list")] == staff
+    assert roles[("POST", "/orders/bulk-ship")] == staff
+
+
 @pytest.mark.parametrize(("method", "path", "roles"), PROTECTED, ids=_ids(PROTECTED))
 def test_protected_routes_require_token(client, method, path, roles):
     response = client.request(method, path)

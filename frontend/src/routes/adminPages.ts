@@ -7,6 +7,7 @@ export { CustomersPage } from '@/pages/customers/CustomersPage';
 export { NewOrderPage } from '@/pages/orders/NewOrderPage';
 export { OrderDetailPage } from '@/pages/orders/OrderDetailPage';
 export { OrdersPage } from '@/pages/orders/OrdersPage';
+export { PickListPage } from '@/pages/orders/PickListPage';
 export { ProductDetailPage } from '@/pages/products/ProductDetailPage';
 export { ProductsPage } from '@/pages/products/ProductsPage';
 export { CriticalStockPage } from '@/pages/stock/CriticalStockPage';
