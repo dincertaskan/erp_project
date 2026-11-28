@@ -1,5 +1,7 @@
 # Kullanıcı Kılavuzu
 
+Ekran görüntüleri demo verisi güncellendikten sonra yenilenecek.
+
 Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
 Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle demo verisi üzerinden alınmıştır; tutar ve adetler ortama göre farklı olabilir.
@@ -8,12 +10,19 @@ Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın
 
 ## Ortak işlemler
 
+### Ekran düzeni
+
+- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
+- **Dar ekranda (telefon, tablet):** sol menü gizlenir. Sol üstteki "Menüyü aç" düğmesi (üç çizgi simgesi) aynı menüyü soldan açılan bir panelde gösterir; bir sayfa seçilince panel kapanır.
+- **Mağaza (Müşteri):** sol menü yoktur. Üst çubukta "Ürünler" ve "Siparişlerim" bağlantıları, sepet simgesi ve kullanıcı düğmesi bulunur.
+- **Kullanıcı düğmesi:** sağ üstte adınızın baş harflerini gösteren yuvarlak simge, adınız ve rolünüzdür (dar ekranda yalnızca baş harfler görünür). Tıklayınca "Profilim", "Şifre Değiştir" ve "Çıkış Yap" seçenekleri açılır.
+
 ### Giriş ve çıkış
 
 1. Uygulama adresini açın (yerelde http://localhost:5173). "Hesabınıza giriş yapın" ekranı gelir.
 2. "E-posta" ve "Şifre" alanlarını doldurup "Giriş Yap" butonuna basın.
-3. Rolünüze göre açılış sayfasına yönlendirilirsiniz: Müşteri mağazaya, Depo Personeli ve Yönetici yönetim paneline.
-4. Çıkmak için sağ üstteki kullanıcı menüsünden "Çıkış Yap" seçin. Çıkış, hesabınızın açık olduğu tüm cihazlardaki oturumları kapatır.
+3. Rolünüze göre açılış sayfasına yönlendirilirsiniz: Müşteri mağazadaki "Ürünler" sayfasına, Depo Personeli "Stok İşlemleri" sayfasına, Yönetici "Genel Bakış" sayfasına.
+4. Çıkmak için sağ üstteki kullanıcı düğmesine tıklayıp "Çıkış Yap" seçin. Çıkış, hesabınızın açık olduğu tüm cihazlardaki oturumları kapatır; diğer cihazlarda bir sonraki işlemde giriş ekranına dönülür.
 
 Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir ve kaç dakika sonra tekrar denenebileceği gösterilir. Oturum süresi dolduğunda "Oturumunuzun süresi doldu" uyarısıyla giriş ekranına dönülür.
 
@@ -21,14 +30,14 @@ Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir 
 
 ### Profil ve şifre
 
-- Kullanıcı menüsünden "Profilim" ile "Kişisel Bilgiler" (ad soyad; müşteride ayrıca telefon, firma, şehir ve teslimat adresi) güncellenir ve "Kaydet" ile saklanır.
+- Kullanıcı düğmesinden "Profilim" ile "Kişisel Bilgiler" (ad soyad; müşteride ayrıca telefon, firma, şehir ve teslimat adresi) güncellenir ve "Kaydet" ile saklanır.
 - "Şifre Değiştir" ekranında "Mevcut Şifre", "Yeni Şifre" ve "Yeni Şifre Tekrarı" girilip "Şifreyi Güncelle" butonuna basılır. Kullandığınız cihazda oturumunuz sürer; diğer cihazlardaki oturumlarınız kapatılır.
 
 ![Profil ekranı](images/42-profil.jpg)
 
 ## Müşteri
 
-Üst menü: "Ürünler" (katalog), "Siparişlerim" ve "Sepet".
+Üst çubuk: "Ürünler" (katalog), "Siparişlerim" ve sepet simgesi. Sepetteki ürün sayısı simgenin üzerinde rozetle gösterilir.
 
 ### Kayıt olma
 
@@ -46,7 +55,7 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 - Katalogda "Ürün ara" kutusuyla arama yapılır.
 - "Filtrele" bölümünde "Kategoriler", "Fiyat Aralığı" ve "Yalnızca stokta olanlar" seçenekleri vardır; "Filtreleri Temizle" tüm filtreleri kaldırır.
 - "Sıralama" listesi: "Önerilen", "En yeni", "Fiyat (artan)", "Fiyat (azalan)", "Ada göre".
-- Ürün kartında stok durumu "Stok Sınırında" ya da "Stokta Yok" etiketiyle gösterilir.
+- Ürün kartında stok durumu "Stokta", "Son 3 ürün" gibi az kalan adet ya da "Stokta Yok" olarak yazılır. Stokta olmayan ürün sepete eklenemez; ürün detayında buton "Stokta Yok" olur. Sepetteki adet mevcut stoğa ulaştıysa kart butonu "Stok Sınırında" olarak görünür.
 
 ![Ürün kataloğu](images/10-musteri-katalog.jpg)
 
@@ -75,11 +84,11 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ## Depo Personeli
 
-Sol menü: "Ürünler", "Stok" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok") ve "Siparişler". Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
+Sol menü grupları: "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
 
 ### Stok girişi ve çıkışı
 
-1. "Stok" menüsünden "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
+1. "STOK" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
 2. Ürünü "Ürün adı veya SKU ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
 3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok İşlemi" penceresi açılır.
 4. "İşlem Türü" ve "Miktar" alanlarını doldurun. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
@@ -124,18 +133,28 @@ Depo personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
 ## Yönetici
 
-Sol menü: "Dashboard", "Ürünler", "Kategoriler", "Stok", "Siparişler", "Müşteriler", "Raporlar" ve "Kullanıcılar". Yönetici, depo personelinin yapabildiği tüm stok işlemlerini de yapabilir.
+Sol menü grupları:
 
-### Dashboard
+| Grup | Sayfalar |
+|---|---|
+| GENEL | "Genel Bakış", "Raporlar" |
+| KATALOG | "Ürünler", "Kategoriler" |
+| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok" |
+| SATIŞ | "Siparişler", "Müşteriler" |
+| YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
 
-"Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
+Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin yapabildiği tüm stok işlemlerini de yapabilir.
+
+### Genel Bakış
+
+"GENEL" grubundaki "Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
 
 ![Genel bakış](images/30-yonetici-dashboard.jpg)
 
 ### Ürün ve kategori yönetimi
 
 - "Kategoriler" sayfasında "Yeni Kategori" ile kategori eklenir; satırdaki "Düzenle" ve "Pasife Al" / "Aktifleştir" ile güncellenir. Pasif kategoriye yeni ürün eklenemez.
-- "Ürünler" sayfasında "Yeni Ürün" ile ürün eklenir. Kategori seçilince "SKU (Ürün Kodu)" önerilir; boş bırakılırsa otomatik üretilir. "Başlangıç Stoku" yalnızca eklemede girilir, sonraki değişiklikler stok işlemleriyle yapılır.
+- "Ürünler" sayfasında "Yeni Ürün" ile ürün eklenir. Kategori seçilince "SKU (Ürün Kodu)" önerilir; boş bırakılırsa otomatik üretilir. Başlangıç stoğu yalnızca ürün eklenirken girilir, sonraki değişiklikler stok işlemleriyle yapılır.
 - Pasife alınan ürünler müşteri kataloğunda görünmez ve siparişe eklenemez.
 
 ![Ürün listesi](images/31-yonetici-urunler.jpg)
@@ -214,7 +233,7 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 
 ### İşlem geçmişi
 
-"Yönetim" menüsündeki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali ve başarısız giriş denemeleri.
+"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali ve başarısız giriş denemeleri.
 
 1. Sayfa son 7 günün kayıtlarıyla açılır, en yeni kayıt en üsttedir.
 2. "Tarih" aralığı, "Olay" (birden fazla seçilebilir) ve "Kullanıcı" (işlemi yapan kişi, ada ya da e-postaya göre aranır) ile süzüp "Filtrele" butonuna basın.
