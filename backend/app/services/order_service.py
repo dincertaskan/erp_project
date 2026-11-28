@@ -28,12 +28,13 @@ from app.schemas.order import (
     OrderPage,
     Shortage,
 )
-from app.services import audit
+from app.services import audit, customer_stats
 from app.services.order_builder import build_order
 from app.services.stock_ledger import (
     InsufficientStockError,
     apply_movement,
     commit_stock_changes,
+    flush_stock_changes,
     lock_products,
     shortage,
     with_retry,
@@ -237,6 +238,9 @@ class OrderService:
         order.history.append(
             OrderStatusHistory(from_status=previous, to_status=transition.target, changed_by_id=actor.id)
         )
+        # Stok yazmaları önce gönderilir: iyimser moddaki çakışma yeniden denenebilir hataya dönüşsün.
+        flush_stock_changes(self.db)
+        customer_stats.refresh(self.db, order.customer_id)
         commit_stock_changes(self.db)
 
     def _deduct_stock(self, actor: User, order: Order) -> None:

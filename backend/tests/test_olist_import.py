@@ -28,6 +28,7 @@ from app.olist.importer import (
     settle_future_events,
 )
 from app.schemas.dashboard import Granularity
+from app.services import customer_stats
 from app.services.dashboard_service import DashboardService
 
 NOW = datetime(2026, 11, 28, 12, 0, tzinfo=clock.BUSINESS_TZ)
@@ -367,3 +368,30 @@ def test_cancelled_order_ignores_future_event_dates(db, olist_dir):
     assert order.approved_at is None
     assert order.cancelled_at == order.created_at
     assert order.cancelled_at <= NOW
+
+
+def customer_stat_columns(db) -> dict:
+    db.expire_all()
+    return {
+        c.external_id: (c.order_count, c.revenue_order_count, c.total_spent, c.last_order_at)
+        for c in db.scalars(select(Customer).where(Customer.source == RecordSource.OLIST))
+    }
+
+
+def test_import_fills_customer_stats_with_the_app_rule(db, olist_dir):
+    importer = OlistImporter(db, olist_dir, log=lambda _: None)
+    importer.load()
+    imported = customer_stat_columns(db)
+    orders = olist_orders(db)
+
+    # u1: o1 (tamamlandı) ve o3 (kargolandı) ciroya girer; u2: yalnızca iptal edilen o2.
+    assert imported["u1"][:3] == (2, 2, orders["o1"].total_amount + orders["o3"].total_amount)
+    assert imported["u1"][3] == max(orders["o1"].created_at, orders["o3"].created_at)
+    assert imported["u2"] == (1, 0, Decimal("0.00"), orders["o2"].created_at)
+    for customer_id in db.scalars(select(Customer.id).where(Customer.source == RecordSource.OLIST)).all():
+        customer_stats.refresh(db, customer_id)
+    assert customer_stat_columns(db) == imported
+
+    importer.reset(Summary())
+    importer.load()
+    assert customer_stat_columns(db) == imported

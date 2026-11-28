@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 
 from app.models import Customer, Order, OrderItem, OrderStatus, PaymentMethod, RecordSource
+from app.services import customer_stats
 from tests.conftest import auth_headers
 
 
@@ -44,6 +45,8 @@ def make_order(db, make_product):
         order.items.append(OrderItem(product=product, quantity=1, unit_price=Decimal(total), line_total=Decimal(total)))
         db.add(order)
         db.flush()
+        # Sipariş servisi atlanarak eklendiği için istatistikler servisin çağırdığı yerden güncellenir.
+        customer_stats.refresh(db, customer.id)
         return order
 
     return factory
@@ -81,13 +84,13 @@ def test_list_shows_order_stats_with_revenue_rule(client, admin, make_customer, 
     assert first["total_spent"] == "150.00"  # bekleyen ve iptal edilen sayılmaz
     assert first["last_order_at"] is not None
     no_orders = next(c for c in body["items"] if c["full_name"] == "Siparişsiz")
-    assert (no_orders["order_count"], no_orders["total_spent"], no_orders["last_order_at"]) == (0, "0", None)
+    assert (no_orders["order_count"], no_orders["total_spent"], no_orders["last_order_at"]) == (0, "0.00", None)
 
     # Ada göre sıralamada istatistikler yalnızca sayfadaki müşteriler için toplanır; sonuç aynı olmalı.
     by_name = client.get("/customers", headers=auth_headers(admin), params={"sort": "full_name"}).json()
     stats = {c["full_name"]: (c["order_count"], c["total_spent"], c["last_order_at"]) for c in by_name["items"]}
     assert stats["Alıcı"] == (first["order_count"], first["total_spent"], first["last_order_at"])
-    assert stats["Siparişsiz"] == (0, "0", None)
+    assert stats["Siparişsiz"] == (0, "0.00", None)
 
 
 def test_list_filters(client, admin, customer, make_customer):
@@ -144,7 +147,7 @@ def test_admin_creates_customer_without_account(client, admin):
     assert body["stats"] == {
         "order_count": 0,
         "revenue_order_count": 0,
-        "total_spent": "0",
+        "total_spent": "0.00",
         "average_basket": "0",
         "last_order_at": None,
     }
