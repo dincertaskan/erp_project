@@ -24,7 +24,7 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 
 ```bash
 cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
-docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular
+docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
 docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed
 ```
 
@@ -127,7 +127,7 @@ docker compose --profile test run --rm --build backend-test               # bağ
 
 `backend/tests/test_scenarios.py` API düzeyinde senaryo testleridir: bir kullanıcının işini baştan sona HTTP çağrılarıyla yürütür, tarayıcı kullanmaz.
 
-Yerel sanal ortamda ve önyüzde:
+Yerel sanal ortamda ve önyüzde (Windows'ta `TEST_DATABASE_URL` içinde `localhost` yerine `127.0.0.1` yazın; `localhost` önce IPv6'ya çözülüp bağlantıları geciktirdiği için eşzamanlılık testleri zaman aşımına düşebilir):
 
 ```bash
 cd backend
@@ -164,6 +164,8 @@ CI'da arka uç kapsamı `--cov-fail-under`, önyüz kapsamı `vite.config.ts` i�
 docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend python -m app.seed   # isteğe bağlı demo verisi
 ```
+
+Üretimde göçler arka uç açılırken değil, ayrı bir adımda uygulanır: tek seferlik `migrate` servisi (aynı arka uç imajı) `alembic upgrade head` çalıştırıp çıkar, arka uç ancak bu adım başarıyla bitince başlar. Böylece birden fazla arka uç kopyası ya da worker göçleri aynı anda uygulamaya çalışmaz. Göç başarısız olursa arka uç açılmaz; hata `docker compose -f docker-compose.prod.yml logs migrate` ile görülür, düzeltmeden sonra `docker compose -f docker-compose.prod.yml run --rm migrate` ile adım yeniden çalıştırılabilir. Geliştirme compose'u ise kolaylık için `RUN_MIGRATIONS=1` ile göçleri arka uç açılışında uygular; bu değişken üretimde tanımlı değildir.
 
 - Uygulama: http://sunucu-adresi (`HTTP_PORT`, varsayılan 80)
 - `POSTGRES_PASSWORD` ve `SECRET_KEY` tanımlı değilse compose başlamaz.

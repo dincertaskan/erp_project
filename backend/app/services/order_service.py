@@ -33,12 +33,13 @@ from app.schemas.order import (
     PickList,
     Shortage,
 )
-from app.services import audit
+from app.services import audit, customer_stats
 from app.services.order_builder import build_order
 from app.services.stock_ledger import (
     InsufficientStockError,
     apply_movement,
     commit_stock_changes,
+    flush_stock_changes,
     lock_products,
     shortage,
     with_retry,
@@ -219,6 +220,9 @@ class OrderService:
         if action not in allowed_actions(order, actor.role):
             raise ConflictError("Sipariş bu durumdayken bu işlem yapılamaz.", code="INVALID_TRANSITION")
         self._apply(actor, order, action)
+        # Stok yazmaları önce gönderilir: iyimser moddaki çakışma yeniden denenebilir hataya dönüşsün.
+        flush_stock_changes(self.db)
+        customer_stats.refresh(self.db, order.customer_id)
         commit_stock_changes(self.db)
 
     def _apply(self, actor: User, order: Order, action: OrderAction) -> None:

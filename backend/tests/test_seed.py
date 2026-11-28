@@ -86,6 +86,12 @@ def test_seed_with_orders_is_idempotent(db):
     movements = db.scalar(select(func.count()).select_from(StockMovement))
 
     assert result["orders_created"] == len(SAMPLE_ORDERS) == first
+    customer = db.scalar(select(Customer).where(Customer.email == "musteri@example.com"))
+    db.refresh(customer)
+    assert customer.order_count == first
+    revenue = [o for o in db.scalars(select(Order)) if o.status in APPROVED_STATUSES]
+    assert customer.revenue_order_count == len(revenue)
+    assert customer.total_spent == sum(o.total_amount for o in revenue)
     assert seed(db, PASSWORD, with_orders=True)["orders_created"] == 0
     assert order_count(db) == first
     assert db.scalar(select(func.count()).select_from(StockMovement)) == movements
@@ -204,6 +210,9 @@ def test_cleanup_pilot_removes_only_pilot_data(db):
     assert db.scalar(select(Category).where(Category.name == "Deney 1")) is None
     assert db.get(Order, real.id) is not None
     assert db.scalar(select(func.count()).select_from(StockMovement).where(StockMovement.order_id == real.id)) == 1
+    # Silinen pilot siparişler müşteri istatistiklerinden de düşer.
+    db.refresh(customer)
+    assert (customer.order_count, customer.revenue_order_count, customer.total_spent) == (1, 1, Decimal("10.00"))
 
 
 def test_seed_does_not_cleanup_pilot_by_default(db):

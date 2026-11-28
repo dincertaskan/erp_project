@@ -1,6 +1,7 @@
 from datetime import datetime
+from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base, TimestampMixin
@@ -51,8 +52,21 @@ class Customer(TimestampMixin, Base):
     # Kodun kendisi saklanmaz, yalnızca özeti; kullanıldığında ya da yenisi üretildiğinde eskisi geçersizleşir.
     invite_code_digest: Mapped[str | None] = mapped_column(String(64))
     invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Sipariş istatistikleri önceden hesaplanır (app.services.customer_stats); liste bu sütunlara göre sıralanır.
+    # Sipariş oluşturulunca ya da ciroyu etkileyen durum değişince aynı işlemde yeniden hesaplanır.
+    order_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    revenue_order_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    total_spent: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=Decimal("0.00"), server_default="0")
+    last_order_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     user: Mapped[User | None] = relationship(back_populates="customer")
+
+
+# İstatistiğe göre sıralama (artan: boşlar başta, azalan: boşlar sonda; eşitlikte id aynı yönde) bu indekslerin
+# ileri ya da geri taranmasıyla yapılır; tüm tablo sıralanmaz.
+Index("ix_customers_order_count", Customer.order_count.asc().nulls_first(), Customer.id)
+Index("ix_customers_total_spent", Customer.total_spent.asc().nulls_first(), Customer.id)
+Index("ix_customers_last_order_at", Customer.last_order_at.asc().nulls_first(), Customer.id)
 
 
 class LoginAttempt(Base):

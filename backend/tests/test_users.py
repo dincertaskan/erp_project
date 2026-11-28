@@ -3,13 +3,12 @@ import threading
 import pytest
 from sqlalchemy import delete, func, select
 
-from app.core.database import SessionLocal
 from app.core.errors import ConflictError
 from app.core.security import hash_password
 from app.models import Customer, RecordSource, User, UserRole
 from app.repositories.user_repository import UserRepository
 from app.services.user_service import UserService
-from tests.conftest import auth_headers
+from tests.conftest import ConcurrentSession, auth_headers, join_threads, unique_email
 
 
 def test_admin_lists_users_with_filters_and_pagination(client, admin, make_user):
@@ -89,9 +88,11 @@ def test_last_active_admin_cannot_be_deactivated_or_demoted(db, make_user):
 
 @pytest.fixture
 def two_committed_admins():
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         admins = [
-            User(full_name=f"Yarış Yönetici {n}", email=f"race-admin-{n}@example.com", password_hash=hash_password("x"))
+            User(
+                full_name=f"Yarış Yönetici {n}", email=unique_email(f"race-admin-{n}"), password_hash=hash_password("x")
+            )
             for n in (1, 2)
         ]
         for admin in admins:
@@ -100,44 +101,46 @@ def two_committed_admins():
         session.commit()
         ids = [admin.id for admin in admins]
     yield ids
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         session.execute(delete(User).where(User.id.in_(ids)))
         session.commit()
 
 
 def test_concurrent_demotions_cannot_remove_every_admin(two_committed_admins):
     first_id, second_id = two_committed_admins
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         active = select(func.count()).select_from(User).where(User.role == UserRole.ADMIN, User.is_active)
         assert session.scalar(active) == 2
 
-    holder = SessionLocal()
+    holder = ConcurrentSession()
     result: dict = {}
 
     def demote_first():
         # İkinci yönetici, birincisini düşürmeye çalışır; kilit serbest kalana kadar beklemelidir.
-        with SessionLocal() as session:
+        with ConcurrentSession() as session:
             try:
                 UserService(session).set_role(session.get(User, second_id), first_id, UserRole.WAREHOUSE)
                 result["outcome"] = "demoted"
             except ConflictError as exc:
                 result["outcome"] = exc.code
 
+    worker = threading.Thread(target=demote_first)
     try:
         # Birinci yönetici, ikincisini düşüren işlemi kilit alıp henüz commit etmeden tutar.
         assert UserRepository(holder).lock_active_admin_ids() == {first_id, second_id}
-        worker = threading.Thread(target=demote_first)
         worker.start()
         worker.join(timeout=0.5)
         assert worker.is_alive(), "ikinci istek kilidi beklemeden ilerledi"
         holder.get(User, second_id).role = UserRole.WAREHOUSE
         holder.commit()
-        worker.join(timeout=10)
     finally:
+        # Hata yolunda da kilit bırakılır ve iş parçacığı temizlikten önce beklenir.
         holder.close()
+        if worker.ident is not None:
+            join_threads([worker])
 
     assert result["outcome"] == "LAST_ADMIN"
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.scalar(active) == 1
 
 

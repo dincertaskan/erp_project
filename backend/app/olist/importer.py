@@ -58,6 +58,7 @@ from app.models import (
     UserRole,
 )
 from app.olist.categories import CATEGORY_TR, PALETTE, UNKNOWN_CATEGORY, category_name
+from app.services import customer_stats
 from app.services.stock_ledger import record_initial_stocks
 
 OLIST_TZ = ZoneInfo("America/Sao_Paulo")
@@ -249,6 +250,8 @@ class OlistImporter:
         product_db_ids = self._load_products(products, lines, orders, category_ids, english, summary)
         customer_db_ids = self._load_customers(customers, summary)
         self._load_orders(orders, lines, customers, customer_db_ids, product_db_ids, payments, scale, now, summary)
+        # Müşteri istatistikleri (PBI-11) uygulamadaki kuralla tek bir toplu UPDATE … FROM sorgusuyla yazılır.
+        customer_stats.refresh_many(self.db, select(Customer.id).where(Customer.source == RecordSource.OLIST))
         stocks = initial_stocks(orders, lines, latest)
         summary.initial_stock_movements = record_initial_stocks(
             self.db, {product_db_ids[pid]: qty for pid, qty in stocks.items()}, user_id=stock_owner
