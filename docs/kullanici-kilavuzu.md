@@ -73,7 +73,7 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 ### Siparişleri izleme ve iptal
 
 1. "Siparişlerim" sayfasında siparişler "Tümü", "Devam Eden", "Tamamlanan" ve "İptal" sekmelerinde listelenir; "Sipariş kodu" ile arama yapılabilir.
-2. "Detay" ile siparişin ürünleri, teslimat adresi ve durumu görülür.
+2. "Detay" ile siparişin ürünleri, teslimat adresi ve durumu görülür. Kargolanan siparişte "Kargo" kartında kargo firması, "Takip Numarası" ve "Tahmini Teslim" aralığı (kargo tarihinden sonraki 1–3 iş günü; hafta sonu sayılmaz) görünür. Numara henüz girilmediyse "Takip numarası girilmemiş" yazar.
 3. Yalnızca "Onay Bekliyor" durumundaki sipariş iptal edilebilir: detay sayfasında "İptal Et" butonuna basıp onaylayın. Onaylanmış sipariş müşteri tarafından iptal edilemez.
 
 ![Siparişlerim](images/13-musteri-siparislerim.jpg)
@@ -125,7 +125,9 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 ### Siparişleri kargolama
 
 1. "Siparişler" sayfasında depo personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
-2. Hazırlanan siparişte "Kargoya Ver" butonuna basıp onaylayın; sipariş "Kargolandı" durumuna geçer.
+2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur (5–40 karakter; harf, rakam ve tire); "Kargo Firması" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
+3. Birden fazla siparişi birlikte kargolamak için "Hazırlanıyor" sekmesinde siparişleri seçip "Toplama Listesi" sayfasını açın ve "Seçilenleri Kargoya Ver" butonuna basın. Pencerede ortak "Kargo Firması" ve her sipariş için "Takip Numarası" girilebilir; numara boş bırakılan siparişler de kargolanır.
+4. Takip numarası yanlış girildiyse ya da sonradan eklenecekse "Kargolandı" durumundaki siparişin detayında "Kargo" kartındaki "Düzenle" butonunu kullanın. Düzeltmeler yöneticinin "İşlem Geçmişi" sayfasında "Kargo Bilgisi" olarak görünür.
 
 Depo personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
@@ -169,7 +171,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin
 2. Siparişin satırındaki ya da detay sayfasındaki "Onayla" butonuna basın ve pencerede onaylayın.
 3. Stok yeterliyse "Sipariş onaylandı, stok düşüldü." mesajı görünür; sipariş "Hazırlanıyor" durumuna geçer ve tüm kalemlerin stoğu tek işlemde düşülür.
 
-Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Olist'ten aktarılan siparişler salt okunurdur.
+Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası istenir), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Olist'ten aktarılan siparişler salt okunurdur.
 
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 

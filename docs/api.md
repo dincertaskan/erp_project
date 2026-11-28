@@ -54,7 +54,7 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/users` | Yönetici | Kullanıcı listesi (sayfalı; `search`, `role`, `is_active`) | |
 | PATCH | `/users/{user_id}/role` | Yönetici | Kullanıcıya rol atar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
 | PATCH | `/users/{user_id}/status` | Yönetici | Hesabı aktif ya da pasif yapar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
-| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
+| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `order_shipment_updated` (takip numarası / kargo firması düzeltmesi), `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
 
 ## Kategoriler
 
@@ -95,6 +95,8 @@ Olist'te gerçek iptal tarihi bulunmadığından, iptal edilen siparişlerin
 Başka işlem tarihi yoksa siparişin oluşturulma tarihi kullanılır.
 Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihtir.
 
+Kargo bilgisi: kargoya verilen siparişte `tracking_number` (5–40 karakter; yalnızca harf, rakam ve tire; baştaki ve sondaki boşluklar silinir) ve isteğe bağlı `carrier` (kargo firması, en fazla 40 karakter, serbest metin) tutulur. Sipariş detayında (`/orders/{order_id}` ve `/me/orders/{order_id}`) bu alanlar ile `estimated_delivery` (`{earliest, latest}`, `YYYY-MM-DD`) döner: kargo tarihinden (`shipped_at`, İstanbul saati) sonraki 1. ve 3. iş günü; Cumartesi ve Pazar sayılmaz, resmi tatiller dikkate alınmaz. `estimated_delivery` yalnızca Kargolandı durumunda doludur. Olist'ten aktarılan ve bu özellikten önce kargolanan siparişlerde `tracking_number` boştur.
+
 İş kuyrukları yalnızca uygulamada oluşturulan siparişleri (`source=app`) kapsar: depo personelinin sipariş listesi, durum sayıları ve detay erişimi ile dashboard'daki onay bekleyen sayısı Olist siparişlerini içermez; yönetici listesi ve sayıları tüm siparişleri gösterir.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
@@ -102,10 +104,11 @@ Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihti
 | GET | `/orders` | Personel | Sipariş listesi (sayfalı; `status`, `search`, `customer_id`, `from`, `to`). Depo personeli yalnızca Hazırlanıyor ve Kargolandı durumlarını görür | |
 | POST | `/orders` | Yönetici | Müşteri adına sipariş girer (Onay Bekliyor); stok yetmeyen kalemler `shortages` alanında bildirilir | `CUSTOMER_NOT_FOUND`, `CUSTOMER_INACTIVE`, `PRODUCT_NOT_FOUND`, `PRODUCT_INACTIVE` (400) |
 | POST | `/orders/pick-list` | Personel | Toplama listesi: `{order_ids}` (1–200) siparişlerin kalemleri ürün başına toplanır, SKU sırasıyla | `ORDERS_NOT_PREPARING` (422, `details.order_codes`), `NOT_FOUND` (404) |
-| POST | `/orders/bulk-ship` | Personel | `{order_ids}` (1–200) siparişleri tek işlemde Hazırlanıyor → Kargolandı yapar; biri bile uygun değilse hiçbiri değişmez | `ORDERS_NOT_PREPARING` (409, `details.order_codes`), `NOT_FOUND` (404) |
+| POST | `/orders/bulk-ship` | Personel | `{order_ids, shipments?}` (1–200) siparişleri tek işlemde Hazırlanıyor → Kargolandı yapar; biri bile uygun değilse hiçbiri değişmez. `shipments` isteğe bağlı `[{order_id, tracking_number, carrier?}]` listesidir; takip numarası verilmeyen siparişler numarasız kargolanır, numara sonradan `PUT /orders/{order_id}/shipment` ile eklenir | `ORDERS_NOT_PREPARING` (409, `details.order_codes`), `NOT_FOUND` (404), `VALIDATION_ERROR` (422; seçilmeyen ya da tekrarlanan sipariş, geçersiz takip numarası) |
 | GET | `/orders/{order_id}` | Personel | Sipariş detayı ve izin verilen işlemler (`allowed_actions`) | `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/approve` | Yönetici | Onay Bekliyor → Hazırlanıyor; tüm kalemlerin stoğu tek işlemde düşülür | `INSUFFICIENT_STOCK` (409, `details` içinde tüm eksikler), `INVALID_TRANSITION` (409) |
-| POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı | `INVALID_TRANSITION` (409) |
+| POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı; gövde `{tracking_number, carrier?}`, takip numarası zorunlu | `VALIDATION_ERROR` (422), `INVALID_TRANSITION` (409) |
+| PUT | `/orders/{order_id}/shipment` | Personel | Kargolandı durumundaki uygulama siparişinin takip numarasını ve kargo firmasını düzeltir (`{tracking_number, carrier?}`); değişiklik denetim günlüğüne `order_shipment_updated` olarak yazılır | `SHIPMENT_NOT_EDITABLE` (409), `VALIDATION_ERROR` (422), `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/complete` | Yönetici | Kargolandı → Tamamlandı | `INVALID_TRANSITION` (409) |
 | POST | `/orders/{order_id}/cancel` | Yönetici | Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir | `INVALID_TRANSITION` (409) |
 
@@ -154,5 +157,5 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |
-| GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı | `NOT_FOUND` (404) |
+| GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı; kargolanmışsa `tracking_number`, `carrier` ve `estimated_delivery` dahil | `NOT_FOUND` (404) |
 | POST | `/me/orders/{order_id}/cancel` | Müşteri | Onay bekleyen siparişini iptal eder | `CANNOT_CANCEL` (409) |
