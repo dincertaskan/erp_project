@@ -57,29 +57,52 @@ Ek dosyalar (yöntem notu olarak):
 
 ## Deney 2: Sorgu indekslerinin etkisi (`deney2.csv`)
 
-Olist verisi (98.666 sipariş, 102.425 kalem) üzerinde 9 sorgu, indeksli ve indekssiz, `EXPLAIN (ANALYZE, BUFFERS)` ile 1 ısınma + 30 tekrar. Süre = planlama + yürütme.
+Veri: Olist (98.666 sipariş, 102.425 kalem). Ölçülen: 9 sorgu, indeksli ve indekssiz koşulda. Yöntem: `EXPLAIN (ANALYZE, BUFFERS)`, sorgu başına 1 ısınma ve 30 tekrar. Süre = planlama + yürütme.
 
-İki koşulun ölçümleri ayrı zamanlarda alındığından eşleştirilmiş değildir; önceki analizdeki Wilcoxon işaretli sıralar testi ölçümleri tekrar numarasına göre eşleştiriyordu ve bu eşleştirmenin bir dayanağı yoktu. Analiz bağımsız iki örneklem için iki yönlü Mann-Whitney U testiyle yenilenmiştir. Etki büyüklüğü Cliff's δ'dır (δ > 0: indekssiz süreler daha uzun). Hızlanma = indekssiz medyan / indeksli medyan; %95 güven aralığı bootstrap ile (10.000 yeniden örnekleme) hesaplanmıştır.
+Ölçüm 28.11.2026'da yapıldı (`ortam-deney2.txt`). Veritabanı ayrı ve sıfırdan kuruldu: göçler, seed ve Olist aktarımı. Ölçüm sırasında başka hiçbir yük çalışmıyordu. İlk ölçüm (21.11.2026) `deney2-ilk.csv` ve `deney2-ilk-ozet.txt` dosyalarında saklanıyor; neden geçersiz sayıldığı aşağıda anlatılıyor.
 
-| Sorgu | İndeksli medyan (ms) | İndekssiz medyan (ms) | Hızlanma [%95 GA] | Mann-Whitney p | Cliff's δ |
+İki koşulun ölçümleri ayrı zamanlarda alındı, yani eşleştirilmiş değiller. Bu yüzden karşılaştırma iki yönlü Mann-Whitney U testiyle yapıldı:
+- Etki büyüklüğü Cliff's δ ile verildi. δ > 0, indekssiz sürelerin daha uzun olduğu anlamına gelir.
+- Hızlanma = indekssiz medyan / indeksli medyan. %95 güven aralığı bootstrap ile hesaplandı (10.000 yeniden örnekleme).
+- 9 sorgunun p değerlerine Holm düzeltmesi uygulandı.
+
+| Sorgu | İndeksli medyan (ms) | İndekssiz medyan (ms) | Hızlanma [%95 GA] | Holm p | Cliff's δ |
 |---|---|---|---|---|---|
-| Sipariş listesi (tarih) | 0,11 | 12,11 | 108× [100–118] | < 0,001 | +1,00 |
-| Dashboard aylık satış | 0,15 | 12,40 | 81× [74–89] | < 0,001 | +1,00 |
-| Sipariş listesi (durum) | 0,11 | 7,45 | 70× [68–76] | < 0,001 | +1,00 |
-| Dashboard günlük trend | 0,21 | 12,93 | 63× [57–69] | < 0,001 | +1,00 |
-| Müşteri siparişleri | 0,12 | 7,44 | 63× [59–75] | < 0,001 | +1,00 |
-| Ürün bazında satış raporu | 0,45 | 12,25 | 27× [24–31] | < 0,001 | +1,00 |
-| Dashboard en çok satanlar | 0,68 | 11,66 | 17× [16–19] | < 0,001 | +1,00 |
-| Müşteri istatistiği raporu | 109,2 | 100,6 | 0,92× [0,88–1,02] | 0,054 (anlamlı değil) | −0,29 |
-| Ürün satış geçmişi | 13,96 | 5,49 | 0,39× [0,36–0,44] (yavaşlama) | < 0,001 | −1,00 |
+| Dashboard aylık satış | 0,07 | 9,44 | 127× [123–133] | < 0,001 | +1,00 |
+| Sipariş listesi (tarih) | 0,08 | 8,48 | 109× [105–113] | < 0,001 | +1,00 |
+| Sipariş listesi (durum) | 0,06 | 5,97 | 105× [95–115] | < 0,001 | +1,00 |
+| Müşteri siparişleri | 0,08 | 5,03 | 66× [65–69] | < 0,001 | +1,00 |
+| Dashboard en çok satanlar | 0,22 | 8,02 | 37× [34–38] | < 0,001 | +1,00 |
+| Dashboard günlük trend | 2,56 | 9,88 | 3,9× [3,6–4,0] | < 0,001 | +1,00 |
+| Ürün bazında satış raporu | 21,10 | 27,86 | 1,3× [1,26–1,35] | < 0,001 | +1,00 |
+| Müşteri istatistiği raporu | 71,32 | 66,98 | 0,94× [0,85–1,01] | 0,077 (anlamlı değil) | −0,27 |
+| Ürün satış geçmişi | 8,62 | 3,48 | 0,40× [0,39–0,42] (yavaşlama) | < 0,001 | −1,00 |
 
-p değerleri 9 sorgu için Holm yöntemiyle düzeltildiğinde de aynı sonuç elde edilir. δ = ±1,00, iki koşulun dağılımlarının hiç örtüşmediğini gösterir.
+### Bulgular
+- **Belirli bir kayıt kümesini süzen sorgular:** Sipariş listeleri, müşteri siparişleri ve aylık satış indeksle 66–127 kat hızlandı. Güven aralıklarının hiçbiri 1'e yaklaşmıyor.
+- **Geniş tarih aralığını tarayan sorgular:** 30 günlük trend (3,9×) ve ürün bazında rapor (1,3×) yalnızca sınırlı ölçüde hızlandı. Bu sorgular aralıktaki satırların çoğunu okumak zorunda; indeks yalnızca satırları bulma maliyetini azaltıyor.
+- **Müşteri istatistiği raporu:** Bütün siparişleri topladığı için fark anlamlı değil (Holm p = 0,077; güven aralığı 1'i içeriyor).
+- **Ürün satış geçmişi:** Planlayıcı indeksli bir plan seçiyor, ama bu plan indekssiz plandan 2,5 kat yavaş. İlk ölçümde de aynı sonuç çıkmıştı. Sorgunun ya da indeksin yeniden ele alınması gerekiyor; örneğin `order_items (product_id)` yerine sipariş tarihini de kapsayan bir yaklaşım.
 
-Bulgular:
-- Tarih, durum ve müşteri filtreli sorgular indeksle 17–108 kat hızlandı; güven aralıklarının hiçbiri 1'e yaklaşmaz.
-- Tüm siparişleri toplayan müşteri istatistiğinde fark anlamlı değil (p = 0,054; hızlanmanın güven aralığı 1'i içeriyor); sorgu tüm tabloyu okumak zorunda.
-- Ürün satış geçmişinde planlayıcı indeksli bir plan seçiyor ancak bu plan indekssiz plandan yavaş; sorgu ya da indeks yeniden ele alınmalı (ör. `order_items (product_id)` yerine sipariş tarihini de kapsayan bir yaklaşım).
-- Test değişikliği hiçbir sorgunun sonucunu değiştirmedi; müşteri istatistiği raporunda p 0,077'den 0,054'e indi ve yine anlamlılık sınırının üstünde kaldı.
+### İlk ölçüm neden geçersiz sayıldı
+Ölçüm aracı tarih aralıklarını verideki son sipariş tarihine (`max(created_at)`) göre seçiyor.
+
+İlk ölçüm demo veritabanında yapıldı. O veritabanında Deney 1 pilotundan kalan, 21.11.2026 tarihli 124 sipariş vardı. Bu yüzden son ay, son 30 gün ve rapor aralığı Olist verisini değil, yalnızca bu birkaç siparişi kapsadı. Dört tarih aralıklı sorguda indeksli koşul neredeyse boş bir aralığı ölçtü:
+
+| Sorgu | İlk ölçümde hızlanma | Bu ölçümde hızlanma |
+|---|---|---|
+| Dashboard günlük trend | 63× | 3,9× |
+| Ürün bazında satış raporu | 27× | 1,3× |
+| Dashboard en çok satanlar | 17× | 37× |
+| Dashboard aylık satış | 81× | 127× |
+
+Tarih aralığı olmayan sorgularda iki ölçüm birbirine yakın:
+- Sipariş listesi (tarih): 108× → 109×
+- Müşteri siparişleri: 63× → 66×
+- Ürün satış geçmişi: 0,39× → 0,40×
+- Müşteri istatistiği raporunda iki ölçümde de anlamlı fark yok.
+
+Ayrıca ilk ölçüm, yarıda kalan bir Deney 1 denemesiyle aynı anda çalışmış olabilir (bkz. `ortam-deney2-ilk.txt`). Bu yüzden ilk ölçümün tablosu sonuç olarak kullanılmamalı.
 
 ## Deney 3 (SUS)
 
@@ -105,4 +128,4 @@ Deney 2:
 - Süre `EXPLAIN ANALYZE` planlama + yürütme süresidir; ağ, uygulama ve serileştirme dahil uçtan uca HTTP yanıt süresi değildir.
 - Tek parametre seti (verideki son tarihe göre seçilen tarih aralıkları, tek müşteri) kullanıldı.
 - İndeksli koşul her zaman önce ölçüldü; sıra etkisi dışlanamaz.
-- `ortam-deney2.txt` dosyasındaki ölçüm zamanı (2026-11-21T18:28Z), yarıda kalan ilk Deney 1 denemesinin (`deney1-havuz15-yarim.csv`) ilk satırıyla (18:28:47Z) aynı dakikadadır; bu deneme 18:57:54Z'ye kadar sürdü. Deney 2 bu deneme ile aynı anda çalışmış olabilir. Bu durumda indekssiz koşul gibi uzun sorgular ek yükten etkilenmiş olabilir; Deney 2'nin sessiz bir ortamda yeniden çalıştırılması önerilir.
+- Ölçüm aracı tarih aralıklarını verideki son sipariş tarihine göre seçiyor. Veritabanında Olist dışında yakın tarihli birkaç kayıt bile varsa, aralıklar neredeyse boşalır ve hızlanma yanlış ölçülür; ilk ölçümde bu oldu. Bu ölçüm, yalnızca seed ve Olist verisi içeren ayrı bir veritabanında, başka yük yokken yapıldı.

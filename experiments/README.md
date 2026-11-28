@@ -64,6 +64,13 @@ python analyze_deney2.py
 - Sorgu parametreleri verideki en son sipariş tarihine göre seçilir (Olist 2016–2018).
 - `analyze_deney2.py` sorgu başına medyan süreleri ve hızlanma oranını (medyanlar oranı, bootstrap ile %95 güven aralığı) verir. İki koşul çift yönlü Mann-Whitney U testi ve Cliff's δ ile karşılaştırılır; 9 sorgunun p değerlerine Holm düzeltmesi uygulanır.
 - Ölçüm sırasında başka yük çalıştırmayın (Deney 1 ile aynı anda değil).
+- Ölçümü demo veritabanında değil, yalnızca seed ve Olist verisi içeren ayrı bir veritabanında yapın. Tarih aralıkları verideki son sipariş tarihine göre seçildiği için yakın tarihli birkaç kayıt bile (ör. deney pilotu siparişleri) aralıkları boşaltır ve sonucu bozar. 28.11.2026 ölçümünde kullanılan komutlar (Git Bash'te önce `export MSYS_NO_PATHCONV=1`):
+
+```bash
+docker compose exec -T db createdb -U erp erp_deney2
+docker compose run --rm --no-deps -T -v "$(pwd)/backend:/app" -w /app   -e DATABASE_URL=postgresql+psycopg://erp:erp@db:5432/erp_deney2 -e SEED_PASSWORD=Demo1234   backend sh -c "alembic upgrade head && python -m app.seed && python -m app.olist --data-dir data/olist"
+docker compose run --rm --no-deps -T -v "$(pwd)/backend:/app" -w /app   -e DATABASE_URL=postgresql+psycopg://erp:erp@db:5432/erp_deney2   backend python -m app.benchmarks.indexes --repetitions 30 > experiments/results/deney2.csv
+```
 
 ## Deney 3: SUS
 
