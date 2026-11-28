@@ -154,7 +154,10 @@ def test_bulk_ship_ships_all_orders_like_single_ship(client, db, admin, warehous
 def test_bulk_ship_is_all_or_nothing(client, db, admin, warehouse, customer, products):
     ready = preparing_order(client, admin, customer, [(products["a"], 1)])
     shipped = preparing_order(client, admin, customer, [(products["b"], 1)])
-    assert client.post(f"/orders/{shipped['id']}/ship", headers=auth_headers(warehouse)).status_code == 200
+    response = client.post(
+        f"/orders/{shipped['id']}/ship", headers=auth_headers(warehouse), json={"tracking_number": "YK-1000001"}
+    )
+    assert response.status_code == 200
     history_before = db.scalar(select(func.count()).select_from(OrderStatusHistory))
 
     response = bulk_ship(client, warehouse, [ready["id"], shipped["id"]])

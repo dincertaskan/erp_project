@@ -9,10 +9,12 @@ import {
   type OrderAction,
   type OrderDetail,
   type OrderListItem,
+  type ShipmentInput,
   type Shortage,
 } from '@/api/orders';
 import { invalidateStock } from '@/api/stock';
 import { formatNumber } from '@/utils/format';
+import { ShipmentModal } from './ShipmentModal';
 
 const isShortageList = (value: unknown): value is Shortage[] =>
   Array.isArray(value) &&
@@ -21,12 +23,10 @@ const isShortageList = (value: unknown): value is Shortage[] =>
 
 type ActionOrder = Pick<OrderListItem, 'id' | 'order_code' | 'status' | 'item_count' | 'allowed_actions'>;
 
-function confirmText(action: OrderAction, order: ActionOrder): string {
+function confirmText(action: Exclude<OrderAction, 'ship'>, order: ActionOrder): string {
   switch (action) {
     case 'approve':
       return `Sipariş onaylanacak ve ${formatNumber(order.item_count)} ürünün stoğu düşülecek.`;
-    case 'ship':
-      return 'Sipariş kargoya verildi olarak işaretlenecek.';
     case 'complete':
       return 'Sipariş teslim edildi olarak işaretlenecek.';
     case 'cancel':
@@ -47,14 +47,25 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
   const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
   const [shortages, setShortages] = useState<Shortage[] | null>(null);
+  const [shipping, setShipping] = useState(false);
 
-  const run = async (action: OrderAction) => {
+  const done = (action: OrderAction, data: OrderDetail) => {
+    message.success(`${order.order_code}: ${orderActionDoneMessages[action]}`);
+    if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
+    void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    onDone?.(data);
+  };
+
+  // Hata kargo penceresinde gösterilir; takip numarası hatası alanın altına yazılır.
+  const ship = async (shipment: ShipmentInput) => {
+    const { data } = await api.post<OrderDetail>(`/orders/${order.id}/ship`, shipment);
+    done('ship', data);
+  };
+
+  const run = async (action: Exclude<OrderAction, 'ship'>) => {
     try {
       const { data } = await api.post<OrderDetail>(`/orders/${order.id}/${action}`);
-      message.success(`${order.order_code}: ${orderActionDoneMessages[action]}`);
-      if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
-      onDone?.(data);
+      done(action, data);
     } catch (err) {
       // Eksik kalem listesi yoksa boş pencere yerine sunucunun mesajı gösterilir.
       if (err instanceof ApiError && err.code === 'INSUFFICIENT_STOCK' && isShortageList(err.details)) {
@@ -63,7 +74,11 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
     }
   };
 
-  const confirm = (action: OrderAction) =>
+  const confirm = (action: OrderAction) => {
+    if (action === 'ship') {
+      setShipping(true);
+      return;
+    }
     modal.confirm({
       title: `${order.order_code} · ${orderActionLabels[action]}`,
       content: confirmText(action, order),
@@ -72,6 +87,7 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
       okButtonProps: action === 'cancel' ? { danger: true } : undefined,
       onOk: () => run(action),
     });
+  };
 
   if (order.allowed_actions.length === 0) return null;
 
@@ -92,6 +108,14 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
         ))}
       </Space>
       <ShortageModal shortages={shortages} onClose={() => setShortages(null)} />
+      <ShipmentModal
+        open={shipping}
+        title={`${order.order_code} · ${orderActionLabels.ship}`}
+        okText={orderActionLabels.ship}
+        description="Sipariş kargoya verildi olarak işaretlenecek. Müşteri takip numarasını sipariş detayında görür."
+        onSubmit={ship}
+        onClose={() => setShipping(false)}
+      />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import type { CategoryRef, Page } from './types';
+import type { DeliveryEstimate } from './orders';
 import type { OrderStatus, PaymentMethod } from '@/utils/labels';
 import { formatNumber } from '@/utils/format';
 export type Availability = 'in_stock' | 'low_stock' | 'out_of_stock';
@@ -88,6 +89,9 @@ export interface MyOrderDetail extends MyOrderSummary {
   shipping_address: string | null;
   note: string | null;
   timeline: { status: OrderStatus; at: string }[];
+  tracking_number: string | null;
+  carrier: string | null;
+  estimated_delivery: DeliveryEstimate | null;
 }
 
 export const availabilityText = (product: Pick<CatalogProduct, 'availability' | 'available_qty'>) =>

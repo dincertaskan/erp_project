@@ -103,8 +103,46 @@ describe('PickListPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kargoya Ver' }));
 
     await waitFor(() => expect(router.state.location.search).toBe('?status=shipped'));
-    expect(post).toHaveBeenCalledWith('/orders/bulk-ship', { order_ids: [7, 9] });
+    expect(post).toHaveBeenCalledWith('/orders/bulk-ship', { order_ids: [7, 9], shipments: [] });
     expect(await screen.findByText('2 sipariş kargoya verildi.')).toBeInTheDocument();
+  });
+
+  it('sends the tracking numbers entered per order with the shared carrier', async () => {
+    const post = vi
+      .spyOn(api, 'post')
+      .mockImplementation(async (url: string) =>
+        url === '/orders/bulk-ship' ? { data: { shipped: [] } } : { data: pickList },
+      );
+    const { router } = renderRoutes(pickListRoutes, '/orders/pick-list?ids=7,9');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Seçilenleri Kargoya Ver/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'PTT Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('SIP-2026-000009 takip numarası'), {
+      target: { value: ' PTT-100200 ' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kargoya Ver' }));
+
+    await waitFor(() => expect(router.state.location.search).toBe('?status=shipped'));
+    expect(post).toHaveBeenCalledWith('/orders/bulk-ship', {
+      order_ids: [7, 9],
+      shipments: [{ order_id: 9, tracking_number: 'PTT-100200', carrier: 'PTT Kargo' }],
+    });
+  });
+
+  it('blocks bulk shipping while a tracking number is malformed', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: pickList });
+    renderRoutes(pickListRoutes, '/orders/pick-list?ids=7,9');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Seçilenleri Kargoya Ver/ }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('SIP-2026-000007 takip numarası'), { target: { value: 'x y' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kargoya Ver' }));
+
+    expect(
+      await within(dialog).findByText('Takip numarası 5-40 karakter olmalı; yalnızca harf, rakam ve tire içerebilir.'),
+    ).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalledWith('/orders/bulk-ship', expect.anything());
   });
 
   it('keeps the list open and shows the reason when bulk shipping is refused', async () => {

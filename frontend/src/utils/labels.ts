@@ -9,6 +9,7 @@ export type AuditEvent =
   | 'customer_status_changed'
   | 'product_price_changed'
   | 'order_cancelled'
+  | 'order_shipment_updated'
   | 'login_failed'
   | 'login_throttled';
 
@@ -45,6 +46,7 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   customer_status_changed: 'Müşteri Durumu',
   product_price_changed: 'Fiyat Değişikliği',
   order_cancelled: 'Sipariş İptali',
+  order_shipment_updated: 'Kargo Bilgisi',
   login_failed: 'Başarısız Giriş',
   login_throttled: 'Engellenen Giriş',
 };

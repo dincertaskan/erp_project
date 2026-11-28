@@ -1,13 +1,17 @@
 import { PageContainer } from '@ant-design/pro-components';
+import { EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, Descriptions, Result, Row, Space, Steps, Table, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Result, Row, Space, Steps, Table, Typography } from 'antd';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '@/api/client';
-import type { OrderDetail, OrderItem, StatusHistory } from '@/api/orders';
+import type { OrderDetail, OrderItem, ShipmentInput, StatusHistory } from '@/api/orders';
 import { FullPageSpinner } from '@/auth/guards';
 import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
 import { ProductThumb } from '@/components/ProductThumb';
+import { ShipmentInfo } from '@/components/ShipmentInfo';
+import { ShipmentModal } from '@/components/ShipmentModal';
 import { MovementQuantity, MovementTypeTag, OrderStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
@@ -51,7 +55,9 @@ export function OrderDetailPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
+  const { message } = App.useApp();
   const queryKey = ['orders', id];
+  const [editingShipment, setEditingShipment] = useState(false);
 
   const {
     data: order,
@@ -77,6 +83,16 @@ export function OrderDetailPage() {
   }
 
   const isPendingOrder = order.status === 'pending';
+  const hasShipment = order.status === 'shipped' || order.status === 'completed';
+  // Olist'ten gelen siparişler salt okunurdur; kargo bilgisi yalnızca yoldayken düzeltilebilir.
+  const canEditShipment = order.status === 'shipped' && order.source === 'app';
+
+  const saveShipment = async (shipment: ShipmentInput) => {
+    const { data } = await api.put<OrderDetail>(`/orders/${order.id}/shipment`, shipment);
+    queryClient.setQueryData(queryKey, data);
+    void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    message.success(`${order.order_code}: Kargo bilgisi güncellendi.`);
+  };
   const shortageById = new Map(order.shortages.map((s) => [s.product_id, s]));
 
   return (
@@ -186,6 +202,20 @@ export function OrderDetailPage() {
                   <Descriptions.Item label="Teslimat Adresi">{order.shipping_address || '–'}</Descriptions.Item>
                 </Descriptions>
               </Card>
+              {hasShipment ? (
+                <Card
+                  title="Kargo"
+                  extra={
+                    canEditShipment ? (
+                      <Button size="small" icon={<EditOutlined />} onClick={() => setEditingShipment(true)}>
+                        Düzenle
+                      </Button>
+                    ) : null
+                  }
+                >
+                  <ShipmentInfo shipment={order} />
+                </Card>
+              ) : null}
               <Card title="Özet">
                 <Descriptions column={1} size="small">
                   <Descriptions.Item label="Ödeme Yöntemi">
@@ -231,6 +261,14 @@ export function OrderDetailPage() {
           />
         </Card>
       </Space>
+      <ShipmentModal
+        open={editingShipment}
+        title={`${order.order_code} · Kargo Bilgisi`}
+        okText="Kaydet"
+        initial={order}
+        onSubmit={saveShipment}
+        onClose={() => setEditingShipment(false)}
+      />
     </PageContainer>
   );
 }

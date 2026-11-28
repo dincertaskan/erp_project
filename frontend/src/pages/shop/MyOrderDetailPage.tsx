@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '@/api/client';
 import type { MyOrderDetail, MyOrderItem } from '@/api/shop';
+import { ShipmentInfo } from '@/components/ShipmentInfo';
 import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
@@ -171,6 +172,11 @@ export function MyOrderDetailPage() {
           </Card>
         </Col>
         <Col xs={24} lg={8}>
+          {order.status === 'shipped' || order.status === 'completed' ? (
+            <Card title="Kargo" style={{ marginBottom: 16 }}>
+              <ShipmentInfo shipment={order} />
+            </Card>
+          ) : null}
           <Card title="Özet">
             <Descriptions column={1} size="small">
               <Descriptions.Item label="Toplam">

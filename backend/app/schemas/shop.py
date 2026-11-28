@@ -7,6 +7,7 @@ from pydantic import Field, field_validator
 from app.models import OrderStatus, PaymentMethod
 from app.schemas.catalog import CategoryRef
 from app.schemas.common import ApiModel, Page, RequestModel
+from app.schemas.order import DeliveryEstimate
 
 # Bu sayının altındaki stok müşteriye "Son N ürün" olarak gösterilir.
 LOW_STOCK_THRESHOLD = 5
@@ -172,3 +173,6 @@ class MyOrderDetail(MyOrderSummary):
     note: str | None
     # Personel adları müşteriye gösterilmez; yalnızca durum ve tarih.
     timeline: list[MyStatusStep]
+    tracking_number: str | None
+    carrier: str | None
+    estimated_delivery: DeliveryEstimate | None

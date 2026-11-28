@@ -68,7 +68,6 @@ describe('OrderActions', () => {
 
   it.each([
     ['pending', 'approve', 'Onayla', 'Sipariş onaylanacak ve 2 ürünün stoğu düşülecek.'],
-    ['preparing', 'ship', 'Kargoya Ver', 'Sipariş kargoya verildi olarak işaretlenecek.'],
     ['shipped', 'complete', 'Teslim Edildi', 'Sipariş teslim edildi olarak işaretlenecek.'],
     ['pending', 'cancel', 'İptal Et', 'Sipariş iptal edilecek.'],
     ['preparing', 'cancel', 'İptal Et', 'Sipariş iptal edilecek ve düşülen stok geri eklenecek.'],
@@ -98,7 +97,6 @@ describe('OrderActions', () => {
   });
 
   it.each([
-    ['preparing', 'ship', 'Kargoya Ver', 'Sipariş kargoya verildi.'],
     ['shipped', 'complete', 'Teslim Edildi', 'Sipariş teslim edildi olarak işaretlendi.'],
     ['pending', 'cancel', 'İptal Et', 'Sipariş iptal edildi.'],
   ] as const)('posts the %s → %s transition and reports success', async (status, action, label, done) => {
@@ -115,13 +113,13 @@ describe('OrderActions', () => {
 
   it('shows the server message when a transition fails for another reason', async () => {
     vi.spyOn(api, 'post').mockRejectedValue(
-      new ApiError(409, 'INVALID_TRANSITION', 'Sipariş bu durumdan kargoya verilemez.'),
+      new ApiError(409, 'INVALID_TRANSITION', 'Sipariş bu durumdan teslim edilemez.'),
     );
-    const onDone = renderActions({ status: 'preparing', allowed_actions: ['ship'] });
+    const onDone = renderActions({ status: 'shipped', allowed_actions: ['complete'] });
 
-    await confirmAction('Kargoya Ver');
+    await confirmAction('Teslim Edildi');
 
-    expect(await screen.findByText('Sipariş bu durumdan kargoya verilemez.')).toBeInTheDocument();
+    expect(await screen.findByText('Sipariş bu durumdan teslim edilemez.')).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
     expect(screen.queryByText('Stok yetersiz, sipariş onaylanamadı')).not.toBeInTheDocument();
   });

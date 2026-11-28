@@ -16,6 +16,7 @@ class AuditEvent(StrEnum):
     CUSTOMER_STATUS_CHANGED = "customer_status_changed"
     PRODUCT_PRICE_CHANGED = "product_price_changed"
     ORDER_CANCELLED = "order_cancelled"
+    ORDER_SHIPMENT_UPDATED = "order_shipment_updated"
     LOGIN_FAILED = "login_failed"
     LOGIN_THROTTLED = "login_throttled"
 

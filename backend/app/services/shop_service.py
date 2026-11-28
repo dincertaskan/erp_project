@@ -29,6 +29,7 @@ from app.schemas.shop import (
     availability,
 )
 from app.services import audit, customer_stats
+from app.services.delivery import delivery_window
 from app.services.order_builder import build_order
 
 STATUS_GROUPS = {
@@ -240,6 +241,9 @@ class MyOrderService:
             shipping_address=order.shipping_address,
             note=order.note,
             timeline=[MyStatusStep(status=h.to_status, at=h.changed_at) for h in order.history],
+            tracking_number=order.tracking_number,
+            carrier=order.carrier,
+            estimated_delivery=delivery_window(order),
         )
 
     def cancel(self, order_id: int) -> MyOrderDetail:

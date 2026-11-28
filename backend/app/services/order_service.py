@@ -22,6 +22,7 @@ from app.models import (
 from app.repositories.order_repository import OrderFilters, OrderRepository
 from app.schemas.common import PageParams
 from app.schemas.order import (
+    BulkShipRequest,
     BulkShipResult,
     OrderAction,
     OrderCreateRequest,
@@ -31,9 +32,11 @@ from app.schemas.order import (
     OrderPage,
     OrderRef,
     PickList,
+    ShipmentRequest,
     Shortage,
 )
 from app.services import audit, customer_stats
+from app.services.delivery import delivery_window
 from app.services.order_builder import build_order
 from app.services.stock_ledger import (
     InsufficientStockError,
@@ -157,6 +160,9 @@ class OrderService:
                 "shipped_at": order.shipped_at,
                 "completed_at": order.completed_at,
                 "cancelled_at": order.cancelled_at,
+                "tracking_number": order.tracking_number,
+                "carrier": order.carrier,
+                "estimated_delivery": delivery_window(order),
                 "item_count": len(order.items),
                 "items": order.items,
                 "history": order.history,
@@ -207,11 +213,18 @@ class OrderService:
 
     # --- Durum geçişleri ---
 
-    def transition(self, actor: User, order_id: int, action: OrderAction) -> OrderDetail:
-        with_retry(self.db, lambda: self._transition(actor, order_id, action))
+    def transition(
+        self, actor: User, order_id: int, action: OrderAction, shipment: ShipmentRequest | None = None
+    ) -> OrderDetail:
+        with_retry(self.db, lambda: self._transition(actor, order_id, action, shipment))
         return self.detail(actor, order_id)
 
-    def _transition(self, actor: User, order_id: int, action: OrderAction) -> None:
+    def ship(self, actor: User, order_id: int, shipment: ShipmentRequest) -> OrderDetail:
+        return self.transition(actor, order_id, OrderAction.SHIP, shipment)
+
+    def _transition(
+        self, actor: User, order_id: int, action: OrderAction, shipment: ShipmentRequest | None = None
+    ) -> None:
         order = self.orders.lock(order_id)
         if order is None:
             raise NotFoundError("Sipariş bulunamadı.")
@@ -219,13 +232,13 @@ class OrderService:
             raise ForbiddenError("Bu işlem için yetkiniz yok.")
         if action not in allowed_actions(order, actor.role):
             raise ConflictError("Sipariş bu durumdayken bu işlem yapılamaz.", code="INVALID_TRANSITION")
-        self._apply(actor, order, action)
+        self._apply(actor, order, action, shipment)
         # Stok yazmaları önce gönderilir: iyimser moddaki çakışma yeniden denenebilir hataya dönüşsün.
         flush_stock_changes(self.db)
         customer_stats.refresh(self.db, order.customer_id)
         commit_stock_changes(self.db)
 
-    def _apply(self, actor: User, order: Order, action: OrderAction) -> None:
+    def _apply(self, actor: User, order: Order, action: OrderAction, shipment: ShipmentRequest | None = None) -> None:
         """Kilitli ve geçişe uygun siparişte durumu değiştirir; stok, denetim ve durum geçmişi dahil. Commit etmez."""
         transition = TRANSITIONS[action]
         previous = order.status
@@ -245,11 +258,40 @@ class OrderService:
                 old={"status": previous.value},
                 new={"status": OrderStatus.CANCELLED.value},
             )
+        if shipment is not None:
+            order.tracking_number, order.carrier = shipment.tracking_number, shipment.carrier
         order.status = transition.target
         setattr(order, TIMESTAMP_FIELDS[transition.target], datetime.now(UTC))
         order.history.append(
             OrderStatusHistory(from_status=previous, to_status=transition.target, changed_by_id=actor.id)
         )
+
+    def update_shipment(self, actor: User, order_id: int, shipment: ShipmentRequest) -> OrderDetail:
+        """Kargolanmış siparişin takip numarasını ve kargo firmasını düzeltir (PBI-59)."""
+        order = self.orders.lock(order_id)
+        if order is None:
+            raise NotFoundError("Sipariş bulunamadı.")
+        if order.status != OrderStatus.SHIPPED or order.source != RecordSource.APP:
+            raise ConflictError(
+                "Takip numarası yalnızca Kargolandı durumundaki siparişlerde düzenlenebilir.",
+                code="SHIPMENT_NOT_EDITABLE",
+            )
+        old = {"tracking_number": order.tracking_number, "carrier": order.carrier}
+        new = {"tracking_number": shipment.tracking_number, "carrier": shipment.carrier}
+        if old != new:
+            order.tracking_number, order.carrier = shipment.tracking_number, shipment.carrier
+            audit.record(
+                self.db,
+                AuditEvent.ORDER_SHIPMENT_UPDATED,
+                actor=actor,
+                entity_type="order",
+                entity_id=order.id,
+                entity_label=order.order_code,
+                old=old,
+                new=new,
+            )
+        self.db.commit()
+        return self.detail(actor, order_id)
 
     # --- Toplu depo işlemleri (PBI-56) ---
 
@@ -298,14 +340,15 @@ class OrderService:
             }
         )
 
-    def bulk_ship(self, actor: User, order_ids: list[int]) -> BulkShipResult:
+    def bulk_ship(self, actor: User, data: BulkShipRequest) -> BulkShipResult:
         """Seçilen siparişleri tek işlemde kargoya verir: biri bile uygun değilse hiçbiri değişmez (409)."""
-        orders = self._bulk_orders(actor, order_ids, lock=True)
+        orders = self._bulk_orders(actor, data.order_ids, lock=True)
+        shipments = {shipment.order_id: shipment for shipment in data.shipments}
         invalid = [o.order_code for o in orders if OrderAction.SHIP not in allowed_actions(o, actor.role)]
         if invalid:
             raise OrdersNotPreparingError(invalid, status_code=409)
         for order in orders:
-            self._apply(actor, order, OrderAction.SHIP)
+            self._apply(actor, order, OrderAction.SHIP, shipments.get(order.id))
         commit_stock_changes(self.db)
         return BulkShipResult(shipped=[OrderRef(id=o.id, order_code=o.order_code) for o in orders])
 

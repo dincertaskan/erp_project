@@ -4,7 +4,7 @@ Gerçek tarayıcıda (Chromium) sipariş akışını üç rolle sınar:
 
 1. Yeni müşteri kayıt olur, giriş yapar, katalogda ürünü bulup sepete ekler ve siparişi tamamlar ("Siparişiniz alındı", durum "Onay Bekliyor").
 2. Yönetici stoktan fazla adetli siparişi onaylamaya çalışır ("Stok yetersiz, sipariş onaylanamadı"); depo personeli stok girişi yapar; yönetici siparişi onaylar ("Hazırlanıyor").
-3. Depo personeli siparişi kargoya verir; müşteri sipariş detayında "Kargolandı" durumunu görür.
+3. Depo personeli siparişi takip numarası ve kargo firmasıyla kargoya verir; müşteri sipariş detayında "Kargolandı" durumunu, takip numarasını ve tahmini teslim aralığını görür.
 
 Senaryolar sırayla çalışır ve aynı sipariş üzerinden ilerler. Her çalıştırma kendi müşterisini, ürünlerini ve siparişlerini benzersiz adlarla oluşturur; mevcut siparişlere dayanmaz. Demo hesapları (`yonetici@example.com`, `depo@example.com`) seed ile oluşturulmuş olmalıdır.
 

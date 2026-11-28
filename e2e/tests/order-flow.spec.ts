@@ -144,14 +144,22 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   await admin.context().close();
 });
 
-test('depo siparişi kargoya verir; müşteri "Kargolandı" durumunu görür', async ({ browser }) => {
+test('depo siparişi takip numarasıyla kargoya verir; müşteri numarayı ve tahmini teslimi görür', async ({
+  browser,
+}) => {
+  const trackingNumber = `E2E-${Date.now()}`;
   const warehouse = await signIn(browser, WAREHOUSE);
   await warehouse.goto(`/orders/${shortOrder.id}`);
   await expect(statusTag(warehouse, 'Hazırlanıyor')).toBeVisible();
   await warehouse.getByRole('button', { name: 'Kargoya Ver' }).click();
-  await warehouse.getByRole('dialog').getByRole('button', { name: 'Kargoya Ver' }).click();
+  const shipDialog = warehouse.getByRole('dialog');
+  // Firma önce yazılır; numara alanına geçilince öneri listesi kapanır ve düğmeyi örtmez.
+  await shipDialog.getByLabel('Kargo Firması').fill('Aras Kargo');
+  await shipDialog.getByLabel('Takip Numarası').fill(trackingNumber);
+  await shipDialog.getByRole('button', { name: 'Kargoya Ver' }).click();
   await expect(warehouse.getByText(`${shortOrder.code}: Sipariş kargoya verildi.`)).toBeVisible();
   await expect(statusTag(warehouse, 'Kargolandı')).toBeVisible();
+  await expect(warehouse.getByText(trackingNumber)).toBeVisible();
   await warehouse.context().close();
 
   // Müşteri siparişine Siparişlerim listesinden ulaşır.
@@ -161,5 +169,8 @@ test('depo siparişi kargoya verir; müşteri "Kargolandı" durumunu görür', a
   await expect(shopper).toHaveURL(new RegExp(`/shop/orders/${shortOrder.id}$`));
   await expect(shopper.getByRole('heading', { name: `Sipariş ${shortOrder.code}` })).toBeVisible();
   await expect(statusTag(shopper, 'Kargolandı')).toBeVisible();
+  await expect(shopper.getByText(trackingNumber)).toBeVisible();
+  await expect(shopper.getByText('Aras Kargo')).toBeVisible();
+  await expect(shopper.getByText('Tahmini Teslim')).toBeVisible();
   await shopper.context().close();
 });
