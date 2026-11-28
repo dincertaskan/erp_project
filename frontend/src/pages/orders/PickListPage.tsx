@@ -1,12 +1,13 @@
 import { ArrowLeftOutlined, PrinterOutlined, SendOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Result, Space, Spin, Typography } from 'antd';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '@/api/client';
-import { MAX_BULK_ORDERS, parseOrderIds, type BulkShipResult, type PickList } from '@/api/orders';
+import { MAX_BULK_ORDERS, parseOrderIds, type BulkShipment, type BulkShipResult, type PickList } from '@/api/orders';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import { BulkShipModal } from './BulkShipModal';
 
 const BACK_PATH = '/orders?status=preparing';
 
@@ -17,7 +18,8 @@ const BACK_PATH = '/orders?status=preparing';
  */
 export function PickListPage() {
   usePageTitle('Toplama Listesi');
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
+  const [shipping, setShipping] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -31,25 +33,17 @@ export function PickListPage() {
     retry: false,
   });
 
-  const ship = async () => {
+  const ship = async (shipments: BulkShipment[]) => {
     try {
-      const { data } = await api.post<BulkShipResult>('/orders/bulk-ship', { order_ids: ids });
+      const { data } = await api.post<BulkShipResult>('/orders/bulk-ship', { order_ids: ids, shipments });
       message.success(`${formatNumber(data.shipped.length)} sipariş kargoya verildi.`);
       navigate('/orders?status=shipped');
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
     } catch (err) {
       message.error(errorMessage(err));
+      throw err;
     }
   };
-
-  const confirmShip = () =>
-    modal.confirm({
-      title: 'Seçilenleri Kargoya Ver',
-      content: `${formatNumber(ids.length)} sipariş kargoya verildi olarak işaretlenecek. Siparişlerden biri bile artık Hazırlanıyor durumunda değilse hiçbiri değişmez.`,
-      okText: 'Kargoya Ver',
-      cancelText: 'Vazgeç',
-      onOk: ship,
-    });
 
   const back = (
     <Link to={BACK_PATH}>
@@ -90,7 +84,7 @@ export function PickListPage() {
             <Button icon={<PrinterOutlined />} onClick={() => window.print()}>
               Yazdır
             </Button>
-            <Button type="primary" icon={<SendOutlined />} onClick={confirmShip}>
+            <Button type="primary" icon={<SendOutlined />} onClick={() => setShipping(true)}>
               Seçilenleri Kargoya Ver
             </Button>
           </Space>
@@ -152,6 +146,7 @@ export function PickListPage() {
             </tbody>
           </table>
         </section>
+        <BulkShipModal open={shipping} orders={list.orders} onSubmit={ship} onClose={() => setShipping(false)} />
       </>
     );
   }

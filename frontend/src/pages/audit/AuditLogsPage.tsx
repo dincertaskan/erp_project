@@ -34,6 +34,8 @@ const fieldLabels: Record<string, string> = {
   cost_price: 'Maliyet',
   status: 'Durum',
   reason: 'Neden',
+  tracking_number: 'Takip no',
+  carrier: 'Kargo firması',
 };
 
 const failureReasons: Record<string, string> = {

@@ -56,6 +56,9 @@ const order: MyOrderDetail = {
   shipping_address: null,
   note: null,
   timeline: [{ status: 'pending', at: '2026-11-21T10:00:00Z' }],
+  tracking_number: null,
+  carrier: null,
+  estimated_delivery: null,
 };
 
 const emptyPage = { items: [], total: 0, page: 1, page_size: 10 };
