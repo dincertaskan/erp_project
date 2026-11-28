@@ -4,6 +4,11 @@ Aktarım uygulamanın sipariş mantığını atlar; veriler toplu ve doğrudan v
 Olist siparişleri için stok hareketi üretilmez (karar 14). Olist'te olmayan alanlar sentetiktir:
 ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), minimum stok, başlangıç
 stoğu, müşteri adı ve e-postası (anonim).
+İptal tarihi (cancelled_at): Olist gerçek iptal tarihini sağlamaz.
+İptal edilen (canceled/unavailable) siparişlerde gerçekleşmiş son bilinen
+işlem tarihi kullanılır. Başka işlem tarihi yoksa siparişin oluşturulma
+tarihi esas alınır. Gelecekteki olaylar hesaba katılmaz.
+İptal tarihi, tarih kaydırma ve ölçeklendirme işlemleriyle uyumlu hesaplanır.
 
 Minimum stok: aylık ortalama satışın iki katı, en az 2.
 Başlangıç stoğu: son siparişten geriye 8 haftada (iptal edilmemiş siparişlerde) satılan adedin haftalık
@@ -348,6 +353,19 @@ class OlistImporter:
                     "completed_at": at("order_delivered_customer_date") if status == OrderStatus.COMPLETED else None,
                 }
                 status = settle_future_events(status, times, now)
+                # Olist iptal tarihi sağlamaz; gerçekleşmiş son işlem tarihi kullanılır.
+                cancelled_at = None
+                if status == OrderStatus.CANCELLED:
+                    known_dates = [
+                        at("order_purchase_timestamp"),
+                        times["approved_at"],
+                        times["shipped_at"],
+                        at("order_delivered_customer_date"),
+                    ]
+                    cancelled_at = max(
+                        (date for date in known_dates if date is not None and date <= now),
+                        default=None,
+                    )
                 order_rows.append(
                     {
                         "order_code": f"OL-{row['order_id']}{suffix}"[:40],
@@ -357,6 +375,7 @@ class OlistImporter:
                         "payment_method": PAYMENT_MAP.get(payments.get(row["order_id"], ""), PaymentMethod.CREDIT_CARD),
                         "created_at": at("order_purchase_timestamp"),
                         "updated_at": at("order_purchase_timestamp"),
+                        "cancelled_at": cancelled_at,
                         **times,
                         "source": RecordSource.OLIST,
                         "external_id": f"{row['order_id']}{suffix}",

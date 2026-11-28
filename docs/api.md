@@ -90,6 +90,10 @@ Tüm hatalar aynı gövdeyle döner:
 ## Siparişler
 
 Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Stok, sipariş onaylanırken düşülür. Olist'ten aktarılan siparişler salt okunurdur.
+Olist'te gerçek iptal tarihi bulunmadığından, iptal edilen siparişlerin
+`cancelled_at` alanı gerçekleşmiş son bilinen işlem tarihiyle doldurulur.
+Başka işlem tarihi yoksa siparişin oluşturulma tarihi kullanılır.
+Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihtir.
 
 İş kuyrukları yalnızca uygulamada oluşturulan siparişleri (`source=app`) kapsar: depo personelinin sipariş listesi, durum sayıları ve detay erişimi ile dashboard'daki onay bekleyen sayısı Olist siparişlerini içermez; yönetici listesi ve sayıları tüm siparişleri gösterir.
 
