@@ -84,6 +84,8 @@ Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alemb
 
 Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırken `SEED_PASSWORD` ile verilir; yukarıdaki komutlarda `Demo1234` kullanılmıştır.
 
+`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+
 | Rol | E-posta | Şifre |
 |---|---|---|
 | Yönetici | yonetici@example.com | Demo1234 |
