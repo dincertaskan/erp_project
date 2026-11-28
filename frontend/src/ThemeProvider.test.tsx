@@ -110,3 +110,23 @@ it('follows system theme changes', () => {
     window.matchMedia = originalMatchMedia;
   }
 });
+
+it('still works when storage is blocked', () => {
+  const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError');
+  });
+
+  render(
+    <ThemeProvider>
+      <TestComponent />
+    </ThemeProvider>,
+  );
+  fireEvent.click(screen.getByText('Koyu'));
+
+  expect(screen.getByTestId('theme')).toHaveTextContent('dark');
+  getItem.mockRestore();
+  setItem.mockRestore();
+});

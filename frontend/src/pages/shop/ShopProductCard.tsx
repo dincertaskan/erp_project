@@ -1,6 +1,7 @@
-import { availabilityColor, availabilityText, type CatalogProduct } from '@/api/shop';
+import { availabilityColor, availabilityText, darkAvailabilityColor, type CatalogProduct } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
+import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/utils/format';
 import { PictureOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { App, Button, Card, Typography } from 'antd';
@@ -40,8 +41,9 @@ export function ProductImage({ src, alt, height }: { src: string | null; alt: st
 }
 
 export function AvailabilityText({ product }: { product: Pick<CatalogProduct, 'availability' | 'available_qty'> }) {
+  const palette = useTheme().resolvedTheme === 'dark' ? darkAvailabilityColor : availabilityColor;
   return (
-    <Typography.Text style={{ color: availabilityColor[product.availability], fontSize: 13 }}>
+    <Typography.Text style={{ color: palette[product.availability], fontSize: 13 }}>
       {availabilityText(product)}
     </Typography.Text>
   );

@@ -14,6 +14,9 @@ describe('Dark theme contrast', () => {
     ['Seçili menü', '#93C5FD', '#1E3A5F'],
     ['Tablo başlığı', '#CBD5E1', '#253449'],
     ['İptal etiketi', '#FCA5A5', '#450A0A'],
+    ['Stokta yazısı', '#6EE7B7', '#1E293B'],
+    ['Az stok yazısı', '#FCD34D', '#1E293B'],
+    ['Stokta yok yazısı', '#94A3B8', '#1E293B'],
   ])('%s meets WCAG AA contrast', (_, foreground, background) => {
     expect(contrastRatio(parseHex(foreground)!, parseHex(background)!)).toBeGreaterThanOrEqual(4.5);
   });
