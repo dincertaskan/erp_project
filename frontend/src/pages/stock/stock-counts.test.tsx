@@ -9,12 +9,14 @@ import { StockCountsPage } from './StockCountsPage';
 
 const user = { id: 2, full_name: 'Ayşe Kaya' };
 
-const line = (id: number, name: string, system: number, counted: number): StockCountLine => ({
+const line = (id: number, name: string, system: number, counted: number, reserved = 0): StockCountLine => ({
   id,
   product: { id: id * 10, sku: `SKU-${id}`, name },
   counted_qty: counted,
   system_qty: system,
-  difference: counted - system,
+  reserved_qty: reserved,
+  expected_qty: system + reserved,
+  difference: counted - system - reserved,
   counted_at: '2026-11-28T09:00:00Z',
   movement_id: null,
 });
@@ -125,6 +127,37 @@ describe('StockCountDetailPage', () => {
     const cable = screen.getByRole('link', { name: 'USB Kablo' }).closest('tr') as HTMLElement;
     expect(within(cable).getByText('−4')).toBeInTheDocument();
     expect(screen.getByLabelText('USB Kablo sayılan miktar')).toHaveValue('6');
+  });
+
+  it('expects the units of preparing orders on the shelf', async () => {
+    renderDetail(draft([line(1, 'Kablosuz Mouse', 7, 10, 3)]));
+
+    const row = (await screen.findByRole('link', { name: 'Kablosuz Mouse' })).closest('tr') as HTMLElement;
+    const cells = within(row)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    // SKU, Ürün, Sistem Stoğu, Hazırlanan Siparişlerde, Beklenen, Sayılan, Fark
+    expect(cells.slice(2, 5)).toEqual(['7', '3', '10']);
+    expect(within(row).getByText('0')).toBeInTheDocument();
+    expect(screen.getAllByText('Hazırlanan Siparişlerde').length).toBeGreaterThan(0);
+    expect(screen.getByText(/Beklenen = sistem stoğu \+ hazırlanan siparişlerdeki ürünler/)).toBeInTheDocument();
+  });
+
+  it('explains when approved orders need more than was counted', async () => {
+    renderDetail(draft([line(1, 'Kablosuz Mouse', 1, 2, 5)]));
+    const text =
+      'Onaylanmış ve henüz kargolanmamış siparişler sayılandan fazla ürün gerektiriyor: SKU-1 (sayılan 2, siparişlerde 5).';
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(409, 'STOCK_COUNT_BELOW_RESERVED', text, [
+        { product_id: 10, sku: 'SKU-1', name: 'Kablosuz Mouse', counted: 2, reserved: 5 },
+      ]),
+    );
+    await screen.findByRole('link', { name: 'Kablosuz Mouse' });
+
+    await confirmDialog('Sayımı Tamamla');
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sayımı Tamamla' })).toBeInTheDocument();
   });
 
   it('adds a searched product with its counted quantity', async () => {

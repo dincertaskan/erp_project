@@ -9,6 +9,11 @@ export interface StockCountLine {
   counted_qty: number;
   /** Açık sayımda ürünün güncel stoğu; tamamlanmış sayımda tamamlanma anındaki stok */
   system_qty: number;
+  /** Onaylanmış, henüz kargolanmamış (Hazırlanıyor) siparişlerdeki miktar: stoktan düşülmüş ama hâlâ rafta */
+  reserved_qty: number;
+  /** Rafta beklenen miktar: system_qty + reserved_qty */
+  expected_qty: number;
+  /** Sayılan − beklenen */
   difference: number;
   counted_at: string;
   movement_id: number | null;

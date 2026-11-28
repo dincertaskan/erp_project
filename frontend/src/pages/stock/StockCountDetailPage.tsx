@@ -1,7 +1,20 @@
-import { DeleteOutlined, SaveOutlined } from '@ant-design/icons';
+import { DeleteOutlined, QuestionCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Descriptions, InputNumber, Result, Select, Space, Table, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Descriptions,
+  InputNumber,
+  Result,
+  Select,
+  Space,
+  Table,
+  Tooltip,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, ApiError, errorMessage } from '@/api/client';
@@ -146,7 +159,7 @@ export function StockCountDetailPage() {
       content:
         count.difference_count > 0
           ? `${formatNumber(count.line_count)} ürün sayıldı, ${formatNumber(count.difference_count)} üründe fark var. ` +
-            'Farklar tamamlanma anındaki stoğa göre hesaplanıp “Sayım düzeltmesi” olarak stoğa işlenecek. ' +
+            'Farklar tamamlanma anındaki beklenen miktara göre hesaplanıp “Sayım düzeltmesi” olarak stoğa işlenecek. ' +
             'Tamamlanan sayım değiştirilemez.'
           : `${formatNumber(count.line_count)} ürün sayıldı, fark yok. Tamamlanan sayım değiştirilemez.`,
       okText: 'Sayımı Tamamla',
@@ -263,12 +276,18 @@ export function StockCountDetailPage() {
           </Card>
         ) : null}
 
+        <Typography.Text type="secondary">
+          Beklenen = sistem stoğu + hazırlanan siparişlerdeki ürünler. Onaylanan siparişin stoğu düşülür ama ürün
+          kargoya verilene kadar raftadır.
+          {count.status === 'completed' ? ' Değerler sayımın tamamlandığı andakilerdir.' : null}
+        </Typography.Text>
+
         <Table<StockCountLine>
           rowKey="id"
           size="middle"
           dataSource={count.lines}
           pagination={false}
-          scroll={{ x: 760 }}
+          scroll={{ x: 980 }}
           locale={{ emptyText: isDraft ? 'Henüz ürün sayılmadı.' : 'Bu sayımda ürün yok.' }}
           columns={[
             { title: 'SKU', dataIndex: ['product', 'sku'], width: 120 },
@@ -278,11 +297,31 @@ export function StockCountDetailPage() {
               render: (_, line) => <Link to={`/products/${line.product.id}`}>{line.product.name}</Link>,
             },
             {
-              title: isDraft ? 'Sistem Stoğu' : 'Sistem Stoğu (kapanışta)',
+              title: 'Sistem Stoğu',
               dataIndex: 'system_qty',
               align: 'right',
-              width: 170,
+              width: 120,
               render: (_, line) => <span className="tabular-nums">{formatNumber(line.system_qty)}</span>,
+            },
+            {
+              title: (
+                <Tooltip title="Onaylanmış, henüz kargoya verilmemiş siparişlerdeki miktar: stoktan düşüldü ama hâlâ rafta.">
+                  <span>
+                    Hazırlanan Siparişlerde <QuestionCircleOutlined />
+                  </span>
+                </Tooltip>
+              ),
+              dataIndex: 'reserved_qty',
+              align: 'right',
+              width: 190,
+              render: (_, line) => <span className="tabular-nums">{formatNumber(line.reserved_qty)}</span>,
+            },
+            {
+              title: 'Beklenen',
+              dataIndex: 'expected_qty',
+              align: 'right',
+              width: 110,
+              render: (_, line) => <strong className="tabular-nums">{formatNumber(line.expected_qty)}</strong>,
             },
             {
               title: 'Sayılan',
