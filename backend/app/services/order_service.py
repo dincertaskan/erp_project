@@ -1,17 +1,14 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core import clock
-from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.models import (
     AuditEvent,
     Customer,
     Order,
-    OrderItem,
     OrderStatus,
     OrderStatusHistory,
     Product,
@@ -32,6 +29,7 @@ from app.schemas.order import (
     Shortage,
 )
 from app.services import audit
+from app.services.order_builder import build_order
 from app.services.stock_ledger import (
     InsufficientStockError,
     apply_movement,
@@ -75,23 +73,6 @@ TIMESTAMP_FIELDS = {
     OrderStatus.COMPLETED: "completed_at",
     OrderStatus.CANCELLED: "cancelled_at",
 }
-
-
-# Tutar sütunları Numeric(12, 2): bu değeri aşan tutar veritabanında taşma hatası verir.
-MAX_AMOUNT = Decimal("9999999999.99")
-
-
-def ensure_amounts_fit(line_totals: list[Decimal]) -> None:
-    """Satır tutarları istekteki sırayla verilir; hata alanı istekteki satırı gösterir."""
-    errors = [
-        {"field": f"items.{index}.quantity", "message": "Satır tutarı izin verilen üst sınırı aşıyor."}
-        for index, line_total in enumerate(line_totals)
-        if line_total > MAX_AMOUNT
-    ]
-    if not errors and sum(line_totals, Decimal("0")) > MAX_AMOUNT:
-        errors.append({"field": "items", "message": "Sipariş toplamı izin verilen üst sınırı aşıyor."})
-    if errors:
-        raise UnprocessableError(errors)
 
 
 def allowed_actions(order: Order, role: UserRole) -> list[OrderAction]:
@@ -205,30 +186,16 @@ class OrderService:
                 details={"products": inactive},
             )
 
-        ensure_amounts_fit([products[i.product_id].sale_price * i.quantity for i in data.items])
-
-        order = Order(
-            order_code=self.orders.next_code(clock.now().year),
+        order = build_order(
+            self.db,
             customer=customer,
-            status=OrderStatus.PENDING,
+            lines=[(products[i.product_id], i.quantity) for i in data.items],
             payment_method=data.payment_method,
             shipping_address=data.shipping_address or compose_address(customer),
-            note=data.note or None,
+            note=data.note,
             created_by_id=actor.id,
-            total_amount=Decimal("0"),
+            changed_by_id=actor.id,
         )
-        # Fiyat her zaman sunucuda okunur; istemciden fiyat alınmaz. Stok burada düşülmez (karar 3: onayda).
-        for item in data.items:
-            product = products[item.product_id]
-            line_total = product.sale_price * item.quantity
-            order.items.append(
-                OrderItem(product=product, quantity=item.quantity, unit_price=product.sale_price, line_total=line_total)
-            )
-            order.total_amount += line_total
-        order.history.append(
-            OrderStatusHistory(from_status=None, to_status=OrderStatus.PENDING, changed_by_id=actor.id)
-        )
-        self.db.add(order)
         self.db.commit()
         return self.detail(actor, order.id)
 
