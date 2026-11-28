@@ -38,6 +38,9 @@ def _fields(customer: Customer) -> dict:
         "source": customer.source,
         "created_at": customer.created_at,
         "has_account": customer.user_id is not None,
+        "order_count": customer.order_count,
+        "total_spent": customer.total_spent,
+        "last_order_at": customer.last_order_at,
     }
 
 
@@ -54,17 +57,7 @@ class CustomerService:
         rows, total = self.customers.list(
             filters, sort=sort, descending=descending, offset=page.offset, limit=page.page_size
         )
-        items = [
-            CustomerListItem.model_validate(
-                {
-                    **_fields(customer),
-                    "order_count": order_count,
-                    "total_spent": total_spent,
-                    "last_order_at": last_order_at,
-                }
-            )
-            for customer, order_count, _revenue_count, total_spent, last_order_at in rows
-        ]
+        items = [CustomerListItem.model_validate(_fields(customer)) for customer in rows]
         return Page[CustomerListItem](items=items, total=total, page=page.page, page_size=page.page_size)
 
     def _get(self, customer_id: int) -> Customer:
@@ -75,24 +68,19 @@ class CustomerService:
 
     def detail(self, customer_id: int) -> CustomerDetail:
         customer = self._get(customer_id)
-        row = self.customers.stats(customer.id)
-        order_count = row.order_count if row else 0
-        revenue_count = row.revenue_order_count if row else 0
-        total_spent = Decimal(row.total_spent) if row else Decimal("0")
+        revenue_count = customer.revenue_order_count
+        total_spent = customer.total_spent
         average = (total_spent / revenue_count).quantize(Decimal("0.01")) if revenue_count else Decimal("0")
         stats = CustomerStats(
-            order_count=order_count,
+            order_count=customer.order_count,
             revenue_order_count=revenue_count,
             total_spent=total_spent,
             average_basket=average,
-            last_order_at=row.last_order_at if row else None,
+            last_order_at=customer.last_order_at,
         )
         return CustomerDetail.model_validate(
             {
                 **_fields(customer),
-                "order_count": order_count,
-                "total_spent": total_spent,
-                "last_order_at": stats.last_order_at,
                 "stats": stats,
                 "invite_expires_at": invite_codes.active_until(customer),
             }

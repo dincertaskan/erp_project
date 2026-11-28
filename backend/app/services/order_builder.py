@@ -12,6 +12,7 @@ from app.core import clock
 from app.core.errors import UnprocessableError
 from app.models import Customer, Order, OrderItem, OrderStatus, OrderStatusHistory, PaymentMethod, Product
 from app.repositories.order_repository import OrderRepository
+from app.services import customer_stats
 
 # Tutar sütunları Numeric(12, 2): bu değeri aşan tutar veritabanında taşma hatası verir.
 MAX_AMOUNT = Decimal("9999999999.99")
@@ -41,7 +42,8 @@ def build_order(
     created_by_id: int | None,
     changed_by_id: int,
 ) -> Order:
-    """Onay bekleyen siparişi kalemleri, toplamı, kodu ve ilk durum kaydıyla oturuma ekler. Commit çağıranın işidir.
+    """Onay bekleyen siparişi kalemleri, toplamı, kodu ve ilk durum kaydıyla oturuma ekler ve
+    müşterinin istatistiklerini günceller. Commit çağıranın işidir.
 
     lines istekteki sırayla (ürün, adet) çiftleridir. created_by_id panelden oluşturan kullanıcıdır; müşteri
     kendisi verdiyse None. changed_by_id ilk durum kaydının sahibidir.
@@ -68,4 +70,5 @@ def build_order(
         OrderStatusHistory(from_status=None, to_status=OrderStatus.PENDING, changed_by_id=changed_by_id)
     )
     db.add(order)
+    customer_stats.refresh(db, customer.id)
     return order

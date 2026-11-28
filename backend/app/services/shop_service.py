@@ -29,7 +29,7 @@ from app.schemas.shop import (
     StatusGroup,
     availability,
 )
-from app.services import audit
+from app.services import audit, customer_stats
 from app.services.order_builder import build_order
 
 # Karar 11: pasif kategorideki ürünler katalogda görünmez.
@@ -320,6 +320,7 @@ class MyOrderService:
                 from_status=OrderStatus.PENDING, to_status=OrderStatus.CANCELLED, changed_by_id=self.user.id
             )
         )
+        customer_stats.refresh(self.db, order.customer_id)
         self.db.commit()
         self.db.expire_all()
         return self.detail(order.id)
