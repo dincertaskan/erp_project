@@ -127,21 +127,21 @@ Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni
 
 ## Genel yük testi (Locust)
 
-`locustfile.py` isteğe bağlı genel yük testi senaryosudur. Bu çalışma kapsamında Locust ile ölçüm raporlanmamıştır.
+`locustfile.py` genel yük testi senaryosudur. Henüz ölçüm raporlanmamıştır; 50 ve 100 kullanıcıyla 5'er dakikalık koşu ve özet için `yuk_testi.py` ve `analyze_yuk.py` hazırdır (bkz. `experiments/README.md`). Sonuçlar `yuk-50_*.csv`, `yuk-100_*.csv` ve `yuk-ozet.txt` olarak eklenecektir.
 
 ## Geçerlilik tehditleri
 
 Deney 1:
 - Yük üreten istemci ile sunucu (backend, PostgreSQL) aynı makinede çalıştı (Windows + Docker Desktop). İstemci ve sunucu aynı işlemciyi paylaştığından mutlak süreler üretim ortamına genellenemez; stratejiler arasındaki göreli karşılaştırma daha güvenilirdir.
-- Isınma koşusu yapılmadı. İlk ölçülen koşulun (none) ilk koşuları belirgin biçimde yavaştır; etkisi yukarıdaki duyarlılık analiziyle sınanmıştır.
-- Stratejiler ve N düzeyleri sabit sırada (none → pessimistic → optimistic; her birinde 10 → 50 → 100) ve rastgeleleştirilmeden çalıştırıldı. Zamana bağlı etkiler (ısınma, arka plan yükü) strateji etkisiyle karışabilir.
+- Isınma koşusu yapılmadı. İlk ölçülen koşulun (none) ilk koşuları belirgin biçimde yavaştır; etkisi yukarıdaki duyarlılık analiziyle sınanmıştır. İkinci ölçüm (`deney1-v2.csv`) için `deney1.py` her koşulun başına 2 ısınma koşusu ekler.
+- Stratejiler ve N düzeyleri sabit sırada (none → pessimistic → optimistic; her birinde 10 → 50 → 100) ve rastgeleleştirilmeden çalıştırıldı. Zamana bağlı etkiler (ısınma, arka plan yükü) strateji etkisiyle karışabilir. İkinci ölçümde koşul sırası tohumlu olarak rastgeledir (tohum CSV'de).
 - Her koşu yeni ürün ve siparişler oluşturur; veritabanı koşular boyunca büyür ve sonraki koşullar daha büyük tablolar üzerinde ölçülür.
 - Tek parametre seti kullanıldı: stok oranı 0,5, 4 worker, worker başına havuz 10 + 12. Havuz boyutu, ilk denemede (`deney1-havuz15-yarim.csv`, 5 + 10) N=100'de görülen bağlantı havuzu tükenmesini önlemek için seçildi. Sonuçların farklı stok oranı, worker sayısı ya da havuz boyutunda aynı kalacağı sınanmadı.
 - İstek düzeyinde süre saklanmadığından yalnızca koşu özetleri vardır; p95 formülü N=10'da maksimuma eşittir ve başarılı onaylara özgü süre ya da verim hesaplanamaz.
 
 Deney 2:
 - Yalnızca sıcak önbellek ölçüldü (tüm ölçümlerde `shared_read` = 0); soğuk önbellekte, diskten okuma gerektiğinde fark farklı olabilir.
-- Ölçülen SQL, uygulamanın ORM'inin ürettiği sorgunun sadeleştirilmiş bir karşılığıdır; ORM sorgusunun kendisi değildir.
+- Ölçülen SQL, uygulamanın ORM'inin ürettiği sorgunun sadeleştirilmiş bir karşılığıdır; ORM sorgusunun kendisi değildir. Ölçüm aracı artık varsayılan olarak uç noktaların servis katmanından yakalanan ORM sorgularını ölçer (`--queries uc-nokta`; sonuçlar `deney2-v2.csv`, sorgu metinleri `deney2-sorgular.sql`); bu tablo `--queries elle` ile yeniden üretilebilir.
 - Süre `EXPLAIN ANALYZE` planlama + yürütme süresidir; ağ, uygulama ve serileştirme dahil uçtan uca HTTP yanıt süresi değildir.
 - Tek parametre seti kullanıldı (verideki son tarihe göre seçilen tarih aralıkları, tek müşteri, tek ürün). Aralıkların kapsadığı kayıt sayıları yukarıdaki tabloda; özellikle "bu ay" penceresi yalnızca 1 sipariş içeriyor. Farklı genişlikte aralıklarla (ör. dolu bir ay) tekrar, hızlanmanın aralık genişliğine bağlılığını daha iyi gösterir.
 - İndeksli koşul her zaman önce ölçüldü; sıra etkisi dışlanamaz.
