@@ -32,9 +32,20 @@ class AuthService:
         """Yeni kayıtlar her zaman müşteri rolüyle oluşturulur (FR-01)."""
         # bcrypt veritabanı işlemi açılmadan çalışır; yavaş özetleme sırasında havuzdan bağlantı tutulmaz.
         password_hash = hash_password(data.password)
-        customer = self.users.get_customer_by_email(data.email)
+        # Davet koduyla kayıtta kart kilitlenir: aynı kodla gelen eşzamanlı ikinci kayıt, ilki bitene kadar bekler ve
+        # kartı kullanılmış (kodu silinmiş) hâliyle görür.
+        customer = self.users.get_customer_by_email(data.email, for_update=data.invite_code is not None)
         # Olist kartlarının e-postaları tahmin edilebilir (olist-00001@example.com); bunlar hiçbir hesaba bağlanmaz.
-        taken = customer is not None and (customer.source == RecordSource.OLIST or customer.user_id is not None)
+        olist_card = customer is not None and customer.source == RecordSource.OLIST
+        # Kod gönderildiyse önce kod denetlenir; kullanılmış kodla gelen istek "e-posta kullanılıyor" yerine kod
+        # hatası alır.
+        if (
+            data.invite_code is not None
+            and not olist_card
+            and (customer is None or not invite_codes.accepts(customer, data.invite_code))
+        ):
+            raise _invite_error(INVITE_INVALID, "INVALID_INVITE_CODE")
+        taken = olist_card or (customer is not None and customer.user_id is not None)
         if self.users.get_by_email(data.email) or taken:
             raise ConflictError(
                 "Bu e-posta adresi zaten kayıtlı.",
@@ -45,8 +56,6 @@ class AuthService:
         # adresi ve telefonu kayıt olan kişiye açılır. Kanıt olarak yöneticinin müşteriye ilettiği davet kodu istenir.
         if customer is not None and data.invite_code is None:
             raise _invite_error(INVITE_REQUIRED, "INVITE_CODE_REQUIRED")
-        if data.invite_code is not None and (customer is None or not invite_codes.accepts(customer, data.invite_code)):
-            raise _invite_error(INVITE_INVALID, "INVALID_INVITE_CODE")
 
         user = User(
             full_name=data.full_name,
@@ -72,8 +81,10 @@ class AuthService:
 
     def login(self, data: LoginRequest, ip_address: str) -> tuple[str, User]:
         throttle = LoginThrottle(self.db)
-        retry_after = throttle.retry_after(data.email, ip_address)
+        retry_after, scope = throttle.check(data.email, ip_address)
         if retry_after:
+            throttle.record_throttled(data.email, ip_address, scope, retry_after)
+            self.db.commit()
             minutes = math.ceil(retry_after / 60)
             raise TooManyRequestsError(
                 f"Çok fazla hatalı deneme yapıldı. {minutes} dakika sonra tekrar deneyin.",
@@ -100,7 +111,7 @@ class AuthService:
         if not user.is_active:
             raise ForbiddenError("Hesabınız pasif durumda. Yöneticiyle iletişime geçin.", code="ACCOUNT_INACTIVE")
 
-        throttle.reset(data.email)
+        throttle.reset(data.email, ip_address)
         user.last_login_at = datetime.now(UTC)
         self.db.commit()
         return create_access_token(user.id, user.role.value, user.token_version), user

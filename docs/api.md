@@ -41,7 +41,7 @@ Tüm hatalar aynı gövdeyle döner:
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | POST | `/auth/register` | Herkes | Yeni müşteri hesabı oluşturur (rol her zaman Müşteri). Aynı e-postalı, hesabı olmayan bir müşteri kartı varsa yöneticinin ürettiği `invite_code` gerekir; doğru kodla hesap karta bağlanır | `EMAIL_TAKEN` (409), `INVITE_CODE_REQUIRED` (400), `INVALID_INVITE_CODE` (400, yanlış, süresi geçmiş ya da kullanılmış kod), `TOO_MANY_REQUESTS` (429, aynı IP'den 10 dakikada 5'ten fazla deneme; `Retry-After` başlığı ve `details.retry_after` saniye cinsinden bekleme süresini verir. Sınır `REGISTER_RATE_LIMIT` ve `REGISTER_RATE_WINDOW_MINUTES` ile ayarlanır) |
-| POST | `/auth/login` | Herkes | E-posta ve şifreyle giriş; JWT döndürür | `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403), `TOO_MANY_REQUESTS` (429, 15 dakika içinde aynı e-postaya 5 ya da aynı IP'den 20 hatalı deneme; `Retry-After` başlığı bekleme süresini saniye olarak verir) |
+| POST | `/auth/login` | Herkes | E-posta ve şifreyle giriş; JWT döndürür | `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403), `TOO_MANY_REQUESTS` (429, 15 dakika içinde aynı IP'den aynı e-postaya 5, tüm IP'lerden aynı e-postaya 50 ya da aynı IP'den 20 hatalı deneme; `Retry-After` başlığı bekleme süresini saniye olarak verir) |
 | GET | `/auth/me` | Giriş yapmış kullanıcı | Oturumdaki kullanıcının bilgileri | `INVALID_TOKEN` (401) |
 | PATCH | `/auth/me` | Giriş yapmış kullanıcı | Profil bilgilerini günceller | `NOT_A_CUSTOMER` (400, müşteriye özgü alanlar personel tarafından gönderilirse) |
 | POST | `/auth/me/password` | Giriş yapmış kullanıcı | Şifre değiştirir; önceki tüm token'lar geçersizleşir. Bu oturumun devam etmesi için yeni token döndürür (`access_token`, `token_type`, `user`) | `INVALID_PASSWORD` (400) |
@@ -54,7 +54,7 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/users` | Yönetici | Kullanıcı listesi (sayfalı; `search`, `role`, `is_active`) | |
 | PATCH | `/users/{user_id}/role` | Yönetici | Kullanıcıya rol atar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
 | PATCH | `/users/{user_id}/status` | Yönetici | Hesabı aktif ya da pasif yapar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
-| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `login_failed`. Her kayıtta `actor` (başarısız girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
+| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
 
 ## Kategoriler
 

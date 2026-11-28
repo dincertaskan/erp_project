@@ -17,14 +17,17 @@ class AuditEvent(StrEnum):
     PRODUCT_PRICE_CHANGED = "product_price_changed"
     ORDER_CANCELLED = "order_cancelled"
     LOGIN_FAILED = "login_failed"
+    LOGIN_THROTTLED = "login_throttled"
 
 
 class AuditLog(Base):
     """Yönetim işlemleri ve başarısız girişler için denetim günlüğü (OWASP A09).
 
-    Kayıtlar değiştirilmez ve silinmez. entity_label, kaydın o anki okunur adıdır (e-posta, SKU, sipariş kodu);
-    kayıt sonradan değişse de günlük okunur kalır. Başarısız girişlerde işlemi yapan bilinmez (actor_id boş);
-    denenen e-posta entity_label'da, istemci adresi ip_address'te tutulur.
+    Kayıtlar değiştirilmez. Yönetim işlemlerinin kayıtları silinmez; saldırganın üretebildiği başarısız ve
+    engellenen giriş kayıtları AUDIT_LOGIN_FAILED_RETENTION_DAYS gün sonra silinir (app.services.login_throttle).
+    entity_label, kaydın o anki okunur adıdır (e-posta, SKU, sipariş kodu); kayıt sonradan değişse de günlük okunur
+    kalır. Başarısız ve engellenen girişlerde işlemi yapan bilinmez (actor_id boş); denenen e-posta entity_label'da,
+    istemci adresi ip_address'te tutulur.
     """
 
     __tablename__ = "audit_logs"

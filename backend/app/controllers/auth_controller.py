@@ -42,7 +42,10 @@ def register(data: RegisterRequest, request: Request, db: Session = Depends(get_
 
 @router.post("/login", response_model=TokenOut)
 def login(data: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    """Hatalı denemeler sınırlıdır: aynı e-postaya 5, aynı IP'den 20 hatalı denemeden sonra 15 dakika 429 döner."""
+    """Hatalı denemeler 15 dakikalık pencerede sınırlıdır; aşılınca 429 döner ve olay denetim günlüğüne yazılır.
+
+    Sınırlar: aynı IP'den aynı e-postaya 5, aynı e-postaya tüm IP'lerden 50, aynı IP'den 20 hatalı deneme.
+    """
     token, user = AuthService(db).login(data, client_ip(request))
     return TokenOut(access_token=token, user=CurrentUserOut.model_validate(user))
 
