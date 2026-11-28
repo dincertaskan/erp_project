@@ -23,6 +23,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.models import Product, StockMovement, StockMovementType
 from app.repositories.demand_repository import DemandRepository
 
+INITIAL_STOCK_DESCRIPTION = "Başlangıç stoğu"
 DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT}
 OPTIMISTIC_ATTEMPTS = 3
 
@@ -107,6 +108,20 @@ def apply_movement(
         # Stoğa gelince haber ver (PBI-54): stoğu artıran her işlem açık talepleri aynı işlemde bildirir.
         DemandRepository(db).mark_notified(product.id)
     return movement
+
+
+def record_initial_stock(db: Session, product: Product, quantity: int, *, user_id: int) -> StockMovement | None:
+    """Yeni ürünün başlangıç stoğunu giriş hareketi olarak yazar. Ürün stoğu 0 ile eklenmiş ve flush edilmiş olmalı."""
+    if quantity <= 0:
+        return None
+    return apply_movement(
+        db,
+        product,
+        movement_type=StockMovementType.IN,
+        quantity=quantity,
+        user_id=user_id,
+        description=INITIAL_STOCK_DESCRIPTION,
+    )
 
 
 def commit_stock_changes(db: Session) -> None:
