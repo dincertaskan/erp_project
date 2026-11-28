@@ -1,4 +1,6 @@
 import os
+import threading
+import uuid
 from decimal import Decimal
 from pathlib import Path
 
@@ -27,14 +29,46 @@ import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import text  # noqa: E402
-from sqlalchemy.orm import Session  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
 from app.core.database import engine, get_db  # noqa: E402
 from app.core.rate_limit import register_throttle  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Category, Customer, Product, User, UserRole  # noqa: E402
+
+# --- Gerçek commit eden ve iş parçacığı kullanan testler için ---
+
+# Kilit ya da sorgu beklemesi bu süreyi aşınca PostgreSQL hata verir; kilitlenme test takımını asılı bırakmaz.
+DB_WAIT_TIMEOUT = "10s"
+# İş parçacıkları bu sürede bitmezse test açık bir mesajla başarısız olur.
+THREAD_JOIN_TIMEOUT = 30
+
+concurrent_engine = create_engine(
+    _test_db_url,
+    pool_pre_ping=True,
+    connect_args={"options": f"-c lock_timeout={DB_WAIT_TIMEOUT} -c statement_timeout={DB_WAIT_TIMEOUT}"},
+)
+# Test işleminin dışında, gerçekten commit eden oturumlar (kurulum, iş parçacıkları ve temizlik).
+ConcurrentSession = sessionmaker(bind=concurrent_engine, autoflush=False, expire_on_commit=False)
+
+
+def unique(prefix: str) -> str:
+    """Önceki çalışmalardan kalmış ya da paralel kayıtlarla çakışmayan benzersiz değer (SKU, kod, ad)."""
+    return f"{prefix}-{uuid.uuid4().hex[:10].upper()}"
+
+
+def unique_email(prefix: str) -> str:
+    return f"{prefix}-{uuid.uuid4().hex[:10]}@example.com"
+
+
+def join_threads(threads: list[threading.Thread], timeout: float = THREAD_JOIN_TIMEOUT) -> None:
+    """İş parçacıklarını bekler; biri asılı kaldıysa test kilitleri bırakmadan sessizce geçmez."""
+    for thread in threads:
+        thread.join(timeout=timeout)
+    stuck = [thread.name for thread in threads if thread.is_alive()]
+    assert not stuck, f"iş parçacıkları {timeout} sn içinde bitmedi (kilitlenme?): {stuck}"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -45,6 +79,7 @@ def migrated_database():
         conn.execute(text("CREATE SCHEMA public"))
     command.upgrade(Config(str(BACKEND_DIR / "alembic.ini")), "head")
     yield
+    concurrent_engine.dispose()
 
 
 @pytest.fixture

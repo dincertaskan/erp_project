@@ -7,12 +7,11 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.core.config import settings
-from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models import Category, Customer, DemandRequest, Product, StockMovement, User, UserRole
 from app.schemas.stock import StockMovementRequest
 from app.services.stock_service import StockService
-from tests.conftest import auth_headers
+from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique, unique_email
 from tests.test_orders import act, create_order
 
 
@@ -269,22 +268,22 @@ def test_staff_cannot_leave_requests(client, admin, warehouse, make_product):
 @pytest.fixture
 def committed_demand():
     """Gerçek commit'lerle: stoksuz ürün, depo personeli ve açık talebi olan müşteri."""
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         staff = User(
             full_name="Talep Depo",
-            email="demand-staff@example.com",
+            email=unique_email("demand-staff"),
             password_hash=hash_password("Test1234"),
             role=UserRole.WAREHOUSE,
         )
         buyer = User(
             full_name="Talep Müşteri",
-            email="demand-buyer@example.com",
+            email=unique_email("demand-buyer"),
             password_hash=hash_password("Test1234"),
             role=UserRole.CUSTOMER,
         )
-        category = Category(name="Talep Eşzamanlılık")
+        category = Category(name=unique("Talep Eşzamanlılık"))
         product = Product(
-            sku="DEM-0001", name="Talep Ürünü", category=category, stock=0, min_stock=0, sale_price=Decimal("1")
+            sku=unique("DEM"), name="Talep Ürünü", category=category, stock=0, min_stock=0, sale_price=Decimal("1")
         )
         session.add_all([staff, buyer, category, product])
         session.flush()
@@ -295,7 +294,7 @@ def committed_demand():
         session.commit()
         ids = (staff.id, product.id, category.id, buyer.id, customer.id)
     yield ids
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         session.execute(delete(DemandRequest).where(DemandRequest.product_id == ids[1]))
         session.execute(delete(StockMovement).where(StockMovement.product_id == ids[1]))
         session.execute(delete(Product).where(Product.id == ids[1]))
@@ -309,11 +308,11 @@ def committed_demand():
 def test_concurrent_stock_ins_both_land_and_notify(committed_demand, monkeypatch, strategy):
     monkeypatch.setattr(settings, "STOCK_STRATEGY", strategy)
     staff_id, product_id = committed_demand[:2]
-    barrier = threading.Barrier(2, timeout=30)
+    barrier = threading.Barrier(2, timeout=THREAD_JOIN_TIMEOUT)
     results: list[str] = []
 
     def add_four():
-        with SessionLocal() as session:
+        with ConcurrentSession() as session:
             actor = session.get(User, staff_id)
             barrier.wait()
             StockService(session).record(
@@ -324,11 +323,10 @@ def test_concurrent_stock_ins_both_land_and_notify(committed_demand, monkeypatch
     threads = [threading.Thread(target=add_four) for _ in range(2)]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
+    join_threads(threads)
 
     assert results == ["ok", "ok"]
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.get(Product, product_id).stock == 8
         [request] = session.scalars(select(DemandRequest).where(DemandRequest.product_id == product_id)).all()
         assert request.notified_at is not None
