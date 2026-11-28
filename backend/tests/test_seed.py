@@ -1,8 +1,13 @@
+import re
+from decimal import Decimal
+
 from sqlalchemy import func, select
 
 from app.core.security import verify_password
-from app.models import Customer, Product, StockMovement, StockMovementType, User, UserRole
-from app.seed import PRODUCTS, seed
+from app.models import Category, Customer, Product, StockMovement, StockMovementType, User, UserRole
+from app.models.enums import OrderStatus, PaymentMethod
+from app.models.order import Order, OrderItem
+from app.seed import APPROVED_STATUSES, PRODUCTS, SAMPLE_ORDER_MARKER, SAMPLE_ORDERS, seed
 from app.services import stock_ledger
 
 PASSWORD = "Demo1234"
@@ -66,3 +71,147 @@ def test_seeded_accounts_can_log_in(client, db):
     for email in ("yonetici@example.com", "depo@example.com", "musteri@example.com"):
         response = client.post("/auth/login", json={"email": email, "password": PASSWORD})
         assert response.status_code == 200, email
+
+
+# --- Örnek siparişler (--with-orders) ve pilot temizliği (--cleanup-pilot) ---
+
+
+def order_count(db):
+    return db.scalar(select(func.count()).select_from(Order))
+
+
+def test_seed_with_orders_is_idempotent(db):
+    result = seed(db, PASSWORD, with_orders=True)
+    first = order_count(db)
+    movements = db.scalar(select(func.count()).select_from(StockMovement))
+
+    assert result["orders_created"] == len(SAMPLE_ORDERS) == first
+    assert seed(db, PASSWORD, with_orders=True)["orders_created"] == 0
+    assert order_count(db) == first
+    assert db.scalar(select(func.count()).select_from(StockMovement)) == movements
+
+
+def test_sample_orders_use_real_order_codes_and_marked_notes(db):
+    seed(db, PASSWORD, with_orders=True)
+
+    for order in db.scalars(select(Order)):
+        assert re.fullmatch(r"SIP-\d{4}-\d{6}", order.order_code)
+        assert order.note.startswith(SAMPLE_ORDER_MARKER)
+        assert order.shipping_address == "Örnek Mah. Demo Sok. No: 1, İstanbul"
+        assert "None" not in order.shipping_address
+
+
+def test_sample_orders_deduct_stock_through_ledger(db):
+    seed(db, PASSWORD, with_orders=True)
+
+    for order in db.scalars(select(Order)):
+        movements = db.scalars(select(StockMovement).where(StockMovement.order_id == order.id)).all()
+        if order.status in APPROVED_STATUSES:
+            assert {(m.product_id, m.quantity) for m in movements} == {(i.product_id, i.quantity) for i in order.items}
+            assert all(m.movement_type == StockMovementType.ORDER_OUT for m in movements)
+            assert all(m.created_at == order.approved_at for m in movements)
+        else:
+            assert movements == []
+
+    initial = {p[0]: p[5] for p in PRODUCTS}
+    for product in db.scalars(select(Product)):
+        ordered = db.scalar(
+            select(func.coalesce(func.sum(OrderItem.quantity), 0))
+            .join(Order)
+            .where(OrderItem.product_id == product.id, Order.status.in_(APPROVED_STATUSES))
+        )
+        assert product.stock == initial[product.sku] - ordered >= 0
+
+
+def test_sample_order_address_skips_empty_parts(db):
+    seed(db, PASSWORD)
+    customer = db.scalar(select(Customer).where(Customer.email == "musteri@example.com"))
+    customer.city = None
+    db.flush()
+
+    seed(db, PASSWORD, with_orders=True)
+
+    addresses = set(db.scalars(select(Order.shipping_address)))
+    assert addresses == {"Örnek Mah. Demo Sok. No: 1"}
+
+
+def add_order(db, customer, user, lines, *, code, total=None, approved=False):
+    order = Order(
+        order_code=code,
+        customer_id=customer.id,
+        status=OrderStatus.PREPARING if approved else OrderStatus.PENDING,
+        payment_method=PaymentMethod.CREDIT_CARD,
+        created_by_id=user.id,
+        total_amount=total if total is not None else sum(p.sale_price * q for p, q in lines),
+        items=[
+            OrderItem(product_id=p.id, quantity=q, unit_price=p.sale_price, line_total=p.sale_price * q)
+            for p, q in lines
+        ],
+    )
+    db.add(order)
+    db.flush()
+    if approved:
+        for product, qty in lines:
+            stock_ledger.apply_movement(
+                db,
+                product,
+                movement_type=StockMovementType.ORDER_OUT,
+                quantity=qty,
+                user_id=user.id,
+                order_id=order.id,
+            )
+    db.flush()
+    return order
+
+
+def test_cleanup_pilot_removes_only_pilot_data(db):
+    seed(db, PASSWORD)
+    admin = db.scalar(select(User).where(User.email == "yonetici@example.com"))
+    customer = db.scalar(select(Customer).where(Customer.email == "musteri@example.com"))
+    electronics_id = db.scalar(select(Category.id).where(Category.name == "Elektronik"))
+    pilot_category = Category(name="Deney 1")
+    db.add(pilot_category)
+    db.flush()
+    in_category = Product(sku="DNY-1", name="Kalem", category=pilot_category, sale_price=Decimal("10.00"), stock=0)
+    by_name = Product(
+        sku="DNY-2",
+        name="Deney ürünü 2",
+        category_id=electronics_id,
+        sale_price=Decimal("10.00"),
+        stock=0,
+    )
+    db.add_all([in_category, by_name])
+    db.flush()
+    stock_ledger.record_initial_stock(db, in_category, 50, user_id=admin.id)
+    stock_ledger.record_initial_stock(db, by_name, 50, user_id=admin.id)
+    mouse = db.scalar(select(Product).where(Product.sku == "ELK-0003"))
+
+    # Pilot ürün + pilot olmayan ürün içeren onaylı sipariş: iki ürünün de hareketi siparişe bağlı.
+    mixed = add_order(db, customer, admin, [(in_category, 1), (mouse, 1)], code="SIP-2026-000101", approved=True)
+    named = add_order(db, customer, admin, [(by_name, 2)], code="SIP-2026-000102")
+    # Eski kurallara (10,00 ₺ tutar, SIP-2026-0001 öneki) uyan ama pilot ürün içermeyen gerçek sipariş.
+    real = add_order(db, customer, admin, [(mouse, 1)], code="SIP-2026-000150", total=Decimal("10.00"), approved=True)
+    pilot_ids = {mixed.id, named.id}
+
+    result = seed(db, PASSWORD, cleanup_pilot=True)
+
+    assert result["pilot_orders"] == 2
+    assert result["pilot_products"] == 2
+    assert result["pilot_categories"] == 1
+    assert result["pilot_stock_movements"] == 4
+    assert db.scalars(select(Order.id).where(Order.id.in_(pilot_ids))).all() == []
+    assert db.scalar(select(Product).where(Product.sku.in_(["DNY-1", "DNY-2"]))) is None
+    assert db.scalar(select(Category).where(Category.name == "Deney 1")) is None
+    assert db.get(Order, real.id) is not None
+    assert db.scalar(select(func.count()).select_from(StockMovement).where(StockMovement.order_id == real.id)) == 1
+
+
+def test_seed_does_not_cleanup_pilot_by_default(db):
+    seed(db, PASSWORD)
+    pilot_category = Category(name="Deney 1")
+    db.add(pilot_category)
+    db.flush()
+
+    seed(db, PASSWORD)
+
+    assert db.scalar(select(Category).where(Category.name == "Deney 1")) is not None
