@@ -1,10 +1,15 @@
-"""Demo verisi: roller için örnek hesaplar, kategoriler, ürünler ve isteğe bağlı siparişler.
+"""Demo verisi: roller için örnek hesaplar, kategoriler, ürünler ve isteğe bağlı örnek siparişler.
 
 Tekrar çalıştırılabilir; var olan kayıtlar atlanır. Hesap şifresi SEED_PASSWORD
 ortam değişkeninden okunur (bkz. README, "Demo hesaplar").
 
     python -m app.seed
-    python -m app.seed --with-orders
+    python -m app.seed --with-orders      # son 60 güne yayılmış örnek siparişler
+    python -m app.seed --cleanup-pilot    # Deney 1 pilotundan kalan ürün ve siparişleri siler
+
+Örnek siparişler gerçek sıradan kod alır (SIP-YYYY-NNNNNN) ve notları SAMPLE_ORDER_MARKER ile başlar.
+Demo müşterinin aynı notlu bir siparişi varsa o örnek yeniden oluşturulmaz. Onaylanmış durumdaki
+örneklerin (Hazırlanıyor, Kargolandı, Tamamlandı) stoğu, gerçek onaydaki gibi stok defterinden düşülür.
 """
 
 import argparse
@@ -13,15 +18,17 @@ import sys
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.security import hash_password
-from app.models import Category, Customer, Product, StockMovement, User, UserRole
+from app.models import Category, Customer, Product, StockMovement, StockMovementType, User, UserRole
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource
 from app.models.order import Order, OrderItem, OrderStatusHistory
-from app.services.stock_ledger import record_initial_stock
+from app.repositories.order_repository import OrderRepository
+from app.services.order_service import compose_address
+from app.services.stock_ledger import apply_movement, record_initial_stock
 
 USERS = [
     {"full_name": "Elif Yılmaz", "email": "yonetici@example.com", "role": UserRole.ADMIN},
@@ -39,21 +46,25 @@ CATEGORIES = [
     {"name": "Yedek Parça", "color": "#10B981"},
 ]
 
+# (sku, ad, kategori, satış fiyatı, maliyet, başlangıç stoğu, kritik stok). Başlangıç stokları onaylı örnek
+# siparişleri karşılar; Kablosuz Mouse ve USB-C Hub siparişlerden sonra da kritik seviyenin altında kalır.
 PRODUCTS = [
-    ("ELK-0001", "Kablosuz Mouse", "Elektronik", "449.90", "260.00", 3, 10),
+    ("ELK-0001", "Kablosuz Mouse", "Elektronik", "449.90", "260.00", 9, 10),
     ("ELK-0002", "Logitech MX Master 3S", "Elektronik", "3500.00", "2450.00", 2, 5),
     ("ELK-0003", "Mekanik Klavye", "Elektronik", "1899.00", "1150.00", 25, 5),
     ("ELK-0004", "27 inç Monitör", "Elektronik", "7499.00", "5600.00", 8, 3),
     ("OFS-0001", "Ergonomik Ofis Koltuğu", "Ofis Malzemeleri", "4500.00", "3100.00", 15, 3),
     ("OFS-0002", "A4 Fotokopi Kağıdı (500 yaprak)", "Ofis Malzemeleri", "189.90", "120.00", 120, 30),
-    ("YDK-0001", "USB-C Hub Multiport", "Yedek Parça", "750.00", "420.00", 1, 10),
+    ("YDK-0001", "USB-C Hub Multiport", "Yedek Parça", "750.00", "420.00", 6, 10),
     ("YDK-0002", "Laptop Şarj Adaptörü 65W", "Yedek Parça", "899.00", "540.00", 0, 5),
 ]
 
-# (order_code, days_ago, status, payment_method, [(sku, qty), ...], note)
+SAMPLE_ORDER_MARKER = "[Demo]"
+APPROVED_STATUSES = frozenset({OrderStatus.PREPARING, OrderStatus.SHIPPED, OrderStatus.COMPLETED})
+
+# (kaç gün önce, durum, ödeme yöntemi, [(sku, adet), ...], not). Notlar benzersizdir; tekrar kontrolü nota göre yapılır.
 SAMPLE_ORDERS = [
     (
-        "SIP-DEMO-0001",
         56,
         OrderStatus.COMPLETED,
         PaymentMethod.CREDIT_CARD,
@@ -61,31 +72,15 @@ SAMPLE_ORDERS = [
         "Ofis başlangıç siparişi",
     ),
     (
-        "SIP-DEMO-0002",
         49,
         OrderStatus.COMPLETED,
         PaymentMethod.BANK_TRANSFER,
         [("ELK-0004", 1), ("OFS-0001", 1)],
         "Yönetici masası kurulumu",
     ),
+    (42, OrderStatus.COMPLETED, PaymentMethod.CREDIT_CARD, [("ELK-0001", 4), ("YDK-0001", 2)], "Ekip donanım yenileme"),
+    (35, OrderStatus.CANCELLED, PaymentMethod.CASH_ON_DELIVERY, [("ELK-0002", 1)], "Müşteri talebiyle iptal edildi"),
     (
-        "SIP-DEMO-0003",
-        42,
-        OrderStatus.COMPLETED,
-        PaymentMethod.CREDIT_CARD,
-        [("ELK-0001", 4), ("YDK-0001", 2)],
-        "Ekip donanım yenileme",
-    ),
-    (
-        "SIP-DEMO-0004",
-        35,
-        OrderStatus.CANCELLED,
-        PaymentMethod.CASH_ON_DELIVERY,
-        [("ELK-0002", 1)],
-        "Müşteri talebiyle iptal edildi",
-    ),
-    (
-        "SIP-DEMO-0005",
         28,
         OrderStatus.COMPLETED,
         PaymentMethod.BANK_TRANSFER,
@@ -93,41 +88,30 @@ SAMPLE_ORDERS = [
         "Aylık ofis tedariki",
     ),
     (
-        "SIP-DEMO-0006",
         21,
         OrderStatus.COMPLETED,
         PaymentMethod.CREDIT_CARD,
         [("ELK-0004", 2), ("ELK-0003", 2)],
         "Yazılım ekibi monitör ve klavye",
     ),
+    (15, OrderStatus.COMPLETED, PaymentMethod.CREDIT_CARD, [("ELK-0002", 1), ("YDK-0001", 3)], "Hızlı teslimat"),
     (
-        "SIP-DEMO-0007",
-        15,
-        OrderStatus.COMPLETED,
-        PaymentMethod.CREDIT_CARD,
-        [("ELK-0002", 1), ("YDK-0001", 3)],
-        "Hızlı teslimat",
-    ),
-    (
-        "SIP-DEMO-0008",
         10,
         OrderStatus.SHIPPED,
         PaymentMethod.BANK_TRANSFER,
         [("OFS-0002", 8), ("ELK-0001", 2)],
         "Kargo şubesine teslim edildi",
     ),
-    ("SIP-DEMO-0009", 6, OrderStatus.SHIPPED, PaymentMethod.CREDIT_CARD, [("ELK-0003", 1), ("OFS-0001", 1)], "Yolda"),
+    (6, OrderStatus.SHIPPED, PaymentMethod.CREDIT_CARD, [("ELK-0003", 1), ("OFS-0001", 1)], "Yolda"),
     (
-        "SIP-DEMO-0010",
         3,
         OrderStatus.PREPARING,
         PaymentMethod.CREDIT_CARD,
         [("ELK-0004", 1), ("OFS-0002", 3)],
         "Depo paketleme aşamasında",
     ),
-    ("SIP-DEMO-0011", 2, OrderStatus.PREPARING, PaymentMethod.BANK_TRANSFER, [("ELK-0003", 2)], "Kargoya hazır"),
+    (2, OrderStatus.PREPARING, PaymentMethod.BANK_TRANSFER, [("ELK-0003", 2)], "Kargoya hazır"),
     (
-        "SIP-DEMO-0012",
         1,
         OrderStatus.PENDING,
         PaymentMethod.CREDIT_CARD,
@@ -136,55 +120,56 @@ SAMPLE_ORDERS = [
     ),
 ]
 
+PILOT_CATEGORY = "Deney 1"
+PILOT_PRODUCT_PATTERN = "Deney ürünü %"
 
-def cleanup_pilot_data(db: Session) -> None:
-    """Deney pilotundan kalan test ürünlerini, kategorisini ve 10 TL'lik siparişleri temizler."""
-    pilot_category = db.scalar(select(Category).where(Category.name == "Deney 1"))
 
-    product_filters = [Product.name.ilike("%Deney ürünü%")]
+def cleanup_pilot_data(db: Session) -> dict[str, int]:
+    """Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+
+    Pilot ürün: "Deney 1" kategorisindeki ya da adı "Deney ürünü " ile başlayan ürün. Pilot sipariş: en az bir
+    pilot ürün içeren sipariş. Commit çağıranın işidir; silme seed ile aynı işlemde yapılır.
+    """
+    pilot_category = db.scalar(select(Category).where(Category.name == PILOT_CATEGORY))
+    product_filters = [Product.name.ilike(PILOT_PRODUCT_PATTERN)]
     if pilot_category is not None:
         product_filters.append(Product.category_id == pilot_category.id)
+    product_ids = list(db.scalars(select(Product.id).where(or_(*product_filters))))
+    order_ids = (
+        list(db.scalars(select(OrderItem.order_id).where(OrderItem.product_id.in_(product_ids)).distinct()))
+        if product_ids
+        else []
+    )
 
-    pilot_product_ids = list(db.scalars(select(Product.id).where(or_(*product_filters))))
-
-    # Deney ürünlerini içeren siparişleri veya 10 TL / SIP-2026-0001xx deney siparişlerini bul
-    pilot_order_ids: set[int] = set()
-    if pilot_product_ids:
-        pilot_order_ids.update(
-            db.scalars(select(OrderItem.order_id).where(OrderItem.product_id.in_(pilot_product_ids)))
-        )
-
-    demo_customer = db.scalar(select(Customer).where(Customer.email == "musteri@example.com"))
-    if demo_customer is not None:
-        pilot_order_ids.update(
-            db.scalars(
-                select(Order.id).where(
-                    Order.customer_id == demo_customer.id,
-                    or_(
-                        Order.total_amount == Decimal("10.00"),
-                        Order.order_code.like("SIP-2026-0001%"),
-                    ),
-                )
-            )
-        )
-
-    if pilot_order_ids:
-        db.execute(delete(OrderStatusHistory).where(OrderStatusHistory.order_id.in_(pilot_order_ids)))
-        db.execute(delete(OrderItem).where(OrderItem.order_id.in_(pilot_order_ids)))
-        db.execute(delete(Order).where(Order.id.in_(pilot_order_ids)))
-
-    if pilot_product_ids:
-        db.execute(delete(StockMovement).where(StockMovement.product_id.in_(pilot_product_ids)))
-        db.execute(delete(Product).where(Product.id.in_(pilot_product_ids)))
-
+    summary = {"orders": 0, "products": 0, "stock_movements": 0, "categories": 0}
+    if order_ids:
+        # stock_movements.order_id RESTRICT: siparişe bağlı bütün hareketler (pilot olmayan ürünler dahil) önce silinir.
+        summary["stock_movements"] += db.execute(
+            delete(StockMovement).where(StockMovement.order_id.in_(order_ids))
+        ).rowcount
+        db.execute(delete(OrderStatusHistory).where(OrderStatusHistory.order_id.in_(order_ids)))
+        db.execute(delete(OrderItem).where(OrderItem.order_id.in_(order_ids)))
+        summary["orders"] = db.execute(delete(Order).where(Order.id.in_(order_ids))).rowcount
+    if product_ids:
+        summary["stock_movements"] += db.execute(
+            delete(StockMovement).where(StockMovement.product_id.in_(product_ids))
+        ).rowcount
+        summary["products"] = db.execute(delete(Product).where(Product.id.in_(product_ids))).rowcount
     if pilot_category is not None:
         db.delete(pilot_category)
-
+        summary["categories"] = 1
     db.flush()
+    db.expire_all()
+    return summary
+
+
+def _sample_order_exists(db: Session, customer: Customer, note: str) -> bool:
+    query = select(func.count()).select_from(Order).where(Order.customer_id == customer.id, Order.note == note)
+    return db.scalar(query) > 0
 
 
 def seed_orders(db: Session, users: dict[str, User]) -> int:
-    """Son 60 güne yayılmış, farklı durumlarda örnek siparişler üretir."""
+    """Son 60 güne yayılmış, farklı durumlarda örnek siparişler üretir; yeni oluşturulan sipariş sayısını döner."""
     customer_user = users["musteri@example.com"]
     admin = users["yonetici@example.com"]
     warehouse = users["depo@example.com"]
@@ -194,50 +179,29 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
         return 0
 
     products_by_sku = {p.sku: p for p in db.scalars(select(Product))}
+    orders = OrderRepository(db)
     now = datetime.now(UTC)
     created_count = 0
 
-    for order_code, days_ago, status, payment_method, items_spec, note in SAMPLE_ORDERS:
-        if db.scalar(select(Order).where(Order.order_code == order_code)) is not None:
+    for days_ago, status, payment_method, items_spec, note_text in SAMPLE_ORDERS:
+        note = f"{SAMPLE_ORDER_MARKER} {note_text}"
+        lines = [(products_by_sku[sku], qty) for sku, qty in items_spec if sku in products_by_sku]
+        if not lines or _sample_order_exists(db, customer, note):
             continue
 
         created_at = now - timedelta(days=days_ago)
-        approved_at = (
-            created_at + timedelta(hours=3)
-            if status in {OrderStatus.PREPARING, OrderStatus.SHIPPED, OrderStatus.COMPLETED}
-            else None
-        )
+        approved_at = created_at + timedelta(hours=3) if status in APPROVED_STATUSES else None
         shipped_at = created_at + timedelta(days=1) if status in {OrderStatus.SHIPPED, OrderStatus.COMPLETED} else None
         completed_at = created_at + timedelta(days=3) if status == OrderStatus.COMPLETED else None
         cancelled_at = created_at + timedelta(hours=2) if status == OrderStatus.CANCELLED else None
 
-        order_items = []
-        total_amount = Decimal("0.00")
-        for sku, qty in items_spec:
-            product = products_by_sku.get(sku)
-            if product is None:
-                continue
-            line_total = product.sale_price * qty
-            total_amount += line_total
-            order_items.append(
-                OrderItem(
-                    product_id=product.id,
-                    quantity=qty,
-                    unit_price=product.sale_price,
-                    line_total=line_total,
-                )
-            )
-
-        if not order_items:
-            continue
-
         order = Order(
-            order_code=order_code,
+            order_code=orders.next_code(created_at.year),
             customer_id=customer.id,
             status=status,
-            total_amount=total_amount,
+            total_amount=sum((product.sale_price * qty for product, qty in lines), Decimal("0.00")),
             payment_method=payment_method,
-            shipping_address=f"{customer.address}, {customer.city}",
+            shipping_address=compose_address(customer),
             note=note,
             created_by_id=customer_user.id,
             created_at=created_at,
@@ -246,70 +210,57 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
             completed_at=completed_at,
             cancelled_at=cancelled_at,
             source=RecordSource.APP,
-            items=order_items,
+            items=[
+                OrderItem(
+                    product_id=product.id,
+                    quantity=qty,
+                    unit_price=product.sale_price,
+                    line_total=product.sale_price * qty,
+                )
+                for product, qty in lines
+            ],
         )
         db.add(order)
         db.flush()
 
-        # Durum geçmişi kayıtları
-        history = [
-            OrderStatusHistory(
-                order_id=order.id,
-                from_status=None,
-                to_status=OrderStatus.PENDING,
-                changed_by_id=customer_user.id,
-                changed_at=created_at,
-            )
-        ]
+        steps = [(None, OrderStatus.PENDING, customer_user, created_at)]
         if approved_at:
-            history.append(
-                OrderStatusHistory(
-                    order_id=order.id,
-                    from_status=OrderStatus.PENDING,
-                    to_status=OrderStatus.PREPARING,
-                    changed_by_id=admin.id,
-                    changed_at=approved_at,
-                )
-            )
+            steps.append((OrderStatus.PENDING, OrderStatus.PREPARING, admin, approved_at))
         if shipped_at:
-            history.append(
-                OrderStatusHistory(
-                    order_id=order.id,
-                    from_status=OrderStatus.PREPARING,
-                    to_status=OrderStatus.SHIPPED,
-                    changed_by_id=warehouse.id,
-                    changed_at=shipped_at,
-                )
-            )
+            steps.append((OrderStatus.PREPARING, OrderStatus.SHIPPED, warehouse, shipped_at))
         if completed_at:
-            history.append(
-                OrderStatusHistory(
-                    order_id=order.id,
-                    from_status=OrderStatus.SHIPPED,
-                    to_status=OrderStatus.COMPLETED,
-                    changed_by_id=warehouse.id,
-                    changed_at=completed_at,
-                )
-            )
+            steps.append((OrderStatus.SHIPPED, OrderStatus.COMPLETED, warehouse, completed_at))
         if cancelled_at:
-            history.append(
-                OrderStatusHistory(
-                    order_id=order.id,
-                    from_status=OrderStatus.PENDING,
-                    to_status=OrderStatus.CANCELLED,
-                    changed_by_id=customer_user.id,
-                    changed_at=cancelled_at,
-                )
-            )
+            steps.append((OrderStatus.PENDING, OrderStatus.CANCELLED, customer_user, cancelled_at))
+        db.add_all(
+            OrderStatusHistory(order_id=order.id, from_status=src, to_status=dst, changed_by_id=user.id, changed_at=at)
+            for src, dst, user, at in steps
+        )
 
-        db.add_all(history)
+        if approved_at:
+            # Gerçek onaydaki gibi (OrderService._deduct_stock) stok defterinden ORDER_OUT hareketiyle düşülür.
+            for product, qty in lines:
+                movement = apply_movement(
+                    db,
+                    product,
+                    movement_type=StockMovementType.ORDER_OUT,
+                    quantity=qty,
+                    user_id=admin.id,
+                    order_id=order.id,
+                    description=f"{order.order_code} siparişi onaylandı",
+                )
+                movement.created_at = approved_at
+        db.flush()
         created_count += 1
 
     return created_count
 
 
-def seed(db: Session, password: str, with_orders: bool = False) -> int:
-    cleanup_pilot_data(db)
+def seed(db: Session, password: str, with_orders: bool = False, cleanup_pilot: bool = False) -> dict[str, int]:
+    """Demo verisini tek işlemde yükler. Sonuç: yeni örnek sipariş sayısı ve istenirse pilot temizliği özeti."""
+    result = {"orders_created": 0}
+    if cleanup_pilot:
+        result.update({f"pilot_{key}": value for key, value in cleanup_pilot_data(db).items()})
 
     users = {}
     for data in USERS:
@@ -352,9 +303,10 @@ def seed(db: Session, password: str, with_orders: bool = False) -> int:
         db.flush()
         record_initial_stock(db, product, stock, user_id=admin.id)
 
-    orders_created = seed_orders(db, users) if with_orders else 0
+    if with_orders:
+        result["orders_created"] = seed_orders(db, users)
     db.commit()
-    return orders_created
+    return result
 
 
 def main() -> None:
@@ -364,16 +316,26 @@ def main() -> None:
         action="store_true",
         help="Son 60 güne yayılmış örnek siparişleri de oluşturur.",
     )
+    parser.add_argument(
+        "--cleanup-pilot",
+        action="store_true",
+        help="Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.",
+    )
     args = parser.parse_args()
 
     password = os.getenv("SEED_PASSWORD")
     if not password:
         sys.exit("SEED_PASSWORD tanımlı değil. README'deki 'Demo hesaplar' bölümüne bakın.")
     with SessionLocal() as db:
-        orders_created = seed(db, password, with_orders=args.with_orders)
+        result = seed(db, password, with_orders=args.with_orders, cleanup_pilot=args.cleanup_pilot)
 
+    if args.cleanup_pilot:
+        print(
+            f"Pilot verisi silindi: {result['pilot_orders']} sipariş, {result['pilot_products']} ürün, "
+            f"{result['pilot_stock_movements']} stok hareketi, {result['pilot_categories']} kategori."
+        )
     if args.with_orders:
-        print(f"Demo verisi yüklendi ({orders_created} yeni örnek sipariş eklendi).")
+        print(f"Demo verisi yüklendi ({result['orders_created']} yeni örnek sipariş eklendi).")
     else:
         print("Demo verisi yüklendi.")
 
