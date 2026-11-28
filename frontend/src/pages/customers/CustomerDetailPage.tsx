@@ -24,7 +24,7 @@ import type { Page } from '@/api/types';
 import { FullPageSpinner } from '@/auth/guards';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { ActiveTag, OrderStatusTag } from '@/components/StatusTag';
-import { formatCurrency, formatDate, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -111,7 +111,12 @@ export function CustomerDetailPage() {
       fieldProps: { placeholder: ['Başlangıç', 'Bitiş'] },
       render: (_, row) => formatDateTime(row.created_at),
     },
-    { title: 'Kalem', dataIndex: 'item_count', search: false, render: (_, row) => `${row.item_count} ürün` },
+    {
+      title: 'Kalem',
+      dataIndex: 'item_count',
+      search: false,
+      render: (_, row) => `${formatNumber(row.item_count)} ürün`,
+    },
     {
       title: 'Tutar',
       dataIndex: 'total_amount',
