@@ -157,7 +157,7 @@ describe('ProductFormModal', () => {
     mockGet([]);
     renderModal(null);
 
-    expect(await screen.findByLabelText('Başlangıç Stoku')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Başlangıç Stoğu')).toBeInTheDocument();
     expect(screen.getByText('Boş bırakılırsa otomatik üretilir.')).toBeInTheDocument();
   });
 });

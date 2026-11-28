@@ -106,7 +106,7 @@ export function CategoriesPage() {
             title="Kategori pasife alınsın mı?"
             description={
               row.product_count > 0
-                ? `Bu kategoride ${row.product_count} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
+                ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
                 : 'Pasif kategoriye yeni ürün eklenemez.'
             }
             okText="Pasife Al"
@@ -189,7 +189,9 @@ export function CategoriesPage() {
         <ProFormSwitch name="is_active" label="Aktif" />
         {editing && editing.product_count > 0 ? (
           <Space>
-            <Typography.Text type="secondary">Bu kategoride {editing.product_count} aktif ürün var.</Typography.Text>
+            <Typography.Text type="secondary">
+              Bu kategoride {formatNumber(editing.product_count)} aktif ürün var.
+            </Typography.Text>
           </Space>
         ) : null}
       </ModalForm>
