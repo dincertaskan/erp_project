@@ -3,7 +3,7 @@
 Kargoya verilen siparişin takip numarası ve kargo firması (PBI-59). Mevcut ve Olist'ten aktarılan siparişlerde
 boş kalır; kargo tarihi için orders.shipped_at kullanılır.
 
-Revision ID: 0013
+Revision ID: 0012
 Revises: 0011
 """
 
@@ -12,7 +12,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0013"
+revision: str = "0012"
 down_revision: str | Sequence[str] | None = "0011"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
