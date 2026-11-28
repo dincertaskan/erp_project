@@ -19,6 +19,7 @@ from app.controllers import (
     report_controller,
     shop_controller,
     stock_controller,
+    stock_count_controller,
     user_controller,
 )
 from app.core.config import settings
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     application.include_router(category_controller.router)
     application.include_router(product_controller.router)
     application.include_router(stock_controller.router)
+    application.include_router(stock_count_controller.router)
     application.include_router(customer_controller.router)
     application.include_router(order_controller.router)
     application.include_router(dashboard_controller.router)

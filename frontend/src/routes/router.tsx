@@ -65,6 +65,8 @@ const appRoutes: RouteObject[] = [
           { path: '/stock', element: lazyPage(loadAdminPages, 'StockPage') },
           { path: '/stock/movements', element: lazyPage(loadAdminPages, 'StockMovementsPage') },
           { path: '/stock/critical', element: lazyPage(loadAdminPages, 'CriticalStockPage') },
+          { path: '/stock/counts', element: lazyPage(loadAdminPages, 'StockCountsPage') },
+          { path: '/stock/counts/:id', element: lazyPage(loadAdminPages, 'StockCountDetailPage') },
           { path: '/orders', element: lazyPage(loadAdminPages, 'OrdersPage') },
           { path: '/orders/:id', element: lazyPage(loadAdminPages, 'OrderDetailPage') },
           {

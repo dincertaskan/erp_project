@@ -24,7 +24,7 @@ from app.models import Product, StockMovement, StockMovementType
 from app.repositories.demand_repository import DemandRepository
 
 INITIAL_STOCK_DESCRIPTION = "Başlangıç stoğu"
-DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT}
+DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT, StockMovementType.COUNT_OUT}
 OPTIMISTIC_ATTEMPTS = 3
 
 
