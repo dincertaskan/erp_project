@@ -40,7 +40,10 @@ class StockCount(Base):
 
 
 class StockCountLine(Base):
-    """Sayımdaki bir ürün. system_qty ve difference sayım tamamlanınca yazılır; taslakta boştur.
+    """Sayımdaki bir ürün. system_qty, reserved_qty ve difference sayım tamamlanınca yazılır; taslakta boştur.
+
+    Stok sipariş onayında düşülür ama ürün raftan kargoda çıkar: Hazırlanıyor durumundaki siparişlerin ürünleri
+    hâlâ raftadır (reserved_qty). Rafta beklenen miktar system_qty + reserved_qty, fark sayılan − beklenendir.
 
     Farklar sonradan sorgulanabilsin diye saklanır (ör. anomali tespiti, PBI-50); stoğa işlenen hareket
     movement_id ile bağlıdır (fark sıfırsa hareket yoktur).
@@ -58,6 +61,7 @@ class StockCountLine(Base):
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
     counted_qty: Mapped[int] = mapped_column(Integer)
     system_qty: Mapped[int | None] = mapped_column(Integer)
+    reserved_qty: Mapped[int | None] = mapped_column(Integer)
     difference: Mapped[int | None] = mapped_column(Integer)
     movement_id: Mapped[int | None] = mapped_column(ForeignKey("stock_movements.id", ondelete="RESTRICT"))
     counted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

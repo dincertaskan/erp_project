@@ -1,10 +1,31 @@
-from sqlalchemy import case, func, select
+from collections.abc import Sequence
+
+from sqlalchemy import Select, case, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models import Product, StockCount, StockCountLine, StockCountStatus
+from app.models import (
+    Order,
+    OrderItem,
+    OrderStatus,
+    Product,
+    RecordSource,
+    StockCount,
+    StockCountLine,
+    StockCountStatus,
+)
 
-# Tamamlanmış satırda saklanan fark, taslakta ürünün güncel stoğuna göre fark.
-LINE_DIFFERENCE = func.coalesce(StockCountLine.difference, StockCountLine.counted_qty - Product.stock)
+
+def reserved_query() -> Select:
+    """Ürün başına, stoğu onayda düşülmüş ama henüz kargolanmamış (rafta duran) miktar.
+
+    Olist'ten aktarılan siparişler stok hareketi yazmadığı için dahil edilmez.
+    """
+    return (
+        select(OrderItem.product_id.label("product_id"), func.sum(OrderItem.quantity).label("reserved"))
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(Order.status == OrderStatus.PREPARING, Order.source == RecordSource.APP)
+        .group_by(OrderItem.product_id)
+    )
 
 
 class StockCountRepository:
@@ -39,16 +60,27 @@ class StockCountRepository:
             .execution_options(populate_existing=True)
         )
 
+    def reserved_quantities(self, product_ids: Sequence[int]) -> dict[int, int]:
+        if not product_ids:
+            return {}
+        query = reserved_query().where(OrderItem.product_id.in_(set(product_ids)))
+        return {product_id: int(reserved) for product_id, reserved in self.db.execute(query).all()}
+
     def list(
         self, *, status: StockCountStatus | None, offset: int, limit: int
     ) -> tuple[list[tuple[StockCount, int, int]], int]:
+        reserved = reserved_query().subquery()
+        # Tamamlanmış satırda saklanan fark, taslakta güncel stok ve bekleyen siparişlere göre fark.
+        live_difference = StockCountLine.counted_qty - Product.stock - func.coalesce(reserved.c.reserved, 0)
+        line_difference = func.coalesce(StockCountLine.difference, live_difference)
         stats = (
             select(
                 StockCountLine.count_id.label("count_id"),
                 func.count(StockCountLine.id).label("line_count"),
-                func.count(StockCountLine.id).filter(LINE_DIFFERENCE != 0).label("difference_count"),
+                func.count(StockCountLine.id).filter(line_difference != 0).label("difference_count"),
             )
             .join(Product, Product.id == StockCountLine.product_id)
+            .outerjoin(reserved, reserved.c.product_id == StockCountLine.product_id)
             .group_by(StockCountLine.count_id)
             .subquery()
         )

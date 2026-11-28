@@ -21,15 +21,21 @@ from app.services.stock_ledger import apply_movement, commit_stock_changes, lock
 COUNT_ADJUSTMENT_DESCRIPTION = "Sayım düzeltmesi"
 
 
-def line_out(line: StockCountLine) -> StockCountLineOut:
-    system_qty = line.system_qty if line.system_qty is not None else line.product.stock
-    difference = line.difference if line.difference is not None else line.counted_qty - system_qty
+def line_out(line: StockCountLine, reserved: dict[int, int]) -> StockCountLineOut:
+    """Tamamlanmış satırda saklanan değerler, taslakta güncel stok ve bekleyen siparişler kullanılır."""
+    if line.system_qty is not None:
+        system_qty, reserved_qty = line.system_qty, line.reserved_qty or 0
+    else:
+        system_qty, reserved_qty = line.product.stock, reserved.get(line.product_id, 0)
+    expected_qty = system_qty + reserved_qty
     return StockCountLineOut(
         id=line.id,
         product=ProductRef.model_validate(line.product),
         counted_qty=line.counted_qty,
         system_qty=system_qty,
-        difference=difference,
+        reserved_qty=reserved_qty,
+        expected_qty=expected_qty,
+        difference=line.difference if line.difference is not None else line.counted_qty - expected_qty,
         counted_at=line.counted_at,
         movement_id=line.movement_id,
     )
@@ -71,7 +77,10 @@ class StockCountService:
         return self._detail(count)
 
     def _detail(self, count: StockCount) -> StockCountDetail:
-        lines = [line_out(line) for line in count.lines]
+        reserved = {}
+        if count.status != StockCountStatus.COMPLETED:
+            reserved = self.counts.reserved_quantities([line.product_id for line in count.lines])
+        lines = [line_out(line, reserved) for line in count.lines]
         difference_count = sum(1 for line in lines if line.difference != 0)
         return StockCountDetail(**_summary_fields(count, len(lines), difference_count), lines=lines)
 
@@ -105,7 +114,7 @@ class StockCountService:
         line.counted_qty = data.counted_qty
         line.counted_at = datetime.now(UTC)
         self.db.commit()
-        return line_out(line)
+        return line_out(line, self.counts.reserved_quantities([product.id]))
 
     def delete_line(self, count_id: int, product_id: int) -> None:
         count = self._lock_draft(count_id)
@@ -134,12 +143,38 @@ class StockCountService:
         if not count.lines:
             raise AppError("Sayımda ürün yok. Önce sayılan miktarları girin.", code="STOCK_COUNT_EMPTY")
         # Fark, kilitlenen ürünün tamamlanma anındaki stoğuna göre hesaplanır; sayım sırasındaki satışlar da dahil.
-        products = lock_products(self.db, [line.product_id for line in count.lines])
+        # Ürün kilidi aynı ürünlerin sipariş onayını ve iptal iadesini de bekletir.
+        product_ids = [line.product_id for line in count.lines]
+        products = lock_products(self.db, product_ids)
+        reserved = self.counts.reserved_quantities(product_ids)
+        lines = sorted(count.lines, key=lambda line: line.product_id)
+        below = [
+            {
+                "product_id": line.product_id,
+                "sku": products[line.product_id].sku,
+                "name": products[line.product_id].name,
+                "counted": line.counted_qty,
+                "reserved": reserved[line.product_id],
+            }
+            for line in lines
+            if line.counted_qty < reserved.get(line.product_id, 0)
+        ]
+        if below:
+            raise ConflictError(
+                "Onaylanmış ve henüz kargolanmamış siparişler sayılandan fazla ürün gerektiriyor: "
+                + ", ".join(f"{b['sku']} (sayılan {b['counted']}, siparişlerde {b['reserved']})" for b in below)
+                + ". Sayımı ve hazırlanan siparişleri kontrol edin.",
+                code="STOCK_COUNT_BELOW_RESERVED",
+                details=below,
+            )
         net_difference = 0
-        for line in sorted(count.lines, key=lambda line: line.product_id):
+        for line in lines:
             product = products[line.product_id]
-            difference = line.counted_qty - product.stock
+            reserved_qty = reserved.get(line.product_id, 0)
+            # Hazırlanan siparişlerin ürünleri hâlâ raftadır: beklenen = stok + bekleyen, yeni stok = sayılan − bekleyen
+            difference = line.counted_qty - (product.stock + reserved_qty)
             line.system_qty = product.stock
+            line.reserved_qty = reserved_qty
             line.difference = difference
             line.movement = None
             if difference != 0:

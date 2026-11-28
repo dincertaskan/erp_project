@@ -1,7 +1,8 @@
 """stock counts
 
 Stok sayımı ve fark kaydı (PBI-58): sayım oturumları, ürün başına sayılan miktar ve tamamlanınca yazılan
-sistem stoğu ile fark. Farklar stoğa iki yeni hareket türüyle işlenir: count_in (fazla), count_out (eksik).
+sistem stoğu, Hazırlanıyor durumundaki siparişlerde bekleyen miktar ve fark. Farklar stoğa iki yeni hareket
+türüyle işlenir: count_in (fazla), count_out (eksik).
 
 Revision ID: 0012
 Revises: 0011
@@ -53,6 +54,7 @@ def upgrade() -> None:
         sa.Column("product_id", sa.Integer(), nullable=False),
         sa.Column("counted_qty", sa.Integer(), nullable=False),
         sa.Column("system_qty", sa.Integer(), nullable=True),
+        sa.Column("reserved_qty", sa.Integer(), nullable=True),
         sa.Column("difference", sa.Integer(), nullable=True),
         sa.Column("movement_id", sa.Integer(), nullable=True),
         sa.Column("counted_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),

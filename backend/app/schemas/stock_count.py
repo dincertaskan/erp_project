@@ -23,8 +23,13 @@ class StockCountLineOut(ApiModel):
     id: int
     product: ProductRef
     counted_qty: int
-    # Taslakta ürünün güncel stoğu ve ona göre fark; tamamlanmış sayımda tamamlanma anındaki değerler.
+    # Taslakta güncel değerler, tamamlanmış sayımda tamamlanma anındaki değerler.
     system_qty: int
+    # Hazırlanıyor durumundaki (stoğu düşülmüş, henüz kargolanmamış) siparişlerde bekleyen miktar
+    reserved_qty: int
+    # Rafta beklenen miktar: system_qty + reserved_qty
+    expected_qty: int
+    # Sayılan − beklenen
     difference: int
     counted_at: datetime
     movement_id: int | None

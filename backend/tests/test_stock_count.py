@@ -12,7 +12,12 @@ from app.models import (
     AuditEvent,
     AuditLog,
     Category,
+    Order,
+    OrderItem,
+    OrderStatus,
+    PaymentMethod,
     Product,
+    RecordSource,
     StockCount,
     StockCountLine,
     StockMovement,
@@ -73,6 +78,7 @@ def test_lines_are_upserted_by_product_and_show_the_live_difference(client, db, 
     assert line["id"] == first.json()["id"]
     assert line["product"] == {"id": product.id, "sku": product.sku, "name": product.name}
     assert (line["counted_qty"], line["system_qty"], line["difference"], line["movement_id"]) == (12, 10, 2, None)
+    assert (line["reserved_qty"], line["expected_qty"]) == (0, 10)
     detail = client.get(f"/stock/counts/{count['id']}", headers=auth_headers(admin)).json()
     assert [(item["product"]["id"], item["counted_qty"]) for item in detail["lines"]] == [(product.id, 12)]
     assert (detail["line_count"], detail["difference_count"]) == (1, 1)
@@ -177,7 +183,7 @@ def test_differences_are_stored_for_later_analysis(client, db, warehouse, make_p
     complete(client, warehouse, count["id"])
 
     line = db.scalar(select(StockCountLine).where(StockCountLine.product_id == product.id))
-    assert (line.system_qty, line.counted_qty, line.difference) == (8, 5, -3)
+    assert (line.system_qty, line.reserved_qty, line.counted_qty, line.difference) == (8, 0, 5, -3)
     assert line.counted_at is not None
     assert db.get(StockCount, count["id"]).completed_at is not None
 
@@ -282,6 +288,126 @@ def test_completion_works_with_every_stock_strategy(client, db, warehouse, make_
 
     db.refresh(product)
     assert product.stock == 7
+
+
+# --- Hazırlanan siparişler: stoğu onayda düşülmüş ama ürünü hâlâ rafta ---
+
+
+def approved_order(client, admin, customer, product, quantity, *, ship=False):
+    """Uygulamadan sipariş oluşturup onaylar (Hazırlanıyor); istenirse kargoya da verir."""
+    order = client.post(
+        "/orders",
+        headers=auth_headers(admin),
+        json={
+            "customer_id": customer.customer.id,
+            "items": [{"product_id": product.id, "quantity": quantity}],
+            "payment_method": "bank_transfer",
+        },
+    ).json()
+    assert client.post(f"/orders/{order['id']}/approve", headers=auth_headers(admin)).status_code == 200
+    if ship:
+        assert client.post(f"/orders/{order['id']}/ship", headers=auth_headers(admin)).status_code == 200
+    return order
+
+
+def test_units_of_preparing_orders_are_expected_on_the_shelf(client, db, admin, customer, make_product):
+    product = make_product(stock=10)
+    approved_order(client, admin, customer, product, 3)
+    db.refresh(product)
+    assert product.stock == 7
+    count = open_count(client, admin)
+
+    # Rafta 10 adet var: 7 satılabilir + onaylanmış siparişin henüz kargolanmamış 3 adedi.
+    live = count_line(client, admin, count["id"], product, 10).json()
+    assert (live["system_qty"], live["reserved_qty"], live["expected_qty"], live["difference"]) == (7, 3, 10, 0)
+    listed = client.get("/stock/counts", headers=auth_headers(admin), params={"status": "draft"}).json()
+    assert next(item for item in listed["items"] if item["id"] == count["id"])["difference_count"] == 0
+
+    body = complete(client, admin, count["id"]).json()
+
+    assert (body["lines"][0]["reserved_qty"], body["lines"][0]["difference"]) == (3, 0)
+    db.refresh(product)
+    assert product.stock == 7
+    assert [m.movement_type for m in movements_of(db, product)] == [StockMovementType.ORDER_OUT]
+    line = db.scalar(select(StockCountLine).where(StockCountLine.count_id == count["id"]))
+    assert (line.system_qty, line.reserved_qty, line.counted_qty, line.difference) == (7, 3, 10, 0)
+
+
+def test_shortage_is_measured_against_stock_plus_reserved(client, db, admin, customer, make_product):
+    product = make_product(stock=10)
+    approved_order(client, admin, customer, product, 3)
+    count = open_count(client, admin)
+    count_line(client, admin, count["id"], product, 8)
+
+    body = complete(client, admin, count["id"]).json()
+
+    assert body["lines"][0]["difference"] == -2
+    db.refresh(product)
+    assert product.stock == 5
+    movement = movements_of(db, product)[-1]
+    assert (movement.movement_type, movement.quantity, movement.previous_stock, movement.new_stock) == (
+        StockMovementType.COUNT_OUT,
+        2,
+        7,
+        5,
+    )
+
+
+def test_count_below_reserved_is_rejected(client, db, admin, customer, make_product):
+    product = make_product(stock=10)
+    other = make_product(stock=4)
+    approved_order(client, admin, customer, product, 6)
+    count = open_count(client, admin)
+    count_line(client, admin, count["id"], product, 5)
+    count_line(client, admin, count["id"], other, 1)
+
+    response = complete(client, admin, count["id"])
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "STOCK_COUNT_BELOW_RESERVED"
+    assert "siparişler sayılandan fazla ürün gerektiriyor" in body["message"]
+    assert body["details"] == [
+        {"product_id": product.id, "sku": product.sku, "name": product.name, "counted": 5, "reserved": 6}
+    ]
+    # Hiçbir şey yazılmaz; sayım açık kalır.
+    db.expire_all()
+    assert db.get(StockCount, count["id"]).status == "draft"
+    assert (db.get(Product, product.id).stock, db.get(Product, other.id).stock) == (4, 4)
+    assert movements_of(db, other) == []
+
+
+def test_shipped_orders_are_not_reserved(client, db, admin, customer, make_product):
+    product = make_product(stock=10)
+    approved_order(client, admin, customer, product, 3, ship=True)
+    count = open_count(client, admin)
+
+    line = count_line(client, admin, count["id"], product, 7).json()
+
+    assert (line["system_qty"], line["reserved_qty"], line["difference"]) == (7, 0, 0)
+
+
+def test_olist_preparing_orders_are_not_reserved(client, db, admin, customer, make_product):
+    product = make_product(stock=10)
+    order = Order(
+        order_code=unique("OLIST"),
+        customer_id=customer.customer.id,
+        status=OrderStatus.PREPARING,
+        payment_method=PaymentMethod.CREDIT_CARD,
+        total_amount=Decimal("300"),
+        source=RecordSource.OLIST,
+        items=[OrderItem(product=product, quantity=3, unit_price=Decimal("100"), line_total=Decimal("300"))],
+    )
+    db.add(order)
+    db.flush()
+    count = open_count(client, admin)
+    count_line(client, admin, count["id"], product, 10)
+
+    body = complete(client, admin, count["id"]).json()
+
+    assert (body["lines"][0]["reserved_qty"], body["lines"][0]["difference"]) == (0, 0)
+    db.refresh(product)
+    assert product.stock == 10
 
 
 # --- Liste ve diğer ekranlar ---
