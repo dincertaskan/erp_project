@@ -25,7 +25,6 @@ import type { CartLine } from '@/cart/cartStore';
 import { useCart } from '@/cart/useCart';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { colors } from '@/theme';
 import { formatCurrency } from '@/utils/format';
 import { paymentMethodLabels, type PaymentMethod } from '@/utils/labels';
 import { ProductImage } from './ShopProductCard';
@@ -149,8 +148,8 @@ export function CartPage() {
                   <List.Item
                     style={{
                       padding: 16,
-                      border: unavailable ? `1px solid #FCA5A5` : undefined,
-                      background: unavailable ? '#FEF2F2' : undefined,
+                      border: unavailable ? '1px solid var(--c-danger-border)' : undefined,
+                      background: unavailable ? 'var(--c-danger-bg)' : undefined,
                     }}
                     actions={[
                       <Button
@@ -222,7 +221,7 @@ export function CartPage() {
                   style={{
                     width: '100%',
                     justifyContent: 'space-between',
-                    borderTop: `1px solid ${colors.border}`,
+                    borderTop: '1px solid var(--c-border)',
                     paddingTop: 8,
                   }}
                 >

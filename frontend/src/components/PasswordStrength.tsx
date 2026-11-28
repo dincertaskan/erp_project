@@ -2,11 +2,11 @@ import { Progress, Typography } from 'antd';
 import { PASSWORD_HINT, passwordScore } from '@/utils/password';
 
 const levels = [
-  { label: 'Zayıf', color: '#DC2626' },
-  { label: 'Zayıf', color: '#DC2626' },
-  { label: 'Zayıf', color: '#DC2626' },
-  { label: 'Orta', color: '#D97706' },
-  { label: 'Güçlü', color: '#059669' },
+  { label: 'Zayıf', color: 'var(--c-danger)' },
+  { label: 'Zayıf', color: 'var(--c-danger)' },
+  { label: 'Zayıf', color: 'var(--c-danger)' },
+  { label: 'Orta', color: 'var(--c-warning)' },
+  { label: 'Güçlü', color: 'var(--c-success)' },
 ];
 
 /** Şifre alanının altında kural karşılama durumunu gösterir */

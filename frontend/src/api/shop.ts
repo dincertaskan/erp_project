@@ -103,3 +103,10 @@ export const availabilityColor: Record<Availability, string> = {
   low_stock: '#B45309',
   out_of_stock: '#64748B',
 };
+
+// Koyu kart zemininde (#1E293B) metin olarak AA kontrastında.
+export const darkAvailabilityColor: Record<Availability, string> = {
+  in_stock: '#6EE7B7',
+  low_stock: '#FCD34D',
+  out_of_stock: '#94A3B8',
+};

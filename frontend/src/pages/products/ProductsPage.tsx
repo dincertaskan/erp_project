@@ -147,7 +147,10 @@ export function ProductsPage() {
       width: 90,
       align: 'right',
       render: (_, row) => (
-        <span className="tabular-nums" style={row.stock_status === 'sufficient' ? undefined : { color: '#DC2626' }}>
+        <span
+          className="tabular-nums"
+          style={row.stock_status === 'sufficient' ? undefined : { color: 'var(--c-danger)' }}
+        >
           {formatNumber(row.stock)}
         </span>
       ),

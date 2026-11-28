@@ -1,6 +1,5 @@
 import { Button, Result } from 'antd';
 import { useRouteError } from 'react-router-dom';
-import { colors } from '@/theme';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 /** Sayfa yüklenemediğinde (ör. sürüm güncellendikten sonra eski parça istenirse) gösterilir. */
@@ -14,7 +13,7 @@ export function RouteError() {
     <div
       style={{
         minHeight: '100vh',
-        background: colors.pageBg,
+        background: 'var(--c-page-bg)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

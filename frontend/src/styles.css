@@ -18,9 +18,45 @@
   --c-text-strong: #334155;
   --c-text-secondary: #475569;
   --c-text-subtle: #64748b;
+  --c-danger: #b91c1c;
+  --c-success: #047857;
+  --c-warning: #b45309;
+  --c-danger-bg: #fef2f2;
+  --c-danger-border: #fca5a5;
+  --c-success-border: #a7f3d0;
   --shadow-lift: 0 18px 40px -24px rgba(15, 23, 42, 0.28);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-height: 64px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --c-primary: #93c5fd;
+  --c-primary-hover: #bfdbfe;
+  --c-primary-active: #bfdbfe;
+  --c-primary-soft: #1e3a5f;
+  --c-primary-soft-border: #475569;
+  --c-avatar-bg: #1e3a5f;
+  --c-brand: #93c5fd;
+  --c-page-bg: #0f172a;
+  --c-surface: #1e293b;
+  --c-surface-hover: #334155;
+  --c-border: #334155;
+  --c-border-strong: #475569;
+  --c-text: #f1f5f9;
+  --c-text-strong: #e2e8f0;
+  --c-text-secondary: #cbd5e1;
+  --c-text-subtle: #94a3b8;
+  --c-danger: #fca5a5;
+  --c-success: #6ee7b7;
+  --c-warning: #fcd34d;
+  --c-danger-bg: #450a0a;
+  --c-danger-border: #b91c1c;
+  --c-success-border: #047857;
+  --shadow-lift: 0 18px 40px -24px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme='dark'] .shop-header.is-scrolled {
+  background: rgba(30, 41, 59, 0.95);
 }
 
 html,

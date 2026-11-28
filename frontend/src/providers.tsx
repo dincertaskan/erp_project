@@ -6,21 +6,32 @@ import dayjs from 'dayjs';
 import 'dayjs/locale/tr';
 import type { ReactNode } from 'react';
 import { AuthProvider } from '@/auth/AuthProvider';
-import { theme } from '@/theme';
+import { useTheme } from '@/hooks/useTheme';
+import { darkTheme, theme } from '@/theme';
+import { ThemeProvider } from '@/ThemeProvider';
 
 dayjs.locale('tr');
+
+function ThemedApp({ children }: { children: ReactNode }) {
+  const { resolvedTheme } = useTheme();
+
+  return (
+    <ConfigProvider locale={trTR} theme={resolvedTheme === 'dark' ? darkTheme : theme}>
+      <ProConfigProvider intl={trTRIntl}>
+        <AntApp>
+          <AuthProvider>{children}</AuthProvider>
+        </AntApp>
+      </ProConfigProvider>
+    </ConfigProvider>
+  );
+}
 
 export function AppProviders({ children, queryClient }: { children: ReactNode; queryClient: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider locale={trTR} theme={theme}>
-        {/* ProComponents dili antd'nin "tr" kodundan bulamıyor; Türkçe metinler açıkça verilir. */}
-        <ProConfigProvider intl={trTRIntl}>
-          <AntApp>
-            <AuthProvider>{children}</AuthProvider>
-          </AntApp>
-        </ProConfigProvider>
-      </ConfigProvider>
+      <ThemeProvider>
+        <ThemedApp>{children}</ThemedApp>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
