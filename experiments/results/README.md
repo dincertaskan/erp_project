@@ -78,9 +78,26 @@ Veri: Olist (98.666 sipariş, 102.425 kalem). Ölçülen: 9 sorgu, indeksli ve i
 | Müşteri istatistiği raporu | 71,32 | 66,98 | 0,94× [0,85–1,01] | 0,077 (anlamlı değil) | −0,27 |
 | Ürün satış geçmişi | 8,62 | 3,48 | 0,40× [0,39–0,42] (yavaşlama) | < 0,001 | −1,00 |
 
+### Parametreler ve aralık büyüklükleri
+Ölçüm aracı parametreleri verinin kendisinden seçer. "Şimdi", verideki son sipariş zamanıdır: 03.09.2018 15:06 (İstanbul). Toplam 98.666 sipariş içinde her sorgunun kapsadığı aralık:
+
+| Sorgu | Parametre | Aralık / filtre | Kapsanan kayıt |
+|---|---|---|---|
+| Dashboard aylık satış | `month_start` – şimdi | 01.09.2018 – 03.09.2018 | 1 sipariş |
+| Dashboard en çok satanlar | `month_start` – | 01.09.2018 – 03.09.2018 | 1 sipariş |
+| Dashboard günlük trend | son 30 gün | 04.08.2018 – 03.09.2018 | 5.511 sipariş |
+| Sipariş listesi (tarih) | son 30 gün, ilk 20 kayıt | 04.08.2018 – 03.09.2018 | 5.511 sipariş içinden 20 |
+| Ürün bazında satış raporu | son 90 gün | 05.06.2018 – 03.09.2018 | 18.127 sipariş |
+| Sipariş listesi (durum) | `status = pending`, ilk 20 kayıt | tarih yok | ilk 20 kayıt |
+| Müşteri siparişleri | en çok siparişi olan müşteri, ilk 20 kayıt | tarih yok | 16 sipariş |
+| Ürün satış geçmişi | en çok satan ürün | tarih yok | 467 sipariş kalemi |
+| Müşteri istatistiği raporu | yok | bütün siparişler | 98.666 sipariş |
+
+Olist verisi Eylül 2018 başında seyrekleşip bittiği için "bu ay" penceresinde yalnızca 1 sipariş vardır. Bu yüzden aylık satış ve en çok satanlar sorguları, çok dar bir aralığı ölçer. İlk ölçümde (demo veritabanı) "şimdi" 21.11.2026'ydı ve son ay, son 30 gün ve son 90 gün pencerelerinin üçü de yalnızca pilot verisinden gelen aynı 124 siparişi kapsıyordu.
+
 ### Bulgular
-- **Belirli bir kayıt kümesini süzen sorgular:** Sipariş listeleri, müşteri siparişleri ve aylık satış indeksle 66–127 kat hızlandı. Güven aralıklarının hiçbiri 1'e yaklaşmıyor.
-- **Geniş tarih aralığını tarayan sorgular:** 30 günlük trend (3,9×) ve ürün bazında rapor (1,3×) yalnızca sınırlı ölçüde hızlandı. Bu sorgular aralıktaki satırların çoğunu okumak zorunda; indeks yalnızca satırları bulma maliyetini azaltıyor.
+- **Dar aralık ya da az satır döndüren sorgular:** Sipariş listeleri (ilk 20 kayıt), müşteri siparişleri ve 1 siparişlik aylık pencere indeksle 66–127 kat hızlandı; güven aralıklarının hiçbiri 1'e yaklaşmıyor. Aylık satış ve en çok satanlar sonuçları, Olist'in son ayının neredeyse boş olmasından dolayı dolu bir ay için geçerli değildir.
+- **Geniş tarih aralığını tarayan sorgular:** 5.511 siparişlik 30 günlük trend (3,9×) ve 18.127 siparişlik ürün bazında rapor (1,3×) yalnızca sınırlı ölçüde hızlandı. Hızlanma, aralık genişledikçe belirgin biçimde azalıyor. Bu sorgular aralıktaki satırların çoğunu okumak zorunda; indeks yalnızca satırları bulma maliyetini azaltıyor.
 - **Müşteri istatistiği raporu:** Bütün siparişleri topladığı için fark anlamlı değil (Holm p = 0,077; güven aralığı 1'i içeriyor).
 - **Ürün satış geçmişi:** Planlayıcı indeksli bir plan seçiyor, ama bu plan indekssiz plandan 2,5 kat yavaş. İlk ölçümde de aynı sonuç çıkmıştı. Sorgunun ya da indeksin yeniden ele alınması gerekiyor; örneğin `order_items (product_id)` yerine sipariş tarihini de kapsayan bir yaklaşım.
 
@@ -126,6 +143,6 @@ Deney 2:
 - Yalnızca sıcak önbellek ölçüldü (tüm ölçümlerde `shared_read` = 0); soğuk önbellekte, diskten okuma gerektiğinde fark farklı olabilir.
 - Ölçülen SQL, uygulamanın ORM'inin ürettiği sorgunun sadeleştirilmiş bir karşılığıdır; ORM sorgusunun kendisi değildir.
 - Süre `EXPLAIN ANALYZE` planlama + yürütme süresidir; ağ, uygulama ve serileştirme dahil uçtan uca HTTP yanıt süresi değildir.
-- Tek parametre seti (verideki son tarihe göre seçilen tarih aralıkları, tek müşteri) kullanıldı.
+- Tek parametre seti kullanıldı (verideki son tarihe göre seçilen tarih aralıkları, tek müşteri, tek ürün). Aralıkların kapsadığı kayıt sayıları yukarıdaki tabloda; özellikle "bu ay" penceresi yalnızca 1 sipariş içeriyor. Farklı genişlikte aralıklarla (ör. dolu bir ay) tekrar, hızlanmanın aralık genişliğine bağlılığını daha iyi gösterir.
 - İndeksli koşul her zaman önce ölçüldü; sıra etkisi dışlanamaz.
 - Ölçüm aracı tarih aralıklarını verideki son sipariş tarihine göre seçiyor. Veritabanında Olist dışında yakın tarihli birkaç kayıt bile varsa, aralıklar neredeyse boşalır ve hızlanma yanlış ölçülür; ilk ölçümde bu oldu. Bu ölçüm, yalnızca seed ve Olist verisi içeren ayrı bir veritabanında, başka yük yokken yapıldı.
