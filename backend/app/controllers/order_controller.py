@@ -7,7 +7,15 @@ from app.core.routing import SessionReleasingRoute
 from app.models import OrderStatus, User, UserRole
 from app.repositories.order_repository import OrderFilters
 from app.schemas.common import BusinessDateTime, PageParams
-from app.schemas.order import OrderAction, OrderCreateRequest, OrderDetail, OrderPage
+from app.schemas.order import (
+    BulkShipResult,
+    OrderAction,
+    OrderCreateRequest,
+    OrderDetail,
+    OrderIdsRequest,
+    OrderPage,
+    PickList,
+)
 from app.services.order_service import OrderService
 
 router = APIRouter(prefix="/orders", tags=["Siparişler"], route_class=SessionReleasingRoute)
@@ -39,6 +47,20 @@ def create_order(data: OrderCreateRequest, actor: User = Depends(admin_only), db
     """Müşteri adına sipariş girişi. Sipariş Onay Bekliyor durumunda oluşur; stok onayda düşülür.
     Stok yetmeyen kalemler engellenmez, yanıttaki `shortages` alanında bildirilir."""
     return OrderService(db).create(actor, data)
+
+
+@router.post("/pick-list", response_model=PickList)
+def pick_list(data: OrderIdsRequest, viewer: User = Depends(staff), db: Session = Depends(get_db)):
+    """Seçilen Hazırlanıyor siparişlerinin kalemleri ürün başına toplanır (SKU sırasıyla). En fazla 200 sipariş;
+    Hazırlanıyor olmayan ya da Olist'ten gelen sipariş varsa 422 ve sipariş kodları döner."""
+    return OrderService(db).pick_list(viewer, data.order_ids)
+
+
+@router.post("/bulk-ship", response_model=BulkShipResult)
+def bulk_ship(data: OrderIdsRequest, actor: User = Depends(staff), db: Session = Depends(get_db)):
+    """Seçilen siparişler tek işlemde kargoya verilir; biri bile Hazırlanıyor değilse hiçbiri değişmez
+    (409 ve sipariş kodları). Her sipariş için tekil kargo işlemindeki gibi durum geçmişi yazılır."""
+    return OrderService(db).bulk_ship(actor, data.order_ids)
 
 
 @router.get("/{order_id}", response_model=OrderDetail)

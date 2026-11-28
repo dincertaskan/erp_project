@@ -126,3 +126,52 @@ class OrderDetail(OrderListItem):
     movements: list[OrderMovementOut]
     # Onay bekleyen siparişte stoğu yetmeyen kalemler (onaydan önce uyarı için)
     shortages: list[Shortage]
+
+
+# --- Toplu depo işlemleri (PBI-56) ---
+
+MAX_BULK_ORDERS = 200
+
+
+class OrderIdsRequest(RequestModel):
+    order_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_ORDERS)
+
+    @field_validator("order_ids")
+    @classmethod
+    def unique_ids(cls, ids: list[int]) -> list[int]:
+        # Aynı sipariş iki kez gönderilirse bir kez sayılır; sıra korunur.
+        return list(dict.fromkeys(ids))
+
+
+class OrderRef(ApiModel):
+    id: int
+    order_code: str
+
+
+class PickListOrder(OrderRef):
+    customer: CustomerRef
+    item_count: int
+
+
+class PickListOrderQuantity(OrderRef):
+    quantity: int
+
+
+class PickListLine(ApiModel):
+    product_id: int
+    sku: str
+    name: str
+    quantity: int
+    # Ürünün hangi siparişte kaç adet olduğu
+    orders: list[PickListOrderQuantity]
+
+
+class PickList(ApiModel):
+    orders: list[PickListOrder]
+    # Ürün başına toplam adet, SKU'ya göre sıralı
+    lines: list[PickListLine]
+    total_quantity: int
+
+
+class BulkShipResult(ApiModel):
+    shipped: list[OrderRef]
