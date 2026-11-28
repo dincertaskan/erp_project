@@ -74,7 +74,8 @@ flowchart TB
 |---|---|
 | `controllers/` | FastAPI yönlendiricileri. İsteği doğrular, `Depends` ile kullanıcıyı ve rolü denetler, ilgili servisi çağırır. |
 | `services/` | İş kuralları: sipariş durum makinesi, stok işlemleri, raporlar, kullanıcı ve müşteri işlemleri. Commit servis katmanında yapılır. |
-| `repositories/` | Liste, arama ve filtre sorguları; satır kilitleri (ör. `OrderRepository.lock`). |
+| `repositories/` | Veritabanı sorguları: liste, arama ve filtreler, mağaza, rapor ve panel sorguları; satır kilitleri (ör. `OrderRepository.lock`). Mağaza, rapor ve panel servisleri sorgu yazmaz, repository çağırır. |
+| `domain/` | Birden çok katmanın paylaştığı iş kuralları; ör. `revenue.py` ciroya giren sipariş durumları (karar 6). |
 | `models/` | SQLAlchemy tabloları ve enum'lar. Şema Alembic göçleriyle (`backend/migrations/`) yönetilir. |
 | `schemas/` | Pydantic istek ve yanıt modelleri. |
 | `core/deps.py` | Bearer token'ı çözer, kullanıcıyı yükler; token sürümü (`token_version`) eşleşmiyorsa ya da hesap pasifse 401 döner. `require_roles` rol denetimi yapar. |

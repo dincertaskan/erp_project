@@ -5,12 +5,11 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.models import Category, Customer, Order, OrderStatus, Product, StockMovement, StockMovementType
-from app.repositories.order_repository import item_count_column
+from app.models import OrderStatus
+from app.repositories.report_repository import ReportRepository
 from app.schemas.catalog import stock_status
 from app.schemas.report import (
     OrderReport,
@@ -23,7 +22,6 @@ from app.services.report_service import local_bounds
 from app.services.xlsx import build_xlsx
 
 ZERO = Decimal("0")
-INCOMING = (StockMovementType.IN, StockMovementType.CANCEL_RETURN)
 STOCK_STATUS_TR = {"sufficient": "Yeterli", "critical": "Kritik", "out_of_stock": "Tükendi"}
 ORDER_STATUS_TR = {
     OrderStatus.PENDING: "Onay Bekliyor",
@@ -51,37 +49,10 @@ class StockReportService:
 
     def build(self, date_from: date, date_to: date, category_id: int | None = None) -> StockReport:
         start, end = local_bounds(date_from, date_to)
-        incoming = StockMovement.movement_type.in_(INCOMING)
-        signed = case((incoming, StockMovement.quantity), else_=-StockMovement.quantity)
-        in_period = and_(StockMovement.created_at >= start, StockMovement.created_at < end)
-        movements = (
-            select(
-                StockMovement.product_id.label("product_id"),
-                func.sum(StockMovement.quantity).filter(in_period, incoming).label("stock_in"),
-                func.sum(StockMovement.quantity).filter(in_period, ~incoming).label("stock_out"),
-                func.sum(signed).filter(StockMovement.created_at >= end).label("after_end"),
-            )
-            .group_by(StockMovement.product_id)
-            .subquery()
-        )
-        query = (
-            select(
-                Product,
-                Category.name,
-                func.coalesce(movements.c.stock_in, 0),
-                func.coalesce(movements.c.stock_out, 0),
-                func.coalesce(movements.c.after_end, 0),
-            )
-            .join(Category, Category.id == Product.category_id)
-            .outerjoin(movements, movements.c.product_id == Product.id)
-            .where(Product.is_active.is_(True))
-            .order_by(Category.name, Product.name)
-        )
-        if category_id is not None:
-            query = query.where(Product.category_id == category_id)
-
         rows = []
-        for product, category, stock_in, stock_out, after_end in self.db.execute(query).all():
+        for product, category, stock_in, stock_out, after_end in ReportRepository(self.db).stock_rows(
+            start, end, category_id
+        ):
             closing = product.stock - after_end
             rows.append(
                 StockReportRow(
@@ -121,19 +92,9 @@ class OrderReportService:
         page_size: int = ORDER_REPORT_LIMIT,
     ) -> OrderReport:
         start, end = local_bounds(date_from, date_to)
-        query = select(Order).where(Order.created_at >= start, Order.created_at < end)
-        if statuses:
-            query = query.where(Order.status.in_(statuses))
-        total, total_amount = self.db.execute(
-            select(func.count(), func.coalesce(func.sum(query.subquery().c.total_amount), 0))
-        ).one()
-        rows = self.db.execute(
-            query.add_columns(Customer.full_name, item_count_column())
-            .join(Customer, Customer.id == Order.customer_id)
-            .order_by(Order.created_at.desc(), Order.id.desc())
-            .offset((page - 1) * page_size)
-            .limit(page_size)
-        ).all()
+        rows, total, total_amount = ReportRepository(self.db).orders(
+            start, end, statuses, offset=(page - 1) * page_size, limit=page_size
+        )
         return OrderReport(
             date_from=date_from,
             date_to=date_to,
@@ -153,7 +114,7 @@ class OrderReportService:
                 for order, customer, item_count in rows
             ],
             total=total,
-            total_amount=Decimal(total_amount),
+            total_amount=total_amount,
             page=page,
             page_size=page_size,
         )
