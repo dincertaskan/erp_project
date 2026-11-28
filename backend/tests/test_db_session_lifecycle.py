@@ -7,18 +7,19 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, text
 
 from app.core import database
-from app.core.database import SessionLocal, get_db
+from app.core.database import get_db
 from app.core.security import create_access_token, hash_password
 from app.main import app
 from app.models import Customer, User, UserRole
+from tests.conftest import ConcurrentSession, unique_email
 
 
 @pytest.fixture
 def committed_customer():
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         user = User(
             full_name="Oturum Testi",
-            email="session-lifecycle@example.com",
+            email=unique_email("session-lifecycle"),
             password_hash=hash_password("Test1234"),
             role=UserRole.CUSTOMER,
         )
@@ -28,7 +29,7 @@ def committed_customer():
         session.commit()
         user_id = user.id
     yield user_id
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         session.execute(delete(Customer).where(Customer.user_id == user_id))
         session.execute(delete(User).where(User.id == user_id))
         session.commit()

@@ -127,7 +127,7 @@ docker compose --profile test run --rm --build backend-test               # bağ
 
 `backend/tests/test_scenarios.py` API düzeyinde senaryo testleridir: bir kullanıcının işini baştan sona HTTP çağrılarıyla yürütür, tarayıcı kullanmaz.
 
-Yerel sanal ortamda ve önyüzde:
+Yerel sanal ortamda ve önyüzde (Windows'ta `TEST_DATABASE_URL` içinde `localhost` yerine `127.0.0.1` yazın; `localhost` önce IPv6'ya çözülüp bağlantıları geciktirdiği için eşzamanlılık testleri zaman aşımına düşebilir):
 
 ```bash
 cd backend
