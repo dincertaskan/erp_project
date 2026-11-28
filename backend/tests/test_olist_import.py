@@ -1,5 +1,5 @@
 import csv
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -139,6 +139,9 @@ def test_import_maps_orders_products_customers_and_categories(db, olist_dir):
     items = {i.product.external_id: i for i in first.items}
     assert (items["p-aaaaaaaaaaaaaaaa"].quantity, items["p-aaaaaaaaaaaaaaaa"].line_total) == (2, Decimal("20.00"))
     assert orders["o2"].status == OrderStatus.CANCELLED
+    assert orders["o2"].cancelled_at == orders["o2"].created_at
+    assert orders["o1"].cancelled_at is None
+    assert orders["o3"].cancelled_at is None
     assert orders["o3"].status == OrderStatus.SHIPPED
     assert orders["o3"].completed_at is None
 
@@ -242,6 +245,10 @@ def test_shift_to_today_moves_latest_order_to_now_and_keeps_gaps(db, olist_dir):
     # o3'ün onay ve kargo zamanları aktarım anından sonraya düşer: henüz gerçekleşmemiş sayılır.
     assert orders["o3"].status == OrderStatus.PENDING
     assert (orders["o3"].approved_at, orders["o3"].shipped_at) == (None, None)
+    assert orders["o2"].status == OrderStatus.CANCELLED
+    assert orders["o2"].cancelled_at == original["o2"].astimezone(UTC) + summary.shift
+    assert orders["o2"].cancelled_at <= NOW
+    assert orders["o3"].cancelled_at is None
 
 
 def test_shift_to_today_fills_dashboard_and_keeps_critical_count_low(db, olist_dir):
@@ -261,6 +268,8 @@ def test_shift_applies_to_scaled_copies(db, olist_dir):
     orders = olist_orders(db)
     assert orders["o3"].created_at == NOW
     assert orders["o1-S1"].created_at < orders["o1"].created_at < NOW
+    assert orders["o2"].cancelled_at == orders["o2"].created_at
+    assert orders["o2-S1"].cancelled_at == orders["o2-S1"].created_at
 
 
 def test_future_events_roll_status_back():
@@ -299,8 +308,62 @@ def test_reset_removes_olist_records_and_empty_categories(db, olist_dir):
     assert db.scalar(select(Category).where(Category.name == "Kırtasiye")) is None
     importer.load()
     assert len(olist_orders(db)) == 3
+    orders = olist_orders(db)
+    assert orders["o2"].status == OrderStatus.CANCELLED
+    assert orders["o2"].cancelled_at == orders["o2"].created_at
 
 
 def test_missing_files_are_reported(db, tmp_path):
     with pytest.raises(OlistError, match="olist_orders_dataset.csv"):
         OlistImporter(db, tmp_path).check_files()
+
+
+def test_cancelled_order_uses_latest_known_date(db, olist_dir):
+    path = olist_dir / "olist_orders_dataset.csv"
+
+    with path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        fields = reader.fieldnames
+        rows = list(reader)
+
+    for row in rows:
+        if row["order_id"] == "o2":
+            row["order_approved_at"] = "2017-02-01 10:00:00"
+            row["order_delivered_carrier_date"] = "2017-02-02 09:00:00"
+
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    load(db, olist_dir)
+
+    order = olist_orders(db)["o2"]
+    assert order.status == OrderStatus.CANCELLED
+    assert order.cancelled_at == _timestamp("2017-02-02 09:00:00")
+
+
+def test_cancelled_order_ignores_future_event_dates(db, olist_dir):
+    path = olist_dir / "olist_orders_dataset.csv"
+
+    with path.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        fields = reader.fieldnames
+        rows = list(reader)
+
+    for row in rows:
+        if row["order_id"] == "o2":
+            row["order_approved_at"] = "2017-04-01 10:00:00"
+
+    with path.open("w", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    load(db, olist_dir, shift_to_today=True, now=NOW)
+
+    order = olist_orders(db)["o2"]
+    assert order.status == OrderStatus.CANCELLED
+    assert order.approved_at is None
+    assert order.cancelled_at == order.created_at
+    assert order.cancelled_at <= NOW
