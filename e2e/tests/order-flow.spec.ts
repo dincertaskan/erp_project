@@ -86,7 +86,7 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   await form.getByLabel('SKU (Ürün Kodu)').fill(shortProduct.sku);
   await form.getByLabel('Satış Fiyatı').fill('250');
   await form.getByLabel('Maliyet').fill('120');
-  await form.getByLabel('Başlangıç Stoku').fill('2');
+  await form.getByLabel('Başlangıç Stoğu').fill('2');
   const created = admin.waitForResponse(
     (res) => res.request().method() === 'POST' && /\/api\/products$/.test(res.url()),
   );
