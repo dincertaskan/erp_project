@@ -4,12 +4,11 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import Select, func, or_, select
-from sqlalchemy.orm import Session, joinedload, selectinload
+from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
-from app.models import AuditEvent, Category, Customer, Order, OrderItem, OrderStatus, OrderStatusHistory, Product, User
-from app.repositories.search import contains_pattern
+from app.models import AuditEvent, Customer, Order, OrderItem, OrderStatus, OrderStatusHistory, Product, User
+from app.repositories.shop_repository import CustomerOrderRepository, MyOrderFilters, ShopCatalogRepository
 from app.schemas.common import PageParams
 from app.schemas.shop import (
     CartIssue,
@@ -32,24 +31,14 @@ from app.schemas.shop import (
 from app.services import audit, customer_stats
 from app.services.order_builder import build_order
 
-# Karar 11: pasif kategorideki ürünler katalogda görünmez.
-VISIBLE = (Product.is_active.is_(True), Category.is_active.is_(True))
-
 STATUS_GROUPS = {
     StatusGroup.ACTIVE: (OrderStatus.PENDING, OrderStatus.PREPARING, OrderStatus.SHIPPED),
     StatusGroup.COMPLETED: (OrderStatus.COMPLETED,),
     StatusGroup.CANCELLED: (OrderStatus.CANCELLED,),
 }
 
-SORTS = {
-    CatalogSort.RECOMMENDED: (Product.stock <= 0, Product.name),  # stokta olanlar önce
-    CatalogSort.PRICE_ASC: (Product.sale_price, Product.name),
-    CatalogSort.PRICE_DESC: (Product.sale_price.desc(), Product.name),
-    CatalogSort.NEWEST: (Product.created_at.desc(), Product.id.desc()),
-    CatalogSort.NAME: (Product.name,),
-}
-
 PREVIEW_ITEMS = 3
+RELATED_PRODUCTS = 4
 
 
 def catalog_product(product: Product) -> CatalogProduct:
@@ -83,19 +72,13 @@ class CatalogService:
 
     def __init__(self, db: Session):
         self.db = db
-
-    def _visible(self) -> Select:
-        return select(Product).join(Category, Category.id == Product.category_id).where(*VISIBLE)
+        self.catalog = ShopCatalogRepository(db)
 
     def categories(self) -> list[CatalogCategory]:
-        rows = self.db.execute(
-            select(Category, func.count(Product.id))
-            .join(Product, Product.category_id == Category.id)
-            .where(*VISIBLE)
-            .group_by(Category.id)
-            .order_by(Category.name)
-        ).all()
-        return [CatalogCategory(id=c.id, name=c.name, color=c.color, product_count=count) for c, count in rows]
+        return [
+            CatalogCategory(id=c.id, name=c.name, color=c.color, product_count=count)
+            for c, count in self.catalog.categories_with_counts()
+        ]
 
     def products(
         self,
@@ -108,48 +91,30 @@ class CatalogService:
         in_stock: bool,
         sort: CatalogSort,
     ) -> CatalogPage:
-        query = self._visible()
-        if search:
-            pattern = contains_pattern(search)
-            query = query.where(or_(Product.name.ilike(pattern), Product.sku.ilike(pattern)))
-        if category_id is not None:
-            query = query.where(Product.category_id == category_id)
-        # Fiyat aralığı kaydırıcısının sınırları, fiyat filtresi uygulanmadan hesaplanır.
-        visible = query.subquery()
-        bounds = self.db.execute(select(func.min(visible.c.sale_price), func.max(visible.c.sale_price))).one()
-        if min_price is not None:
-            query = query.where(Product.sale_price >= min_price)
-        if max_price is not None:
-            query = query.where(Product.sale_price <= max_price)
-        if in_stock:
-            query = query.where(Product.stock > 0)
-        total = self.db.scalar(select(func.count()).select_from(query.subquery()))
-        products = self.db.scalars(
-            query.options(joinedload(Product.category))
-            .order_by(*SORTS[sort], Product.id)
-            .offset(page.offset)
-            .limit(page.page_size)
-        ).all()
+        result = self.catalog.list(
+            search=search,
+            category_id=category_id,
+            min_price=min_price,
+            max_price=max_price,
+            in_stock=in_stock,
+            sort=sort,
+            offset=page.offset,
+            limit=page.page_size,
+        )
         return CatalogPage(
-            items=[catalog_product(p) for p in products],
-            total=total,
+            items=[catalog_product(p) for p in result.products],
+            total=result.total,
             page=page.page,
             page_size=page.page_size,
-            min_price=bounds[0],
-            max_price=bounds[1],
+            min_price=result.min_price,
+            max_price=result.max_price,
         )
 
     def product(self, product_id: int) -> CatalogProductDetail:
-        product = self.db.scalar(self._visible().options(joinedload(Product.category)).where(Product.id == product_id))
+        product = self.catalog.get(product_id)
         if product is None:
             raise NotFoundError("Bu ürün artık satışta değil.", code="PRODUCT_UNAVAILABLE")
-        related = self.db.scalars(
-            self._visible()
-            .options(joinedload(Product.category))
-            .where(Product.category_id == product.category_id, Product.id != product.id, Product.stock > 0)
-            .order_by(Product.name)
-            .limit(4)
-        ).all()
+        related = self.catalog.related(product, RELATED_PRODUCTS)
         return CatalogProductDetail(
             **catalog_product(product).model_dump(), related=[catalog_product(p) for p in related]
         )
@@ -157,10 +122,7 @@ class CatalogService:
     def validate(self, lines: Sequence[CartLine]) -> tuple[dict[int, Product], CartValidation]:
         """Sepeti sunucudaki güncel bilgilerle karşılaştırır (UC-07 4a): satış dışı ürün, fiyat değişikliği, stok."""
         ids = [line.product_id for line in lines]
-        products = {
-            p.id: p
-            for p in self.db.scalars(self._visible().options(joinedload(Product.category)).where(Product.id.in_(ids)))
-        }
+        products = {p.id: p for p in self.catalog.get_many(ids)}
         issues: list[CartIssue] = []
         for line in lines:
             product = products.get(line.product_id)
@@ -236,12 +198,8 @@ class MyOrderService:
         self.db.commit()
         return self.detail(order.id)
 
-    def _query(self) -> Select:
-        return (
-            select(Order)
-            .options(selectinload(Order.items).joinedload(OrderItem.product))
-            .where(Order.customer_id == self._customer().id)
-        )
+    def _orders(self) -> CustomerOrderRepository:
+        return CustomerOrderRepository(self.db, self._customer().id)
 
     def _summary(self, order: Order) -> dict:
         return {
@@ -258,24 +216,17 @@ class MyOrderService:
     def list(
         self, page: PageParams, *, group: StatusGroup | None, search: str | None, date_from, date_to
     ) -> tuple[list[MyOrderSummary], int]:
-        query = self._query()
-        if group is not None:
-            query = query.where(Order.status.in_(STATUS_GROUPS[group]))
-        if search:
-            query = query.where(Order.order_code.ilike(contains_pattern(search)))
-        if date_from is not None:
-            query = query.where(Order.created_at >= date_from)
-        if date_to is not None:
-            query = query.where(Order.created_at <= date_to)
-        total = self.db.scalar(select(func.count()).select_from(query.with_only_columns(Order.id).subquery()))
-        orders = self.db.scalars(
-            query.order_by(Order.created_at.desc(), Order.id.desc()).offset(page.offset).limit(page.page_size)
-        ).all()
+        filters = MyOrderFilters(
+            statuses=STATUS_GROUPS[group] if group is not None else None,
+            search=search,
+            date_from=date_from,
+            date_to=date_to,
+        )
+        orders, total = self._orders().list(filters, offset=page.offset, limit=page.page_size)
         return [MyOrderSummary(**self._summary(o)) for o in orders], total
 
     def _get(self, order_id: int) -> Order:
-        # Durum geçmişi yalnızca detaydaki zaman çizelgesi için yüklenir; liste özeti kullanmaz.
-        order = self.db.scalar(self._query().options(selectinload(Order.history)).where(Order.id == order_id))
+        order = self._orders().get_detail(order_id)
         if order is None:
             raise NotFoundError("Sipariş bulunamadı.")
         return order
@@ -293,12 +244,7 @@ class MyOrderService:
 
     def cancel(self, order_id: int) -> MyOrderDetail:
         """Müşteri yalnızca onay bekleyen siparişini iptal edebilir; stok henüz düşülmediği için iade yoktur."""
-        order = self.db.scalar(
-            select(Order)
-            .where(Order.id == order_id, Order.customer_id == self._customer().id)
-            .with_for_update()
-            .execution_options(populate_existing=True)
-        )
+        order = self._orders().lock(order_id)
         if order is None:
             raise NotFoundError("Sipariş bulunamadı.")
         if order.status != OrderStatus.PENDING:

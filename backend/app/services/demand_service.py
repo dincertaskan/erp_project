@@ -4,14 +4,14 @@ Talepler stok girişinde app.services.stock_ledger.apply_movement içinde bildir
 giriş, sipariş iptali iadesi gibi stoğu artıran her işlem açık talepleri kapatır.
 """
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
-from app.models import Category, Customer, Product, User
+from app.models import Customer, Product, User
 from app.repositories.demand_repository import DemandRepository
+from app.repositories.shop_repository import ShopCatalogRepository
 from app.schemas.shop import DemandRequestOut, MyDemandRequest
-from app.services.shop_service import VISIBLE, catalog_product
+from app.services.shop_service import catalog_product
 
 
 class DemandService:
@@ -27,12 +27,7 @@ class DemandService:
         return customer
 
     def _visible_product(self, product_id: int) -> Product:
-        product = self.db.scalar(
-            select(Product)
-            .join(Category, Category.id == Product.category_id)
-            .where(*VISIBLE, Product.id == product_id)
-            .options(joinedload(Product.category))
-        )
+        product = ShopCatalogRepository(self.db).get(product_id)
         if product is None:
             raise NotFoundError("Bu ürün artık satışta değil.", code="PRODUCT_UNAVAILABLE")
         return product
