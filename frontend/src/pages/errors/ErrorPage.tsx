@@ -2,7 +2,6 @@ import { Button, Result } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { homePathByRole } from '@/auth/roles';
 import { useAuth } from '@/auth/useAuth';
-import { colors } from '@/theme';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const content = {
@@ -28,7 +27,7 @@ export function ErrorPage({ status }: { status: 403 | 404 }) {
     <div
       style={{
         minHeight: '100vh',
-        background: colors.pageBg,
+        background: 'var(--c-page-bg)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -36,7 +35,7 @@ export function ErrorPage({ status }: { status: 403 | 404 }) {
       }}
     >
       <Result
-        icon={<span style={{ fontSize: 72, fontWeight: 700, lineHeight: 1, color: colors.primary }}>{status}</span>}
+        icon={<span style={{ fontSize: 72, fontWeight: 700, lineHeight: 1, color: 'var(--c-primary)' }}>{status}</span>}
         title={content[status].title}
         subTitle={content[status].subTitle}
         extra={[

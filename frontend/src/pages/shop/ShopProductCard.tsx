@@ -1,7 +1,6 @@
 import { availabilityColor, availabilityText, type CatalogProduct } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
-import { colors } from '@/theme';
 import { formatCurrency } from '@/utils/format';
 import { PictureOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { App, Button, Card, Typography } from 'antd';
@@ -27,8 +26,8 @@ export function ProductImage({ src, alt, height }: { src: string | null; alt: st
       aria-hidden
       style={{
         height,
-        background: colors.pageBg,
-        color: colors.textMuted,
+        background: 'var(--c-page-bg)',
+        color: 'var(--c-text-subtle)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

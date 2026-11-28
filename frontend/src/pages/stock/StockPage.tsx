@@ -78,7 +78,7 @@ export function StockPage() {
       render: (_, row) => (
         <strong
           className="tabular-nums"
-          style={{ fontSize: 16, color: row.stock_status === 'sufficient' ? undefined : '#DC2626' }}
+          style={{ fontSize: 16, color: row.stock_status === 'sufficient' ? undefined : 'var(--c-danger)' }}
         >
           {formatNumber(row.stock)}
         </strong>
@@ -113,7 +113,7 @@ export function StockPage() {
           key="in"
           size="small"
           icon={<PlusOutlined />}
-          style={{ color: '#047857', borderColor: '#A7F3D0' }}
+          style={{ color: 'var(--c-success)', borderColor: 'var(--c-success-border)' }}
           onClick={() => setModal({ product: row, type: 'in' })}
         >
           Giriş
@@ -170,7 +170,7 @@ export function StockPage() {
                   title="Kritik Stok"
                   value={summary?.critical_count ?? '–'}
                   groupSeparator="."
-                  valueStyle={summary?.critical_count ? { color: '#DC2626' } : undefined}
+                  valueStyle={summary?.critical_count ? { color: 'var(--c-danger)' } : undefined}
                 />
               </Card>
             </Link>

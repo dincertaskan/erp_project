@@ -26,3 +26,13 @@ describe('CategoryTag contrast', () => {
     expect(tag.getAttribute('style')).toContain('rgba(16, 185, 129');
   });
 });
+describe('CategoryTag dark theme contrast', () => {
+  it.each(['#10B981', '#D97706', '#EC4899', '#FDE047', '#4F46E5', '#4B5563', '#000000', '#FFFFFF'])(
+    'keeps %s readable in dark mode',
+    (color) => {
+      const result = categoryTagColors(color, true);
+
+      expect(contrastRatio(parseHex(result.color)!, parseHex(result.background)!)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+});

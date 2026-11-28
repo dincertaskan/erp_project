@@ -12,7 +12,6 @@ import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
-import { colors } from '@/theme';
 import { tablePagination } from '@/utils/table';
 
 type Tab = OrderStatus | 'all';
@@ -146,8 +145,8 @@ export function OrdersPage() {
           count={count}
           showZero
           overflowCount={9999}
-          color={colors.border}
-          style={{ color: colors.textSecondary }}
+          color="var(--c-border)"
+          style={{ color: 'var(--c-text-secondary)' }}
         />
       </Space>
     );
