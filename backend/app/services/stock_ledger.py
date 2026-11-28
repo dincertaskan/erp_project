@@ -175,7 +175,12 @@ def commit_stock_changes(db: Session) -> None:
 
 
 def with_retry[T](db: Session, operation: Callable[[], T]) -> T:
-    """İyimser modda çakışan işlemi birkaç kez yeniden dener; kötümser modda tek sefer çalışır."""
+    """İyimser modda çakışan işlemi birkaç kez yeniden dener; kötümser modda tek sefer çalışır.
+
+    Hata olursa işlem burada geri alınır: satır kilitleri hata yanıtını ve oturumun kapanmasını beklemeden
+    bırakılır. Oturumu get_db kapatır ve FastAPI bunu iş parçacığı havuzunda yapar; aynı ürünü bekleyen istekler
+    havuzu doldurmuşsa kapanış sıra bulamaz, kilit bırakılmaz ve istekler birbirini bekleyerek takılır.
+    """
     attempts = OPTIMISTIC_ATTEMPTS if settings.STOCK_STRATEGY == "optimistic" else 1
     for attempt in range(1, attempts + 1):
         try:
@@ -184,4 +189,7 @@ def with_retry[T](db: Session, operation: Callable[[], T]) -> T:
             if attempt == attempts:
                 raise
             db.expire_all()
+        except BaseException:
+            db.rollback()
+            raise
     raise AssertionError("unreachable")
