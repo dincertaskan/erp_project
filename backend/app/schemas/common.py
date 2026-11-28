@@ -5,6 +5,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from app.core.clock import as_business_time
 
+# Kullanıcı ve müşteri kartındaki ad soyad için ortak üst sınır. Müşteri sütunu veritabanında
+# String(150) kalır; ancak portal hesabı users.full_name (String(100)) ile eşleştiği için doğrulama 100'dür.
+FULL_NAME_MAX_LENGTH = 100
+
 # Sorgu parametrelerindeki tarih-saat; "2026-03-01T00:00" gibi saat dilimsiz değerler İstanbul saatidir.
 BusinessDateTime = Annotated[datetime, AfterValidator(as_business_time)]
 
