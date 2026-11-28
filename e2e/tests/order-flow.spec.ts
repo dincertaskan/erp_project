@@ -1,0 +1,165 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ADMIN, Api, WAREHOUSE, anyActiveCategory, runId, signIn, type Account } from './support';
+
+/**
+ * PBI-20: sipariş akışı gerçek tarayıcıda, üç rolle uçtan uca.
+ * Senaryolar aynı müşteri ve sipariş üzerinden ilerler; biri kırılırsa sonrakiler atlanır.
+ * Her çalıştırma kendi müşterisini, ürünlerini ve siparişlerini oluşturur; mevcut veriye dayanmaz.
+ */
+test.describe.configure({ mode: 'serial' });
+
+const customer: Account & { fullName: string } = {
+  fullName: `Test Müşteri ${runId}`,
+  email: `e2e-${runId.toLowerCase()}@example.com`,
+  password: `E2e${runId.toLowerCase()}9X`,
+};
+const catalogProduct = `E2E Katalog Ürünü ${runId}`;
+const shortProduct = { name: `E2E Az Stoklu Ürün ${runId}`, sku: `E2E-${runId}` };
+
+/** Stok yetersizliği senaryosunun siparişi; kargo senaryosu da bunu kullanır. */
+let shortOrder: { id: number; code: string };
+
+const statusTag = (page: Page, label: string) => page.locator('.ant-tag', { hasText: label });
+
+test.beforeAll(async () => {
+  const admin = await Api.as(ADMIN);
+  const category = await anyActiveCategory(admin);
+  await admin.post('/products', {
+    name: catalogProduct,
+    category_id: category.id,
+    sale_price: '149.90',
+    cost_price: '90.00',
+    min_stock: 0,
+    initial_stock: 50,
+    is_active: true,
+  });
+  await admin.dispose();
+});
+
+test('yeni müşteri kayıt olur, katalogdan ürün alıp sipariş verir', async ({ page }) => {
+  await page.goto('/register');
+  await page.getByLabel('Ad Soyad').fill(customer.fullName);
+  await page.getByLabel('E-posta').fill(customer.email);
+  await page.getByLabel('Şifre', { exact: true }).fill(customer.password);
+  await page.getByLabel('Şifre Tekrarı').fill(customer.password);
+  await page.getByLabel('Demo sistem olduğunu biliyorum').check();
+  await page.getByRole('button', { name: 'Hesap Oluştur' }).click();
+
+  // Kayıttan sonra giriş sayfası e-postayı doldurulmuş olarak açar.
+  await expect(page).toHaveURL(/\/login/);
+  await expect(page.getByText('Hesabınız oluşturuldu')).toBeVisible();
+  await expect(page.getByLabel('E-posta')).toHaveValue(customer.email);
+  await page.getByLabel('Şifre', { exact: true }).fill(customer.password);
+  await page.getByRole('button', { name: 'Giriş Yap' }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+
+  await page.getByPlaceholder('Ürün ara').fill(catalogProduct);
+  await page.getByPlaceholder('Ürün ara').press('Enter');
+  const card = page.locator('.ant-card').filter({ has: page.getByRole('link', { name: catalogProduct }) });
+  await expect(card).toHaveCount(1);
+  await card.getByRole('button', { name: 'Sepete Ekle' }).click();
+  await expect(page.getByText('Sepete eklendi.')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Sepet' }).click();
+  await expect(page.getByRole('heading', { name: 'Sepetim' })).toBeVisible();
+  await expect(page.getByRole('link', { name: catalogProduct })).toBeVisible();
+  await page.getByRole('radio', { name: 'Kapıda Ödeme' }).check();
+  await page.getByLabel('Teslimat Adresi').fill('Test Mahallesi, Deneme Sokak No: 1, Kadıköy / İstanbul');
+  await page.getByRole('button', { name: 'Siparişi Tamamla' }).click();
+
+  await expect(page.getByText('Siparişiniz alındı!')).toBeVisible();
+  await expect(page).toHaveURL(/\/shop\/orders\/\d+/);
+  await expect(statusTag(page, 'Onay Bekliyor')).toBeVisible();
+  await expect(page.getByRole('link', { name: catalogProduct })).toBeVisible();
+});
+
+test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylanır', async ({ browser }) => {
+  // Yönetici az stoklu yeni ürünü arayüzden ekler.
+  const admin = await signIn(browser, ADMIN);
+  await admin.goto('/products');
+  await admin.getByRole('button', { name: 'Yeni Ürün' }).click();
+  const form = admin.getByRole('dialog', { name: 'Yeni Ürün' });
+  await form.getByLabel('Ürün Adı').fill(shortProduct.name);
+  // Aranabilir seçim kutusunun erişilebilir adı yok; alan, etiketinden bulunur.
+  await form.locator('.ant-form-item', { has: admin.locator('label[title="Kategori"]') }).getByRole('combobox').click();
+  await admin.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
+  await form.getByLabel('SKU (Ürün Kodu)').fill(shortProduct.sku);
+  await form.getByLabel('Satış Fiyatı').fill('250');
+  await form.getByLabel('Maliyet').fill('120');
+  await form.getByLabel('Başlangıç Stoğu').fill('2');
+  const created = admin.waitForResponse(
+    (res) => res.request().method() === 'POST' && /\/api\/products$/.test(res.url()),
+  );
+  await form.getByRole('button', { name: 'Kaydet' }).click();
+  const productRes = await created;
+  expect(productRes.status()).toBe(201);
+  const product: { id: number } = await productRes.json();
+  await expect(admin.getByText('Ürün kaydedildi.')).toBeVisible();
+
+  // Hazırlık: müşteri adına stoktan fazla adetli sipariş (panel siparişi stok düşmez, onayda kontrol edilir).
+  const customerApi = await Api.as(customer);
+  const customerId = customerApi.user.customer?.id;
+  await customerApi.dispose();
+  expect(customerId, 'kayıtlı müşterinin müşteri kaydı').toBeTruthy();
+  const adminApi = await Api.as(ADMIN);
+  const order = await adminApi.post<{ id: number; order_code: string }>('/orders', {
+    customer_id: customerId,
+    items: [{ product_id: product.id, quantity: 5 }],
+    payment_method: 'bank_transfer',
+    shipping_address: 'Test Mahallesi, Deneme Sokak No: 1, Kadıköy / İstanbul',
+  });
+  await adminApi.dispose();
+  shortOrder = { id: order.id, code: order.order_code };
+
+  await admin.goto(`/orders/${shortOrder.id}`);
+  await expect(statusTag(admin, 'Onay Bekliyor')).toBeVisible();
+  await admin.getByRole('button', { name: 'Onayla' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Onayla' }).click();
+  const shortage = admin.getByRole('dialog', { name: 'Stok yetersiz, sipariş onaylanamadı' });
+  await expect(shortage).toBeVisible();
+  const row = shortage.getByRole('row', { name: new RegExp(shortProduct.sku) });
+  await expect(row.getByRole('cell')).toContainText([shortProduct.sku, '5', '2', '3']);
+  await shortage.getByRole('button', { name: 'Kapat' }).click();
+  await expect(statusTag(admin, 'Onay Bekliyor')).toBeVisible();
+
+  // Depo personeli ürünü SKU ile bulur; tek sonuç olduğu için stok işlemi penceresi açılır.
+  const warehouse = await signIn(browser, WAREHOUSE);
+  await warehouse.goto('/stock');
+  await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').fill(shortProduct.sku);
+  await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').press('Enter');
+  const movement = warehouse.getByRole('dialog', { name: 'Stok İşlemi' });
+  await expect(movement.getByText(shortProduct.name)).toBeVisible();
+  await movement.getByText('Giriş', { exact: true }).click();
+  await movement.getByLabel('Miktar').fill('10');
+  await movement.getByLabel(/Açıklama/).fill('Tedarikçi teslimatı (uçtan uca test)');
+  await movement.getByRole('button', { name: 'Kaydet' }).click();
+  await expect(warehouse.getByText('Stok güncellendi: 12 adet')).toBeVisible();
+  await warehouse.context().close();
+
+  await admin.reload();
+  await admin.getByRole('button', { name: 'Onayla' }).click();
+  await admin.getByRole('dialog').getByRole('button', { name: 'Onayla' }).click();
+  await expect(admin.getByText(`${shortOrder.code}: Sipariş onaylandı, stok düşüldü.`)).toBeVisible();
+  await expect(statusTag(admin, 'Hazırlanıyor')).toBeVisible();
+  await admin.context().close();
+});
+
+test('depo siparişi kargoya verir; müşteri "Kargolandı" durumunu görür', async ({ browser }) => {
+  const warehouse = await signIn(browser, WAREHOUSE);
+  await warehouse.goto(`/orders/${shortOrder.id}`);
+  await expect(statusTag(warehouse, 'Hazırlanıyor')).toBeVisible();
+  await warehouse.getByRole('button', { name: 'Kargoya Ver' }).click();
+  await warehouse.getByRole('dialog').getByRole('button', { name: 'Kargoya Ver' }).click();
+  await expect(warehouse.getByText(`${shortOrder.code}: Sipariş kargoya verildi.`)).toBeVisible();
+  await expect(statusTag(warehouse, 'Kargolandı')).toBeVisible();
+  await warehouse.context().close();
+
+  // Müşteri siparişine Siparişlerim listesinden ulaşır.
+  const shopper = await signIn(browser, customer);
+  await shopper.goto('/shop/orders');
+  await shopper.getByRole('link', { name: shortOrder.code }).click();
+  await expect(shopper).toHaveURL(new RegExp(`/shop/orders/${shortOrder.id}$`));
+  await expect(shopper.getByRole('heading', { name: `Sipariş ${shortOrder.code}` })).toBeVisible();
+  await expect(statusTag(shopper, 'Kargolandı')).toBeVisible();
+  await shopper.context().close();
+});

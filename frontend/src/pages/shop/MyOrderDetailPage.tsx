@@ -20,7 +20,7 @@ import { ApiError, api, errorMessage } from '@/api/client';
 import type { MyOrderDetail, MyOrderItem } from '@/api/shop';
 import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { formatCurrency, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
 import { MyOrderCancelButton } from './MyOrderCancelButton';
 
@@ -163,7 +163,7 @@ export function MyOrderDetailPage() {
                   key: 'name',
                   render: (_, item) => <Link to={`/shop/products/${item.product_id}`}>{item.name}</Link>,
                 },
-                { title: 'Adet', dataIndex: 'quantity', align: 'right' },
+                { title: 'Adet', dataIndex: 'quantity', align: 'right', render: formatNumber },
                 { title: 'Birim Fiyat', dataIndex: 'unit_price', align: 'right', render: formatCurrency },
                 { title: 'Toplam', dataIndex: 'line_total', align: 'right', render: formatCurrency },
               ]}

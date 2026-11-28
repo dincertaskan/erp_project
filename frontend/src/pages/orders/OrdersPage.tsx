@@ -10,7 +10,7 @@ import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
 import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { formatCurrency, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
 import { colors } from '@/theme';
 import { tablePagination } from '@/utils/table';
@@ -94,7 +94,13 @@ export function OrdersPage() {
           } satisfies ProColumns<OrderListItem>,
         ]
       : []),
-    { title: 'Kalem', dataIndex: 'item_count', search: false, width: 90, render: (_, row) => `${row.item_count} ürün` },
+    {
+      title: 'Kalem',
+      dataIndex: 'item_count',
+      search: false,
+      width: 90,
+      render: (_, row) => `${formatNumber(row.item_count)} ürün`,
+    },
     {
       title: 'Toplam Tutar',
       dataIndex: 'total_amount',

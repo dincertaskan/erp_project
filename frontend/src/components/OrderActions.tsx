@@ -24,7 +24,7 @@ type ActionOrder = Pick<OrderListItem, 'id' | 'order_code' | 'status' | 'item_co
 function confirmText(action: OrderAction, order: ActionOrder): string {
   switch (action) {
     case 'approve':
-      return `Sipariş onaylanacak ve ${order.item_count} ürünün stoğu düşülecek.`;
+      return `Sipariş onaylanacak ve ${formatNumber(order.item_count)} ürünün stoğu düşülecek.`;
     case 'ship':
       return 'Sipariş kargoya verildi olarak işaretlenecek.';
     case 'complete':

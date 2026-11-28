@@ -19,6 +19,7 @@ import {
   type StockStatus,
   type UserRole,
 } from '@/utils/labels';
+import { formatNumber } from '@/utils/format';
 
 interface Tone {
   color: string;
@@ -105,7 +106,7 @@ export function MovementQuantity({ type, quantity }: { type: StockMovementType; 
   return (
     <span style={{ color: movementTone[type].color, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
       {incoming ? '+' : '−'}
-      {quantity}
+      {formatNumber(quantity)}
     </span>
   );
 }
