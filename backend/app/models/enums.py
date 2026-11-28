@@ -28,6 +28,14 @@ class StockMovementType(enum.StrEnum):
     OUT = "out"  # Elle stok çıkışı
     ORDER_OUT = "order_out"  # Sipariş onayında otomatik çıkış
     CANCEL_RETURN = "cancel_return"  # Hazırlanıyor durumundaki siparişin iptalinde iade
+    COUNT_IN = "count_in"  # Sayım düzeltmesi: sayılan stok sistemdekinden fazla
+    COUNT_OUT = "count_out"  # Sayım düzeltmesi: sayılan stok sistemdekinden az
+
+
+class StockCountStatus(enum.StrEnum):
+    DRAFT = "draft"  # Sayılıyor
+    COMPLETED = "completed"  # Tamamlandı, farklar stoğa yazıldı
+    CANCELLED = "cancelled"  # İptal, stoğa dokunulmadı
 
 
 class RecordSource(enum.StrEnum):

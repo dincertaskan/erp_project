@@ -16,7 +16,7 @@ from app.repositories.order_repository import item_count_column
 from app.schemas.report import SalesGroupBy
 
 TIME_GROUPS = {SalesGroupBy.DAY, SalesGroupBy.WEEK, SalesGroupBy.MONTH}
-INCOMING = (StockMovementType.IN, StockMovementType.CANCEL_RETURN)
+INCOMING = (StockMovementType.IN, StockMovementType.CANCEL_RETURN, StockMovementType.COUNT_IN)
 
 
 class ReportRepository:
