@@ -306,7 +306,12 @@ def approved_order(client, admin, customer, product, quantity, *, ship=False):
     ).json()
     assert client.post(f"/orders/{order['id']}/approve", headers=auth_headers(admin)).status_code == 200
     if ship:
-        assert client.post(f"/orders/{order['id']}/ship", headers=auth_headers(admin)).status_code == 200
+        assert (
+            client.post(
+                f"/orders/{order['id']}/ship", headers=auth_headers(admin), json={"tracking_number": "YK-1000001"}
+            ).status_code
+            == 200
+        )
     return order
 
 
