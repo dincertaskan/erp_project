@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from build_series import build_series
+from build_series import build_series, largest_gap_weeks
 
 
 class BuildSeriesTest(unittest.TestCase):
@@ -42,6 +42,17 @@ class BuildSeriesTest(unittest.TestCase):
         self.assertFalse(
             result.duplicated(["category_id", "week"]).any()
         )
+
+    def test_largest_gap_counts_weeks_without_any_sale(self):
+        sales = pd.DataFrame({
+            "category_id": [1, 2],
+            "category_name": ["Elektronik", "Mobilya"],
+            "week": ["2026-01-05", "2026-02-09"],
+            "quantity": [3, 4],
+        })
+
+        self.assertEqual(largest_gap_weeks(build_series(sales)), 4)
+        self.assertEqual(largest_gap_weeks(build_series(self.sales)), 0)
 
     def test_empty_data_raises_error(self):
         with self.assertRaises(ValueError):

@@ -46,6 +46,15 @@ Veri setini oluşturmak için:
 
 `python experiments/forecast/build_series.py`
 
+İsteğe bağlı: `--database <ad>` başka bir veritabanını okur (varsayılan `db` servisinin `POSTGRES_DB` değeri), `--output <yol>` çıktı dosyasını değiştirir.
+
+Olist ve uygulama siparişleri aynı seride ancak tarihleri örtüşüyorsa anlamlıdır. Olist verisi orijinal tarihleriyle (2016-2018) aktarılmışsa ve veritabanında bugünkü uygulama siparişleri de varsa seri 10 yıla yayılır ve neredeyse tamamı sıfır olur. Betik, hiçbir kategoride satış olmayan 26 haftadan uzun bir ara bulursa durur. Bu durumda Olist verisini `--shift-to-today` ile aktarılmış bir veritabanı kullanılmalıdır; bilerek devam etmek için `--allow-gap` verilir.
+
+| Veritabanı | Seri | Hafta | Gözlem | Satış adedi | Sıfır oranı | En uzun boş ara |
+|---|---:|---:|---:|---:|---:|---:|
+| Yalnızca Olist, orijinal tarihler | 74 | 105 | 7.770 | 112.101 | %42,32 | 9 hafta |
+| Olist `--shift-to-today` + uygulama siparişleri | 76 | 105 | 7.980 | 112.153 | %43,88 | 10 hafta |
+
 Testleri çalıştırmak için:
 
 `python -m unittest discover -s experiments/forecast -p "test_*.py" -v`
