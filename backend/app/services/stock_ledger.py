@@ -13,7 +13,7 @@ alınır, böylece çok ürünlü işlemler birbirini kilitlemez.
 
 from collections.abc import Callable, Iterable
 
-from sqlalchemy import select, update
+from sqlalchemy import bindparam, insert, select, update
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlalchemy.orm.exc import StaleDataError
@@ -21,7 +21,9 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models import Product, StockMovement, StockMovementType
+from app.repositories.demand_repository import DemandRepository
 
+INITIAL_STOCK_DESCRIPTION = "Başlangıç stoğu"
 DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT}
 OPTIMISTIC_ATTEMPTS = 3
 
@@ -102,7 +104,56 @@ def apply_movement(
     else:
         product.stock = new_stock
     db.add(movement)
+    if delta > 0 and new_stock > 0:
+        # Stoğa gelince haber ver (PBI-54): stoğu artıran her işlem açık talepleri aynı işlemde bildirir.
+        DemandRepository(db).mark_notified(product.id)
     return movement
+
+
+def record_initial_stock(db: Session, product: Product, quantity: int, *, user_id: int) -> StockMovement | None:
+    """Yeni ürünün başlangıç stoğunu giriş hareketi olarak yazar. Ürün stoğu 0 ile eklenmiş ve flush edilmiş olmalı."""
+    if quantity <= 0:
+        return None
+    return apply_movement(
+        db,
+        product,
+        movement_type=StockMovementType.IN,
+        quantity=quantity,
+        user_id=user_id,
+        description=INITIAL_STOCK_DESCRIPTION,
+    )
+
+
+def record_initial_stocks(db: Session, quantities: dict[int, int], *, user_id: int) -> int:
+    """Toplu aktarım için record_initial_stock'un karşılığı: ürün başına tek tek yükleme yapmadan, toplu UPDATE ve
+    INSERT ile yazar. Yalnızca aynı işlemde stoğu 0 ile eklenmiş (başka işlemlerin göremediği) ürünler içindir.
+    Yazılan hareket sayısını döner."""
+    rows = [{"pid": product_id, "qty": quantity} for product_id, quantity in quantities.items() if quantity > 0]
+    if not rows:
+        return 0
+    table = Product.__table__
+    db.execute(
+        update(table)
+        .where(table.c.id == bindparam("pid"), table.c.stock == 0)
+        .values(stock=bindparam("qty"), version=table.c.version + 1),
+        rows,
+    )
+    db.execute(
+        insert(StockMovement),
+        [
+            {
+                "product_id": row["pid"],
+                "user_id": user_id,
+                "movement_type": StockMovementType.IN,
+                "quantity": row["qty"],
+                "previous_stock": 0,
+                "new_stock": row["qty"],
+                "description": INITIAL_STOCK_DESCRIPTION,
+            }
+            for row in rows
+        ],
+    )
+    return len(rows)
 
 
 def commit_stock_changes(db: Session) -> None:

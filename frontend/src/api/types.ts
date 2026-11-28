@@ -67,7 +67,13 @@ export interface Product {
 }
 
 export interface ProductDetail extends Product {
-  stats: { sold_last_30_days: number; last_movement_at: string | null };
+  stats: {
+    sold_last_30_days: number;
+    last_movement_at: string | null;
+    /** Bekleyen "Stoğa gelince haber ver" talepleri ve istenen toplam adet */
+    open_demand_requests: number;
+    open_demand_quantity: number;
+  };
 }
 
 export interface StockMovement {

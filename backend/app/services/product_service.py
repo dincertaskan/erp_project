@@ -4,8 +4,9 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ConflictError, NotFoundError
-from app.models import AuditEvent, Category, Product, StockMovement, StockMovementType, User, UserRole
+from app.models import AuditEvent, Category, Product, StockMovementType, User, UserRole
 from app.repositories.catalog_repository import CategoryRepository, ProductRepository
+from app.repositories.demand_repository import DemandRepository
 from app.repositories.stock_repository import StockRepository
 from app.schemas.catalog import (
     MovementOut,
@@ -23,6 +24,7 @@ from app.schemas.catalog import (
 from app.schemas.common import Page, PageParams
 from app.services import audit
 from app.services.sku import next_sku, sku_prefix
+from app.services.stock_ledger import record_initial_stock
 
 SKU_TAKEN = "Bu SKU kullanılıyor."
 
@@ -98,7 +100,10 @@ class ProductService:
 
     def detail(self, viewer: User, product_id: int) -> ProductDetailOut:
         product = self._get(product_id)
+        open_demand_requests, open_demand_quantity = DemandRepository(self.db).open_totals(product.id)
         stats = ProductStats(
+            open_demand_requests=open_demand_requests,
+            open_demand_quantity=open_demand_quantity,
             sold_last_30_days=self.products.sold_since(product.id, datetime.now(UTC) - timedelta(days=30)),
             last_movement_at=self.products.last_movement_at(product.id),
         )
@@ -144,26 +149,15 @@ class ProductService:
             category=category,
             sale_price=data.sale_price,
             cost_price=data.cost_price,
-            stock=data.initial_stock,
+            stock=0,
             min_stock=data.min_stock,
             image_url=data.image_url,
             is_active=data.is_active,
         )
         self.db.add(product)
         self.db.flush()
-        # Başlangıç stoku da bir giriş hareketi olarak kaydedilir; stok geçmişi sıfırdan başlar.
-        if data.initial_stock > 0:
-            self.db.add(
-                StockMovement(
-                    product_id=product.id,
-                    user_id=actor.id,
-                    movement_type=StockMovementType.IN,
-                    quantity=data.initial_stock,
-                    previous_stock=0,
-                    new_stock=data.initial_stock,
-                    description="Başlangıç stoku",
-                )
-            )
+        # Başlangıç stoğu da stok defterinden giriş hareketi olarak geçer; stok geçmişi sıfırdan başlar.
+        record_initial_stock(self.db, product, data.initial_stock, user_id=actor.id)
         self.db.commit()
         self.db.refresh(product)
         return product_out(product, actor)

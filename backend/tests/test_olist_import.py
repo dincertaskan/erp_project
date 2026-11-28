@@ -1,11 +1,42 @@
 import csv
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import func, select
 
-from app.models import Category, Customer, Order, OrderStatus, PaymentMethod, Product, RecordSource, StockMovement
-from app.olist.importer import OlistError, OlistImporter, Summary
+from app.core import clock
+from app.models import (
+    Category,
+    Customer,
+    Order,
+    OrderStatus,
+    PaymentMethod,
+    Product,
+    RecordSource,
+    StockMovement,
+    StockMovementType,
+    UserRole,
+)
+from app.olist.importer import (
+    OLIST_TZ,
+    OlistError,
+    OlistImporter,
+    Summary,
+    _timestamp,
+    initial_stocks,
+    settle_future_events,
+)
+from app.schemas.dashboard import Granularity
+from app.services.dashboard_service import DashboardService
+
+NOW = datetime(2026, 11, 28, 12, 0, tzinfo=clock.BUSINESS_TZ)
+
+
+@pytest.fixture(autouse=True)
+def stock_owner(make_user):
+    # Başlangıç stoğu hareketleri bir yönetici adına yazılır.
+    return make_user(UserRole.ADMIN)
 
 
 def write(path, header, rows):
@@ -127,8 +158,11 @@ def test_import_maps_orders_products_customers_and_categories(db, olist_dir):
     unknown = db.scalar(select(Product).where(Product.external_id == "p-bbbbbbbbbbbbbbbb"))
     assert unknown.category.name == "New Category"
 
-    # Karar 14: Olist siparişleri için stok hareketi üretilmez.
-    assert db.scalar(select(func.count()).select_from(StockMovement)) == 0
+    # Karar 14: Olist siparişleri için stok hareketi üretilmez; yalnızca başlangıç stoğu girişleri vardır.
+    movements = db.scalars(select(StockMovement)).all()
+    assert len(movements) == 2
+    assert all(m.movement_type == StockMovementType.IN and m.order_id is None for m in movements)
+    assert {m.description for m in movements} == {"Başlangıç stoğu"}
 
 
 def test_existing_category_is_reused(db, olist_dir, make_category):
@@ -157,6 +191,99 @@ def test_scale_copies_orders_into_the_past(db, olist_dir):
     assert orders["o1-S1"].order_code == "OL-o1-S1"
 
 
+def test_initial_stock_goes_through_stock_ledger(db, olist_dir, stock_owner):
+    summary = load(db, olist_dir)
+
+    assert summary.initial_stock_movements == 2
+    for product in db.scalars(select(Product).where(Product.source == RecordSource.OLIST)):
+        movement = db.scalar(select(StockMovement).where(StockMovement.product_id == product.id))
+        assert (movement.previous_stock, movement.new_stock, movement.quantity) == (0, product.stock, product.stock)
+        assert movement.user_id == stock_owner.id
+        assert product.stock >= product.min_stock  # kritik değil
+        assert product.version == 2  # stok defteri sürümü artırır
+
+
+def test_initial_stock_rule_uses_last_eight_weeks_of_sales():
+    latest = datetime(2018, 8, 31, 12, 0, tzinfo=OLIST_TZ)
+    stamp = lambda days: (latest - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")  # noqa: E731
+    orders = [
+        {"order_id": "old", "order_status": "delivered", "order_purchase_timestamp": stamp(60)},
+        {"order_id": "new", "order_status": "delivered", "order_purchase_timestamp": stamp(10)},
+        {"order_id": "cancelled", "order_status": "canceled", "order_purchase_timestamp": stamp(5)},
+    ]
+    lines = {
+        "old": {"slow": [Decimal("1")] * 40},
+        "new": {"fast": [Decimal("1")] * 10},
+        "cancelled": {"fast": [Decimal("1")] * 50},
+    }
+
+    stocks = initial_stocks(orders, lines, latest)
+
+    # 10 adet / 8 hafta × 4 hafta = 5; son 8 haftada satışı olmayan ürün en az 2 ile başlar.
+    assert stocks == {"fast": 5, "slow": 2}
+
+
+def test_shift_to_today_moves_latest_order_to_now_and_keeps_gaps(db, olist_dir):
+    original = {
+        "o1": _timestamp("2017-01-05 10:00:00"),
+        "o2": _timestamp("2017-02-01 08:00:00"),
+        "o3": _timestamp("2017-03-01 23:30:00"),
+    }
+
+    summary = load(db, olist_dir, shift_to_today=True, now=NOW)
+
+    orders = olist_orders(db)
+    assert orders["o3"].created_at == NOW
+    assert summary.shift == orders["o3"].created_at - original["o3"]
+    for key, created_at in original.items():
+        assert orders[key].created_at - created_at == summary.shift
+    assert orders["o1"].completed_at - orders["o1"].created_at == timedelta(days=4, hours=5)
+    assert orders["o1"].status == OrderStatus.COMPLETED
+    # o3'ün onay ve kargo zamanları aktarım anından sonraya düşer: henüz gerçekleşmemiş sayılır.
+    assert orders["o3"].status == OrderStatus.PENDING
+    assert (orders["o3"].approved_at, orders["o3"].shipped_at) == (None, None)
+
+
+def test_shift_to_today_fills_dashboard_and_keeps_critical_count_low(db, olist_dir):
+    load(db, olist_dir, shift_to_today=True, now=NOW)
+
+    dashboard = DashboardService(db, now=NOW)
+    trend = dashboard.sales_trend(Granularity.MONTH)
+    o1 = olist_orders(db)["o1"]
+    month = o1.created_at.astimezone(clock.BUSINESS_TZ).date().replace(day=1)
+    assert {point.date: point.amount for point in trend}[month] == Decimal("119.90")
+    assert dashboard.summary().critical_stock_count == 0
+
+
+def test_shift_applies_to_scaled_copies(db, olist_dir):
+    load(db, olist_dir, shift_to_today=True, scale=2, now=NOW)
+
+    orders = olist_orders(db)
+    assert orders["o3"].created_at == NOW
+    assert orders["o1-S1"].created_at < orders["o1"].created_at < NOW
+
+
+def test_future_events_roll_status_back():
+    later = NOW + timedelta(hours=1)
+    times = {"approved_at": NOW - timedelta(days=2), "shipped_at": NOW - timedelta(days=1), "completed_at": later}
+
+    assert settle_future_events(OrderStatus.COMPLETED, times, NOW) == OrderStatus.SHIPPED
+    assert times["completed_at"] is None
+    times = {"approved_at": later, "shipped_at": later, "completed_at": None}
+    assert settle_future_events(OrderStatus.SHIPPED, times, NOW) == OrderStatus.PENDING
+    times = {"approved_at": later, "shipped_at": None, "completed_at": None}
+    assert settle_future_events(OrderStatus.CANCELLED, times, NOW) == OrderStatus.CANCELLED
+
+
+def test_import_requires_an_admin_for_initial_stock(db, olist_dir, stock_owner):
+    stock_owner.is_active = False
+    db.flush()
+
+    with pytest.raises(OlistError, match="yönetici"):
+        load(db, olist_dir)
+    assert db.scalar(select(func.count()).select_from(Product)) == 0
+
+
 def test_reset_removes_olist_records_and_empty_categories(db, olist_dir):
     importer = OlistImporter(db, olist_dir, log=lambda _: None)
     importer.load()
@@ -167,6 +294,7 @@ def test_reset_removes_olist_records_and_empty_categories(db, olist_dir):
 
     assert not importer.already_loaded()
     assert summary.deleted["orders"] == 3
+    assert summary.deleted["stock_movements"] == 2
     assert db.scalar(select(func.count()).where(Product.source == RecordSource.OLIST)) == 0
     assert db.scalar(select(Category).where(Category.name == "Kırtasiye")) is None
     importer.load()

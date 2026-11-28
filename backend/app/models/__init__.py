@@ -1,5 +1,6 @@
 from app.models.audit import AuditEvent, AuditLog
 from app.models.catalog import Category, Product
+from app.models.demand import DemandRequest
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource, StockMovementType, UserRole
 from app.models.inventory import StockMovement
 from app.models.order import Order, OrderItem, OrderStatusHistory
@@ -10,6 +11,7 @@ __all__ = [
     "AuditLog",
     "Category",
     "Customer",
+    "DemandRequest",
     "LoginAttempt",
     "Order",
     "OrderItem",

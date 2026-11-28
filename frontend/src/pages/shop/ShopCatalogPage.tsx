@@ -27,6 +27,7 @@ import { useAuth } from '@/auth/useAuth';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { ShopProductCard } from './ShopProductCard';
+import { StockArrivalNotice } from './StockArrivalNotice';
 
 interface Filters {
   search: string;
@@ -198,6 +199,7 @@ export function ShopCatalogPage() {
         </Typography.Title>
         <Typography.Text type="secondary">Hoş geldiniz, {user?.full_name.split(' ')[0]}.</Typography.Text>
       </div>
+      <StockArrivalNotice />
 
       <Row gutter={24}>
         {screens.lg ? (
