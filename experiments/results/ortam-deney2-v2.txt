@@ -1,0 +1,7 @@
+Tarih: 2026-11-28T19:20Z - 19:22Z
+AMD Ryzen AI 9 365 w/ Radeon 880M, 20 mantıksal işlemci, 31,3 GB bellek
+İşletim sistemi: Windows 11 Home (Docker Desktop 29.0.1); PostgreSQL 16 (Docker)
+Veritabanı: erp_deney2 (göçler + seed + Olist, tarih kaydırma yok; ölçümden önce 0013'e yükseltildi, yeni sütun ve tablolar boş)
+Ölçüm: uç noktaların servis katmanından yakalanan 31 ORM sorgusu; EXPLAIN (ANALYZE, BUFFERS), 1 ısınma + 30 tekrar
+HTTP: aynı 11 uç nokta, ısınmadan sonra sıralı 30 istek, indeksli ve indekssiz
+Ölçüm sırasında başka deney, test ya da yük çalışmıyordu.

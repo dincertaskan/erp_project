@@ -1,0 +1,36 @@
+Locust: 50 kullanıcı, 5m → C:\Users\Elanur\Desktop\wt-exp\experiments\results\yuk-50_stats.csv
+Locust: 100 kullanıcı, 5m → C:\Users\Elanur\Desktop\wt-exp\experiments\results\yuk-100_stats.csv
+
+=== yuk-50_stats.csv
+                      uc_nokta  istek  hata_orani   rps  p50_ms  p95_ms  p99_ms  max_ms hedef_ms p95_hedefte
+ GET dashboard en çok satanlar   1239         0.0  4.14    50.0    59.0    64.0    82.0     3000        evet
+           GET dashboard trend   1239         0.0  4.14     8.0    17.0    24.0    90.0     3000        evet
+            GET dashboard özet   1240         0.0  4.15    15.0    28.0    42.0   145.0     3000        evet
+                    POST giriş     50         0.0  0.17   280.0   390.0   400.0   395.0     2000        evet
+               GET kritik stok    884         0.0  2.96    19.0    34.0    49.0    99.0     2000        evet
+           GET müşteri listesi    390         0.0  1.30    13.0    24.0    35.0    61.0     2000        evet
+           GET sipariş listesi   1131         0.0  3.78    18.0    32.0    53.0   114.0     2000        evet
+GET sipariş listesi (bekleyen)   1131         0.0  3.78    56.0    68.0    82.0   161.0     2000        evet
+              GET stok listesi   2716         0.0  9.09    25.0    45.0    66.0   135.0     2000        evet
+                GET stok özeti   2715         0.0  9.08    56.0    68.0    82.0   144.0     2000        evet
+              GET ürün listesi    837         0.0  2.80    24.0    42.0    62.0   100.0     2000        evet
+                        TOPLAM  13572         0.0 45.40    26.0    62.0    78.0   395.0                     
+Toplam: 13572 istek, 45.4 istek/sn, hata oranı 0.00%, p50 26 ms, p95 62 ms.
+Tüm uç noktalarda p95 hedefin altında (listeler 2 sn, dashboard 3 sn).
+
+=== yuk-100_stats.csv
+                      uc_nokta  istek  hata_orani   rps  p50_ms  p95_ms  p99_ms  max_ms hedef_ms p95_hedefte
+ GET dashboard en çok satanlar   2379         0.0  7.97    58.0   100.0   160.0   411.0     3000        evet
+           GET dashboard trend   2379         0.0  7.97    16.0    61.0   130.0   371.0     3000        evet
+            GET dashboard özet   2379         0.0  7.97    28.0    96.0   180.0   431.0     3000        evet
+                    POST giriş    100         0.0  0.33   390.0   550.0   580.0   579.0     2000        evet
+               GET kritik stok   1794         0.0  6.01    34.0    78.0   150.0   405.0     2000        evet
+           GET müşteri listesi    806         0.0  2.70    23.0    72.0   130.0   413.0     2000        evet
+           GET sipariş listesi   2306         0.0  7.72    32.0    95.0   170.0   447.0     2000        evet
+GET sipariş listesi (bekleyen)   2306         0.0  7.72    68.0   120.0   200.0   468.0     2000        evet
+              GET stok listesi   5206         0.0 17.44    42.0    95.0   170.0   428.0     2000        evet
+                GET stok özeti   5206         0.0 17.44    66.0   110.0   170.0   428.0     2000        evet
+              GET ürün listesi   1537         0.0  5.15    41.0   110.0   170.0   427.0     2000        evet
+                        TOPLAM  26398         0.0 88.42    50.0   100.0   190.0   579.0                     
+Toplam: 26398 istek, 88.42 istek/sn, hata oranı 0.00%, p50 50 ms, p95 100 ms.
+Tüm uç noktalarda p95 hedefin altında (listeler 2 sn, dashboard 3 sn).

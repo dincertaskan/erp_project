@@ -55,6 +55,40 @@ Ek dosyalar (yöntem notu olarak):
 - `deney1-havuz15-yarim.csv`: worker başına 5 + 10 bağlantı havuzuyla ilk koşu; N=100'de havuz yetersiz kaldı ve koşu yarıda kaldı. Havuz ayarlanabilir yapıldı (#37).
 - `deney1-kilitlenme-oncesi.csv`: havuz büyütüldükten sonraki koşu; N=100'de koşuların ~%20'sinde istekler 30 sn kilitlendi. Neden: istek adımları arasında bağlantının tutulması. Düzeltildi (#38); `deney1.csv` düzeltme sonrasıdır.
 
+## Deney 1 tekrarı (`deney1-v2.csv`, 28.11.2026)
+
+Aynı parametreler (stok oranı 0,5, 4 worker, worker başına havuz 10 + 12, koşul başına 30 koşu), şu farklarla:
+- Her koşulun başında 2 ısınma koşusu yapıldı ve analizden çıkarıldı (18 koşu).
+- 9 koşul tohumlu rastgele sırayla çalıştırıldı (tohum 20261128; sıra `deney1-v2-ozet.txt` dosyasında).
+- İstek düzeyinde süre tutuldu: başarılı onayların süresi (`ok_p95_ms`) ve saniyede başarılı onay (`ok_per_s`) raporlanıyor. p95 doğrusal enterpolasyonlu yüzdeliktir.
+- Her sipariş ayrı bir müşteriye aittir. İlk ölçümden sonra (#77) onay, müşteri kartındaki istatistikleri güncellerken müşteri satırını da kilitliyor. Siparişlerin hepsi tek müşteriye ait olsaydı onaylar ürün kilidinden önce bu kilitte sıraya girer, deney stok stratejisini değil müşteri kilidini ölçerdi.
+- Veritabanı ayrı ve sıfırdan kuruldu (`erp_deney1_v2`, bkz. `ortam-deney1-v2.txt`).
+
+**Ölçüm sırasında bulunan hata:** İlk tekrar denemesinde kötümser modda N=50 ve N=100'de bazı istekler 30-60 sn takıldı. `pg_stat_activity`'de kilidi tutan bağlantının 60 sn "idle in transaction" kaldığı, 42 isteğin arkasında beklediği görüldü. Neden: stok yetmeyince onay 409 dönüyor ama işlem geri alınmıyordu. Kilit, oturumu kapatan bağımlılığa kalıyordu; bu bağımlılık da aynı ürünü bekleyen isteklerle dolmuş iş parçacığı havuzunda sıra bekliyordu. Düzeltildi (#87): hata olan stok işlemi kilidi hemen bırakıyor. Bu tablodaki bütün koşular düzeltmeden sonradır; hiçbir istek takılmadı.
+
+| Strateji | N | Başarılı onay (ort.) | Fazla satış | Kayıp güncelleme | Başarısız oran | p95 medyan (ms) | Başarılı onay p95 medyan (ms) | Başarılı onay/sn (medyan) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| none | 10 | 10,0 | 5 | 8,2 | 0 | 169 | 169 | 56,5 |
+| none | 50 | 50,0 | 25 | 46,4 | 0 | 783 | 783 | 59,7 |
+| none | 100 | 100,0 | 50 | 94,1 | 0 | 1.813 | 1.813 | 51,3 |
+| pessimistic | 10 | 5,0 | 0 | 0 | 0 | 111 | 108 | 42,9 |
+| pessimistic | 50 | 25,0 | 0 | 0 | 0 | 777 | 722 | 30,9 |
+| pessimistic | 100 | 50,0 | 0 | 0 | 0 | 1.500 | 1.514 | 31,6 |
+| optimistic | 10 | 4,6 | 0 | 0 | 0,50 | 239 | 238 | 17,4 |
+| optimistic | 50 | 11,0 | 0 | 0 | 0,78 | 1.154 | 1.127 | 9,1 |
+| optimistic | 100 | 15,3 | 0 | 0 | 0,85 | 3.532 | 3.525 | 4,1 |
+
+İstatistik testleri ve duyarlılık analizi `deney1-v2-ozet.txt` dosyasındadır. Her N düzeyinde stratejiler arası fark anlamlıdır (Kruskal-Wallis p < 0,001, ε² 0,58-0,88).
+
+### Bulgular (tekrar)
+
+- **Doğruluk sonuçları ilk ölçümle aynı:** none her koşuda stoğun iki katını sattı ve stok düşüşlerinin çoğu kayboldu. pessimistic ve optimistic hiç fazla satış yapmadı.
+- **pessimistic** satılabilecek stoğun tamamını sattı ve saniyede 31-43 başarılı onay verdi. N=10 ve N=100'de p95 süresi en düşük strateji; N=50'de none ile farkı anlamlı değil (p = 0,93).
+- **optimistic** yoğun çakışmada yeniden denemeleri tüketti: N=100'de isteklerin %85'i reddedildi ve saniyede yalnızca 4 başarılı onay oldu. p95 süresi her düzeyde en uzun (pessimistic'e karşı |δ| ≥ 0,90).
+- **Başarılı onay süresi:** İlk ölçümde hesaplanamayan bu süre, pessimistic'in hızının yalnızca hızlı reddedilen isteklerden kaynaklanmadığını gösteriyor. Başarılı onayların p95'i N=100'de pessimistic 1.514 ms, optimistic 3.525 ms.
+- **Isınma:** Isınma koşuları ölçülen koşulardan belirgin farklı değil. İlk 1 ya da 5 koşu çıkarıldığında anlamlılık örüntüsü değişmiyor; ilk ölçümde none'da görülen ısınma etkisi bu tasarımda yok.
+- **Mutlak süreler ilk ölçümden uzun:** pessimistic N=100'de p95 785 ms'den 1.500 ms'ye çıktı. Onay artık müşteri istatistiklerini de aynı işlemde güncelliyor (#77) ve işlem geçmişi kaydı yazıyor; işlem ve kilit süresi uzadı. Bu yüzden iki ölçüm mutlak süre olarak karşılaştırılmamalı; stratejilerin sıralaması ve doğruluk sonuçları karşılaştırılabilir.
+
 ## Deney 2: Sorgu indekslerinin etkisi (`deney2.csv`)
 
 Veri: Olist (98.666 sipariş, 102.425 kalem). Ölçülen: 9 sorgu, indeksli ve indekssiz koşulda. Yöntem: `EXPLAIN (ANALYZE, BUFFERS)`, sorgu başına 1 ısınma ve 30 tekrar. Süre = planlama + yürütme.
@@ -121,13 +155,50 @@ Tarih aralığı olmayan sorgularda iki ölçüm birbirine yakın:
 
 Ayrıca ilk ölçüm, yarıda kalan bir Deney 1 denemesiyle aynı anda çalışmış olabilir (bkz. `ortam-deney2-ilk.txt`). Bu yüzden ilk ölçümün tablosu sonuç olarak kullanılmamalı.
 
+## Deney 2 tekrarı: gerçek uç nokta sorguları (`deney2-v2.csv`)
+
+İlk ölçüm, ORM sorgularının elle sadeleştirilmiş karşılıklarını ölçüyordu. Bu ölçümde araç 11 uç noktanın servis katmanını çağırıyor ve ORM'in veritabanına gönderdiği 31 sorguyu parametreleriyle birlikte yakalıyor. Ardından aynı metni `EXPLAIN (ANALYZE, BUFFERS)` ile ölçüyor. Sorgu metinleri `deney2-sorgular.sql` dosyasındadır.
+
+Veritabanı ilk ölçümdeki temiz `erp_deney2`'dir (seed ve Olist, tarih kaydırma yok). Göçler 0013'e yükseltildi; yeni sütun ve tablolar boş. Koşul başına 30 tekrar yapıldı. Ayrıca aynı uç noktaların HTTP yanıt süreleri ölçüldü (`deney2-http.csv`, ısınmadan sonra sıralı 30 istek; bkz. `ortam-deney2-v2.txt`).
+
+| Uç nokta (sorgu sayısı) | İndeksli (ms) | İndekssiz (ms) | Hızlanma (sorgular) | HTTP p50 indeksli / indekssiz (ms) | Hızlanma (HTTP) |
+|---|---:|---:|---:|---:|---:|
+| Dashboard özet (6) | 5,2 | 53,9 | 10,5× | 18,4 / 63,7 | 3,5× |
+| Dashboard günlük trend (1) | 3,6 | 12,0 | 3,4× | 11,1 / 19,6 | 1,8× |
+| Dashboard en çok satan (1) | 0,4 | 10,2 | 27,6× | 9,8 / 20,0 | 2,0× |
+| Sipariş listesi (3) | 22,2 | 67,9 | 3,1× | 22,5 / 60,4 | 2,7× |
+| Sipariş listesi, duruma göre (3) | 11,0 | 36,2 | 3,3× | 15,7 / 39,1 | 2,5× |
+| Sipariş listesi, tarihe göre (3) | 2,6 | 32,7 | 12,6× | 13,5 / 41,5 | 3,1× |
+| Müşterinin siparişleri (3) | 0,5 | 15,8 | 30,7× | 14,2 / 26,5 | 1,9× |
+| Müşteri listesi, harcamaya göre (2) | 15,1 | 15,0 | 0,99× (anlamsız) | 13,9 / 14,6 | 1,05× |
+| Ürün bazında satış raporu (2) | 92,2 | 106,0 | 1,15× | 202,5 / 199,8 | 0,99× |
+| Ürün detayı (4) | 0,9 | 0,7 | 0,77× | 10,3 / 8,8 | 0,86× |
+| Ürün stok hareketleri (3) | 1,1 | 0,9 | 0,84× | 9,9 / 9,7 | 0,98× |
+
+### Bulgular (tekrar)
+
+- **Tek sorgudaki büyük hızlanmalar uç nokta düzeyinde küçülüyor.** Duruma göre sipariş listesinde elle yazılmış tek sorgu 105× hızlanmıştı; uç noktanın üç sorgusunun toplamında hızlanma 3,3×, HTTP yanıt süresinde 2,5×. Uç nokta, indeksten yararlanan filtre sorgusunun yanında indeksten etkilenmeyen sayfa ve kalem sorguları da çalıştırıyor. HTTP süresine ayrıca uygulama ve serileştirme ekleniyor.
+- **İndeksler, kullanıcının gördüğü yanıt süresinde 1,8× ile 3,5× arasında kazanç sağlıyor.** Bu kazanç dashboard ve sipariş listelerinde görülüyor. Müşterinin siparişleri sorgu düzeyinde 31× hızlanıyor, HTTP'de 1,9×.
+- **Raporda ve müşteri listesinde kazanç yok.** Ürün bazında satış raporu 90 günlük aralıkta binlerce kalemi topluyor: indeksle 1,15×, HTTP'de fark yok. Harcamaya göre müşteri listesi önceden hesaplanmış sütunu sıralıyor (#77) ve bu deneydeki indekslere bağlı değil.
+- **Ürün detayı ve stok hareketleri indeksliyken biraz yavaş (0,8×).** Fark 1 ms'nin altında ve HTTP'de kayboluyor; kullanıcıya etkisi yok.
+- **Kısıt:** HTTP ölçümünde dashboard uç noktaları gerçek saati kullanıyor. Olist verisi 2016-2018 tarihli olduğundan bu veritabanında "bugün" ve "bu ay" pencereleri boş. Sorgu ölçümünde ise "şimdi" verideki son sipariş tarihine sabitlendi. Bu yüzden dashboard için sorgu ve HTTP hızlanmaları aynı pencereyi ölçmüyor.
+
 ## Deney 3 (SUS)
 
 Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir.
 
 ## Genel yük testi (Locust)
 
-`locustfile.py` genel yük testi senaryosudur. Henüz ölçüm raporlanmamıştır; 50 ve 100 kullanıcıyla 5'er dakikalık koşu ve özet için `yuk_testi.py` ve `analyze_yuk.py` hazırdır (bkz. `experiments/README.md`). Sonuçlar `yuk-50_*.csv`, `yuk-100_*.csv` ve `yuk-ozet.txt` olarak eklenecektir.
+`locustfile.py` senaryosunda yönetici dashboard, sipariş, ürün ve müşteri listelerinde, depo personeli stok listesi ve kritik stok sayfalarında gezinir (bekleme 1-3 sn). Kullanıcıların yarısı yönetici, yarısı depo personelidir. 50 ve 100 sanal kullanıcıyla 5'er dakika koşuldu. Sunucu aynı makinede, 4 worker ile `erp_deney2` (Olist) veritabanında çalıştı (bkz. `ortam-yuk.txt`). Ayrıntılar `yuk-ozet.txt`, ham veriler `yuk-50_*.csv` ve `yuk-100_*.csv` dosyalarındadır.
+
+| Kullanıcı | İstek | İstek/sn | Hata oranı | p50 (ms) | p95 (ms) | p99 (ms) | En yavaş uç nokta, p95 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---|
+| 50 | 13.572 | 45,4 | %0 | 26 | 62 | 78 | Stok özeti ve bekleyen siparişler, 68 |
+| 100 | 26.398 | 88,4 | %0 | 50 | 100 | 190 | Bekleyen siparişler, 120 |
+
+- Gereksinim belgesindeki hedefler (madde 3.3.3) karşılanıyor: liste ekranlarında p95 < 2 sn, dashboard'da p95 < 3 sn, en az 20 eşzamanlı kullanıcı. 100 kullanıcıda bile her uç noktanın p95'i hedefin yaklaşık 1/15'i; hiç hata yok.
+- Kullanıcı sayısı iki katına çıkınca istek hızı da iki katına çıktı (45 → 88 istek/sn), p95 ise 62 ms'den 100 ms'ye yükseldi; sistem bu yükte doymadı.
+- Sınırlar: Senaryo yalnızca okuma isteklerinden oluşuyor; sipariş onayı gibi yazma yükü Deney 1'de ölçüldü. İstemci ve sunucu aynı makinede ve veritabanı sıcak önbellekte.
 
 ## Geçerlilik tehditleri
 
