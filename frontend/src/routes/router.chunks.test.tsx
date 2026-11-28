@@ -40,6 +40,8 @@ const adminModule = {
       'ProductDetailPage',
       'ProductsPage',
       'CriticalStockPage',
+      'StockCountDetailPage',
+      'StockCountsPage',
       'StockMovementsPage',
       'StockPage',
       'UsersPage',

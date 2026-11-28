@@ -56,6 +56,8 @@ const STAFF_PATHS = [
   '/stock',
   '/stock/movements',
   '/stock/critical',
+  '/stock/counts',
+  '/stock/counts/3',
   '/orders',
   '/orders/41',
 ];

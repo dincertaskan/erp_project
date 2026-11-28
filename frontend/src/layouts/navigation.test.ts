@@ -15,6 +15,7 @@ describe('navigationForRole', () => {
       '/stock',
       '/stock/movements',
       '/stock/critical',
+      '/stock/counts',
       '/orders',
     ]);
   });

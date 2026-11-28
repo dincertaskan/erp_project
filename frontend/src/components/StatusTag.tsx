@@ -10,11 +10,14 @@ import { Tag } from 'antd';
 import type { ReactNode } from 'react';
 import {
   getStockStatus,
+  incomingMovementTypes,
   movementTypeLabels,
   orderStatusLabels,
   roleLabels,
+  stockCountStatusLabels,
   stockStatusLabels,
   type OrderStatus,
+  type StockCountStatus,
   type StockMovementType,
   type StockStatus,
   type UserRole,
@@ -121,6 +124,8 @@ const movementTone: Record<StockMovementType, Tone> = {
   out: tones.red,
   order_out: tones.orange,
   cancel_return: tones.blue,
+  count_in: tones.cyan,
+  count_out: tones.purple,
 };
 
 export function MovementTypeTag({ type }: { type: StockMovementType }) {
@@ -131,7 +136,7 @@ export function MovementTypeTag({ type }: { type: StockMovementType }) {
 export function MovementQuantity({ type, quantity }: { type: StockMovementType; quantity: number }) {
   const { resolvedTheme } = useTheme();
   const tone = resolveTone(movementTone[type], resolvedTheme === 'dark');
-  const incoming = type === 'in' || type === 'cancel_return';
+  const incoming = incomingMovementTypes.has(type);
 
   return (
     <span style={{ color: tone.color, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
@@ -139,6 +144,16 @@ export function MovementQuantity({ type, quantity }: { type: StockMovementType; 
       {formatNumber(quantity)}
     </span>
   );
+}
+
+const stockCountTone: Record<StockCountStatus, Tone> = {
+  draft: tones.amber,
+  completed: tones.green,
+  cancelled: tones.gray,
+};
+
+export function StockCountStatusTag({ status }: { status: StockCountStatus }) {
+  return <ToneTag tone={stockCountTone[status]}>{stockCountStatusLabels[status]}</ToneTag>;
 }
 
 export function ActiveTag({ active }: { active: boolean }) {

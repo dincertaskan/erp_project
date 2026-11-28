@@ -7,7 +7,7 @@ export interface AuditLog {
   event_type: AuditEvent;
   /** Başarısız girişlerde boştur; denenen e-posta entity_label'dadır. */
   actor: { id: number; full_name: string; email: string } | null;
-  entity_type: 'user' | 'customer' | 'product' | 'order';
+  entity_type: 'user' | 'customer' | 'product' | 'order' | 'stock_count';
   entity_id: number | null;
   /** Kaydın o anki okunur adı: e-posta, SKU ya da sipariş kodu */
   entity_label: string | null;
