@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError, ConflictError, NotFoundError
 from app.models import AuditEvent, Category, Product, StockMovement, StockMovementType, User, UserRole
 from app.repositories.catalog_repository import CategoryRepository, ProductRepository
+from app.repositories.demand_repository import DemandRepository
 from app.repositories.stock_repository import StockRepository
 from app.schemas.catalog import (
     MovementOut,
@@ -99,7 +100,10 @@ class ProductService:
     def detail(self, viewer: User, product_id: int) -> ProductDetailOut:
         product = self._get(product_id)
         stock = StockRepository(self.db)
+        open_demand_requests, open_demand_quantity = DemandRepository(self.db).open_totals(product.id)
         stats = ProductStats(
+            open_demand_requests=open_demand_requests,
+            open_demand_quantity=open_demand_quantity,
             sold_last_30_days=stock.sold_since([product.id], datetime.now(UTC) - timedelta(days=30)).get(product.id, 0),
             last_movement_at=stock.last_movement_at([product.id]).get(product.id),
         )

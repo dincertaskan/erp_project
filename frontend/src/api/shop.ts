@@ -17,8 +17,23 @@ export interface CatalogProduct {
   available_qty: number;
 }
 
+/** "Stoğa gelince haber ver" talebi; notified_at doluysa ürün stoğa girmiştir. */
+export interface DemandRequest {
+  id: number;
+  product_id: number;
+  quantity: number;
+  created_at: string;
+  notified_at: string | null;
+}
+
+export interface MyDemandRequest extends DemandRequest {
+  product: CatalogProduct;
+}
+
 export interface CatalogProductDetail extends CatalogProduct {
   related: CatalogProduct[];
+  /** Müşterinin bu ürün için açık talebi */
+  demand_request: DemandRequest | null;
 }
 
 export interface CatalogPage extends Page<CatalogProduct> {

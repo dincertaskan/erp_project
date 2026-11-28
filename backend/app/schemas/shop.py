@@ -52,8 +52,28 @@ class CatalogProduct(ApiModel):
     available_qty: int
 
 
+class DemandRequestOut(ApiModel):
+    """Müşterinin "Stoğa gelince haber ver" talebi (PBI-54)."""
+
+    id: int
+    product_id: int
+    quantity: int
+    created_at: datetime
+    notified_at: datetime | None
+
+
+class DemandRequestBody(RequestModel):
+    quantity: int = Field(1, gt=0, le=10_000)
+
+
+class MyDemandRequest(DemandRequestOut):
+    product: CatalogProduct
+
+
 class CatalogProductDetail(CatalogProduct):
     related: list[CatalogProduct]
+    # Müşterinin bu ürün için açık talebi; yoksa null.
+    demand_request: DemandRequestOut | None = None
 
 
 class CatalogPage(Page[CatalogProduct]):
