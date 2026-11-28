@@ -86,7 +86,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
         ? await api.put<Product>(`/products/${product.id}`, payload)
         : await api.post<Product>('/products', payload);
       message.success('Ürün kaydedildi.');
-      // Minimum stok, aktiflik ve başlangıç stoku kritik stok sayısını değiştirebilir.
+      // Minimum stok, aktiflik ve başlangıç stoğu kritik stok sayısını değiştirebilir.
       invalidateStock(queryClient);
       onSaved(data);
       return true;
@@ -206,7 +206,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
           <Col xs={24} md={12}>
             <ProFormDigit
               name="initial_stock"
-              label="Başlangıç Stoku"
+              label="Başlangıç Stoğu"
               min={0}
               placeholder="0"
               fieldProps={{ precision: 0, style: { width: '100%' } }}

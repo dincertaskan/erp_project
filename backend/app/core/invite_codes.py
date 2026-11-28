@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import re
 import secrets
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
 from app.core import clock
@@ -53,7 +53,8 @@ def issue(customer: Customer) -> str:
     """Karta yeni kod üretir; önceki kod geçersizleşir. Düz kod yalnızca burada döner, saklanmaz."""
     code = generate()
     customer.invite_code_digest = digest(code)
-    customer.invite_expires_at = clock.now() + INVITE_TTL
+    # UTC olarak saklanır: veritabanından okunan değerle aynı biçimde (Z) serileşsin.
+    customer.invite_expires_at = (clock.now() + INVITE_TTL).astimezone(UTC)
     return code
 
 

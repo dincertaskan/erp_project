@@ -172,6 +172,7 @@ docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend pyth
 
 - [API özeti](docs/api.md): uç noktalar, roller ve hata kodları
 - [Kullanıcı kılavuzu](docs/kullanici-kilavuzu.md): rollere göre ekranlar ve adım adım işlemler
+- [Mimari](docs/mimari.md): bileşenler, arka uç katmanları, sipariş onayı akışı ve veri modeli
 - [Güvenlik kontrolü](docs/guvenlik-kontrolu.md): OWASP Top 10 incelemesi ve sonuçları
 - [Üçüncü taraf lisansları](docs/lisanslar.md)
 - [Deneyler](experiments/README.md) ve [deney sonuçları](experiments/results/README.md)
@@ -188,6 +189,10 @@ docs/             Proje dokümantasyonu
 experiments/      Ölçüm deneyleri ve sonuçları
 ```
 
-## Lisans ve veri
+## Lisans
 
-Demo ve ölçümlerde Olist Brazilian E-Commerce Public Dataset kullanılır (kaynak: Kaggle, Olist; lisans: CC BY-NC-SA 4.0). Müşteri adları ve e-postaları anonimleştirilir; gerçek kişisel veri kullanılmaz. Kullanılan paketlerin lisansları için [docs/lisanslar.md](docs/lisanslar.md) dosyasına bakın.
+Projenin kaynak kodu [MIT lisansı](LICENSE) ile lisanslanmıştır.
+
+Demo ve ölçümlerde Olist Brazilian E-Commerce Public Dataset kullanılır (kaynak: Kaggle, Olist). Veri seti CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan kullanım şartı taşır ve türetilmiş verinin aynı lisansla paylaşılmasını ister. Bu nedenle veri seti depoya eklenmez; `backend/data/olist/` klasörü git dışındadır. Müşteri adları ve e-postaları aktarım sırasında anonimleştirilir; gerçek kişisel veri kullanılmaz.
+
+Kullanılan paketlerin ve dış kaynakların lisansları için [docs/lisanslar.md](docs/lisanslar.md) dosyasına bakın.

@@ -18,9 +18,10 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.security import hash_password
-from app.models import Category, Customer, Product, StockMovement, StockMovementType, User, UserRole
+from app.models import Category, Customer, Product, StockMovement, User, UserRole
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource
 from app.models.order import Order, OrderItem, OrderStatusHistory
+from app.services.stock_ledger import record_initial_stock
 
 USERS = [
     {"full_name": "Elif Yılmaz", "email": "yonetici@example.com", "role": UserRole.ADMIN},
@@ -344,23 +345,12 @@ def seed(db: Session, password: str, with_orders: bool = False) -> int:
             category=categories[category_name],
             sale_price=Decimal(sale_price),
             cost_price=Decimal(cost_price),
-            stock=stock,
+            stock=0,
             min_stock=min_stock,
         )
         db.add(product)
         db.flush()
-        if stock > 0:
-            db.add(
-                StockMovement(
-                    product_id=product.id,
-                    user_id=admin.id,
-                    movement_type=StockMovementType.IN,
-                    quantity=stock,
-                    previous_stock=0,
-                    new_stock=stock,
-                    description="Başlangıç stoku",
-                )
-            )
+        record_initial_stock(db, product, stock, user_id=admin.id)
 
     orders_created = seed_orders(db, users) if with_orders else 0
     db.commit()

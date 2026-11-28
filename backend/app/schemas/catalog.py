@@ -88,6 +88,9 @@ class ProductAdminOut(ProductOut):
 class ProductStats(ApiModel):
     sold_last_30_days: int
     last_movement_at: datetime | None
+    # "Stoğa gelince haber ver" talepleri (PBI-54): bekleyen talep sayısı ve istenen toplam miktar.
+    open_demand_requests: int = 0
+    open_demand_quantity: int = 0
 
 
 class ProductDetailOut(ProductOut):
