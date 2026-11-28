@@ -7,10 +7,8 @@ from decimal import Decimal
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.core import clock
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.models import AuditEvent, Category, Customer, Order, OrderItem, OrderStatus, OrderStatusHistory, Product, User
-from app.repositories.order_repository import OrderRepository
 from app.repositories.search import contains_pattern
 from app.schemas.common import PageParams
 from app.schemas.shop import (
@@ -32,7 +30,7 @@ from app.schemas.shop import (
     availability,
 )
 from app.services import audit
-from app.services.order_service import ensure_amounts_fit
+from app.services.order_builder import build_order
 
 # Karar 11: pasif kategorideki ürünler katalogda görünmez.
 VISIBLE = (Product.is_active.is_(True), Category.is_active.is_(True))
@@ -225,29 +223,16 @@ class MyOrderService:
                 details=[issue.model_dump(mode="json") for issue in validation.issues],
             )
 
-        ensure_amounts_fit([products[line.product_id].sale_price * line.quantity for line in data.items])
-
-        order = Order(
-            order_code=OrderRepository(self.db).next_code(clock.now().year),
+        order = build_order(
+            self.db,
             customer=customer,
-            status=OrderStatus.PENDING,
+            lines=[(products[line.product_id], line.quantity) for line in data.items],
             payment_method=data.payment_method,
             shipping_address=data.shipping_address,
-            note=data.note or None,
+            note=data.note,
             created_by_id=None,  # müşterinin kendisi oluşturdu
-            total_amount=Decimal("0"),
+            changed_by_id=self.user.id,
         )
-        for line in data.items:
-            product = products[line.product_id]
-            line_total = product.sale_price * line.quantity
-            order.items.append(
-                OrderItem(product=product, quantity=line.quantity, unit_price=product.sale_price, line_total=line_total)
-            )
-            order.total_amount += line_total
-        order.history.append(
-            OrderStatusHistory(from_status=None, to_status=OrderStatus.PENDING, changed_by_id=self.user.id)
-        )
-        self.db.add(order)
         self.db.commit()
         return self.detail(order.id)
 
