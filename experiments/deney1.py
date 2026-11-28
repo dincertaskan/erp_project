@@ -37,6 +37,7 @@ import httpx
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent
+CUSTOMER_EMAIL_PREFIX = "deney1-musteri-"
 PREPARE_PARALLEL = 20
 FIELDS = [
     "timestamp",
@@ -98,13 +99,24 @@ class Api:
                 return category["id"]
         return self.request("POST", "/categories", json={"name": "Deney 1", "color": "#4B5563"})["id"]
 
-    def customer_id(self) -> int:
-        customers = self.request("GET", "/customers", params={"is_active": True, "page_size": 1})["items"]
-        if not customers:
-            raise SystemExit("Deney için en az bir aktif müşteri gerekli (seed çalıştırın).")
-        return customers[0]["id"]
+    def customer_ids(self, count: int) -> list[int]:
+        """Deney müşterileri: her sipariş ayrı bir müşteriye ait olur, yoksa oluşturulur.
 
-    def prepare(self, category_id: int, customer_id: int, stock: int, orders: int) -> tuple[int, list[int]]:
+        Onay, müşterinin önceden hesaplanmış istatistiklerini (PBI-11) güncellerken müşteri satırını kilitler.
+        Bütün siparişler tek müşteriye ait olsaydı onaylar ürün kilidinden önce bu kilitte sıraya girer ve deney
+        stok stratejisini değil müşteri kilidini ölçerdi. Gerçekte eşzamanlı onaylar farklı müşterilerindir.
+        """
+        found = self.request("GET", "/customers", params={"search": CUSTOMER_EMAIL_PREFIX, "page_size": 100})["items"]
+        ids = {c["email"]: c["id"] for c in found if c["email"].startswith(CUSTOMER_EMAIL_PREFIX)}
+        for i in range(1, count + 1):
+            email = f"{CUSTOMER_EMAIL_PREFIX}{i:03d}@example.com"
+            if email not in ids:
+                ids[email] = self.request(
+                    "POST", "/customers", json={"full_name": f"Deney Müşterisi {i:03d}", "email": email}
+                )["id"]
+        return [ids[f"{CUSTOMER_EMAIL_PREFIX}{i:03d}@example.com"] for i in range(1, count + 1)]
+
+    def prepare(self, category_id: int, customer_ids: list[int], stock: int, orders: int) -> tuple[int, list[int]]:
         product = self.request(
             "POST",
             "/products",
@@ -117,27 +129,27 @@ class Api:
                 "min_stock": 0,
             },
         )
-        order_ids = asyncio.run(self._create_orders(product["id"], customer_id, orders))
+        order_ids = asyncio.run(self._create_orders(product["id"], customer_ids[:orders]))
         return product["id"], order_ids
 
-    async def _create_orders(self, product_id: int, customer_id: int, count: int) -> list[int]:
-        """Hazırlık: siparişler PREPARE_PARALLEL'lik gruplar halinde paralel açılır (ölçüme dahil değil)."""
-        payload = {
-            "customer_id": customer_id,
-            "items": [{"product_id": product_id, "quantity": 1}],
-            "payment_method": "credit_card",
-            "shipping_address": "Deney adresi",
-        }
+    async def _create_orders(self, product_id: int, customer_ids: list[int]) -> list[int]:
+        """Hazırlık: her müşteriye bir sipariş, PREPARE_PARALLEL'lik gruplar halinde paralel (ölçüme dahil değil)."""
         limit = asyncio.Semaphore(PREPARE_PARALLEL)
         async with httpx.AsyncClient(base_url=self.base_url, headers=self.headers, timeout=60) as client:
 
-            async def create() -> int:
+            async def create(customer_id: int) -> int:
+                payload = {
+                    "customer_id": customer_id,
+                    "items": [{"product_id": product_id, "quantity": 1}],
+                    "payment_method": "credit_card",
+                    "shipping_address": "Deney adresi",
+                }
                 async with limit:
                     response = await client.post("/orders", json=payload)
                     response.raise_for_status()
                     return response.json()["id"]
 
-            return list(await asyncio.gather(*(create() for _ in range(count))))
+            return list(await asyncio.gather(*(create(customer_id) for customer_id in customer_ids)))
 
     async def approve_all(self, order_ids: list[int]) -> tuple[list[tuple[int, str, float]], float]:
         """Tüm onay isteklerini aynı anda gönderir; [(durum kodu, hata kodu, süre ms)] ve toplam süre (ms) döner."""
@@ -294,12 +306,13 @@ def run_all(args, writer, handle) -> None:
                     seed(args.password)
             api = Api(args.base_url, args.email, args.password)
             api.login()
-            category_id, customer_id = api.category_id(), api.customer_id()
+            category_id = api.category_id()
+            customer_ids = api.customer_ids(max(int(c) for c in args.concurrency.split(",")))
             current = strategy
         stock = int(args.stock) if args.stock >= 1 else max(1, int(concurrency * args.stock))
         runs = [(1, i) for i in range(1, args.warmup + 1)] + [(0, i) for i in range(1, args.repetitions + 1)]
         for warmup, repetition in runs:
-            product_id, order_ids = api.prepare(category_id, customer_id, stock, concurrency)
+            product_id, order_ids = api.prepare(category_id, customer_ids, stock, concurrency)
             results, duration_ms = asyncio.run(api.approve_all(order_ids))
             final_stock = api.request("GET", f"/products/{product_id}")["stock"]
             approved = sum(1 for status, _, _ in results if status == 200)

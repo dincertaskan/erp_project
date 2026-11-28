@@ -51,6 +51,7 @@ python analyze_deney1.py results/deney1-v2.csv > results/deney1-v2-ozet.txt
 - API adresi `.env`'deki `BACKEND_PORT`'a göre verilir (ör. `--base-url http://127.0.0.1:8001`).
 - `--database erp_deney1_v2` ayrı bir deney veritabanı kullanır: yoksa oluşturulur, backend açılışta göçleri uygular ve seed çalıştırılır; demo verisi kirlenmez. Yeni ad, ilk ölçümün veritabanında biriken deney kayıtlarıyla başlamamak içindir.
 - `--pool-size 10 --max-overflow 12` worker başına bağlantı havuzudur; 4 worker × 22 = 88 bağlantı, PostgreSQL'in 100 bağlantı sınırının altında kalır.
+- Her sipariş ayrı bir deney müşterisine aittir (`deney1-musteri-NNN@example.com`, yoksa oluşturulur). Onay müşteri istatistiklerini güncellerken müşteri satırını kilitlediğinden, tek müşteri kullanılsaydı onaylar bu kilitte sıraya girerdi.
 - `--stock 0.5`, başlangıç stoğunu eşzamanlı istek sayısının yarısı yapar (talep stoktan fazla). Tam sayı da verilebilir.
 - Koşullar (strateji × N, 9 koşul) `--seed` tohumuyla tamamen rastgele sıralanır; sıra başta yazdırılır ve her satırda `seed` ile `condition_order` sütunlarında saklanır. Tohum verilmezse üretilip kaydedilir.
 - Her koşul `--warmup` (varsayılan 2) ısınma koşusuyla başlar. Isınma koşuları CSV'ye `warmup=1` olarak yazılır (`repetition` 1–2), ölçülen koşular `warmup=0` olarak (`repetition` 1–30); `analyze_deney1.py` ısınmaları çıkarır, medyanlarını yalnızca karşılaştırma için gösterir.
