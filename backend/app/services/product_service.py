@@ -98,9 +98,10 @@ class ProductService:
 
     def detail(self, viewer: User, product_id: int) -> ProductDetailOut:
         product = self._get(product_id)
+        stock = StockRepository(self.db)
         stats = ProductStats(
-            sold_last_30_days=self.products.sold_since(product.id, datetime.now(UTC) - timedelta(days=30)),
-            last_movement_at=self.products.last_movement_at(product.id),
+            sold_last_30_days=stock.sold_since([product.id], datetime.now(UTC) - timedelta(days=30)).get(product.id, 0),
+            last_movement_at=stock.last_movement_at([product.id]).get(product.id),
         )
         model = ProductAdminDetailOut if viewer.role == UserRole.ADMIN else ProductDetailOut
         return model.model_validate({**product_fields(product), "stats": stats})

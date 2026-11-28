@@ -94,18 +94,6 @@ class ProductRepository:
         ).all()
         return list(products), total
 
-    def sold_since(self, product_id: int, since: datetime) -> int:
-        return self.db.scalar(
-            select(func.coalesce(func.sum(StockMovement.quantity), 0)).where(
-                StockMovement.product_id == product_id,
-                StockMovement.movement_type == StockMovementType.ORDER_OUT,
-                StockMovement.created_at >= since,
-            )
-        )
-
-    def last_movement_at(self, product_id: int) -> datetime | None:
-        return self.db.scalar(select(func.max(StockMovement.created_at)).where(StockMovement.product_id == product_id))
-
     def movements(
         self,
         product_id: int,

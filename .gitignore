@@ -26,7 +26,6 @@ htmlcov/
 !.env.example
 
 # Uploaded files
-backend/uploads/
 backend/data/
 
 # Local editor and tool settings
