@@ -1,10 +1,8 @@
 # Kullanıcı Kılavuzu
 
-Ekran görüntüleri demo verisi güncellendikten sonra yenilenecek.
-
 Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
-Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle demo verisi üzerinden alınmıştır; tutar ve adetler ortama göre farklı olabilir.
+Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır; tutar ve adetler ortama göre farklı olabilir.
 
 Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın.
 
