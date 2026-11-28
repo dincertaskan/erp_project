@@ -1,8 +1,9 @@
 from sqlalchemy import func, select
 
 from app.core.security import verify_password
-from app.models import Customer, Product, StockMovement, User, UserRole
+from app.models import Customer, Product, StockMovement, StockMovementType, User, UserRole
 from app.seed import PRODUCTS, seed
+from app.services import stock_ledger
 
 PASSWORD = "Demo1234"
 
@@ -31,8 +32,24 @@ def test_seed_links_customer_account_to_customer_record(db):
 def test_seed_records_initial_stock_as_movements(db):
     seed(db, PASSWORD)
 
-    stocked = sum(1 for p in PRODUCTS if p[5] > 0)
-    assert db.scalar(select(func.count()).select_from(StockMovement)) == stocked
+    stocked = {p[0]: p[5] for p in PRODUCTS if p[5] > 0}
+    movements = db.scalars(select(StockMovement).join(Product)).all()
+    assert len(movements) == len(stocked)
+    for movement in movements:
+        assert movement.movement_type == StockMovementType.IN
+        assert movement.description == "Başlangıç stoğu"
+        assert (movement.previous_stock, movement.new_stock) == (0, stocked[movement.product.sku])
+        assert movement.product.stock == movement.new_stock
+
+
+def test_seed_writes_initial_stock_through_stock_ledger(db, monkeypatch):
+    calls = []
+    original = stock_ledger.apply_movement
+    monkeypatch.setattr(stock_ledger, "apply_movement", lambda *a, **kw: calls.append(kw) or original(*a, **kw))
+
+    seed(db, PASSWORD)
+
+    assert sorted(c["quantity"] for c in calls) == sorted(p[5] for p in PRODUCTS if p[5] > 0)
 
 
 def test_seed_is_idempotent(db):
