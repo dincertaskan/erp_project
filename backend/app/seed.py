@@ -198,8 +198,9 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
         completed_at = created_at + timedelta(days=3) if status == OrderStatus.COMPLETED else None
         cancelled_at = created_at + timedelta(hours=2) if status == OrderStatus.CANCELLED else None
 
+        order_code = orders.next_code(created_at.year)
         order = Order(
-            order_code=orders.next_code(created_at.year),
+            order_code=order_code,
             customer_id=customer.id,
             status=status,
             total_amount=sum((product.sale_price * qty for product, qty in lines), Decimal("0.00")),
@@ -212,6 +213,8 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
             shipped_at=shipped_at,
             completed_at=completed_at,
             cancelled_at=cancelled_at,
+            tracking_number=f"YK-{order_code.removeprefix('SIP-')}" if shipped_at else None,
+            carrier="Yurtiçi Kargo" if shipped_at else None,
             source=RecordSource.APP,
             items=[
                 OrderItem(

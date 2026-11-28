@@ -7,6 +7,7 @@ from app.core.security import verify_password
 from app.models import Category, Customer, Product, StockMovement, StockMovementType, User, UserRole
 from app.models.enums import OrderStatus, PaymentMethod
 from app.models.order import Order, OrderItem
+from app.schemas.order import TRACKING_NUMBER_PATTERN
 from app.seed import APPROVED_STATUSES, PRODUCTS, SAMPLE_ORDER_MARKER, SAMPLE_ORDERS, seed
 from app.services import stock_ledger
 
@@ -105,6 +106,10 @@ def test_sample_orders_use_real_order_codes_and_marked_notes(db):
         assert order.note.startswith(SAMPLE_ORDER_MARKER)
         assert order.shipping_address == "Örnek Mah. Demo Sok. No: 1, İstanbul"
         assert "None" not in order.shipping_address
+        if order.shipped_at is not None:
+            assert TRACKING_NUMBER_PATTERN.fullmatch(order.tracking_number)
+        else:
+            assert order.tracking_number is None
 
 
 def test_sample_orders_deduct_stock_through_ledger(db):

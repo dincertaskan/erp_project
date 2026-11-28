@@ -50,6 +50,9 @@ class Order(TimestampMixin, Base):
     shipped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Kargo bilgisi (PBI-59); Olist'ten aktarılan siparişlerde boştur.
+    tracking_number: Mapped[str | None] = mapped_column(String(40))
+    carrier: Mapped[str | None] = mapped_column(String(40))
     source: Mapped[RecordSource] = mapped_column(
         pg_enum(RecordSource, "record_source"), default=RecordSource.APP, server_default=RecordSource.APP.value
     )

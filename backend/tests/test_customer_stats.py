@@ -58,7 +58,8 @@ def shop_order(client, user, product, quantity=1):
 
 
 def act(client, user, order_id, action):
-    response = client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user))
+    body = {"tracking_number": "YK-1000001"} if action == "ship" else None
+    response = client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user), json=body)
     assert response.status_code == 200, response.json()
     return response.json()
 

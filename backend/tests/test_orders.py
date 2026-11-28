@@ -36,8 +36,12 @@ def create_order(client, admin, customer, items, **extra):
     return client.post("/orders", headers=auth_headers(admin), json=payload)
 
 
+SHIPMENT = {"tracking_number": "YK-1000001", "carrier": "Yurtiçi Kargo"}
+
+
 def act(client, user, order_id, action):
-    return client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user))
+    body = SHIPMENT if action == "ship" else None
+    return client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user), json=body)
 
 
 @pytest.fixture
