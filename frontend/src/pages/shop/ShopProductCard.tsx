@@ -1,12 +1,12 @@
-import { PictureOutlined, ShoppingCartOutlined } from '@ant-design/icons';
-import { App, Button, Card, Typography } from 'antd';
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import { availabilityColor, availabilityText, type CatalogProduct } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
 import { colors } from '@/theme';
 import { formatCurrency } from '@/utils/format';
+import { PictureOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { App, Button, Card, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 /** Ürün görseli; adres yoksa ya da görsel yüklenemezse yer tutucu ikon gösterilir. */
 export function ProductImage({ src, alt, height }: { src: string | null; alt: string; height: number }) {
@@ -93,7 +93,7 @@ export function ShopProductCard({ product }: { product: CatalogProduct }) {
           message.success('Sepete eklendi.');
         }}
       >
-        {product.availability === 'out_of_stock' ? 'Stokta Yok' : canAdd ? 'Sepete Ekle' : 'Stok Sınırında'}
+        {product.availability === 'out_of_stock' || canAdd ? 'Sepete Ekle' : 'Stok Sınırında'}
       </Button>
     </Card>
   );
