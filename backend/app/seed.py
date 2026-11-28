@@ -27,6 +27,7 @@ from app.models import Category, Customer, Product, StockMovement, StockMovement
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource
 from app.models.order import Order, OrderItem, OrderStatusHistory
 from app.repositories.order_repository import OrderRepository
+from app.services import customer_stats
 from app.services.order_service import compose_address
 from app.services.stock_ledger import apply_movement, record_initial_stock
 
@@ -143,6 +144,7 @@ def cleanup_pilot_data(db: Session) -> dict[str, int]:
 
     summary = {"orders": 0, "products": 0, "stock_movements": 0, "categories": 0}
     if order_ids:
+        customer_ids = list(db.scalars(select(Order.customer_id).where(Order.id.in_(order_ids)).distinct()))
         # stock_movements.order_id RESTRICT: siparişe bağlı bütün hareketler (pilot olmayan ürünler dahil) önce silinir.
         summary["stock_movements"] += db.execute(
             delete(StockMovement).where(StockMovement.order_id.in_(order_ids))
@@ -150,6 +152,7 @@ def cleanup_pilot_data(db: Session) -> dict[str, int]:
         db.execute(delete(OrderStatusHistory).where(OrderStatusHistory.order_id.in_(order_ids)))
         db.execute(delete(OrderItem).where(OrderItem.order_id.in_(order_ids)))
         summary["orders"] = db.execute(delete(Order).where(Order.id.in_(order_ids))).rowcount
+        customer_stats.refresh_many(db, customer_ids)
     if product_ids:
         summary["stock_movements"] += db.execute(
             delete(StockMovement).where(StockMovement.product_id.in_(product_ids))
@@ -253,6 +256,8 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
         db.flush()
         created_count += 1
 
+    if created_count:
+        customer_stats.refresh(db, customer.id)
     return created_count
 
 

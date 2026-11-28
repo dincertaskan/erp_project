@@ -156,6 +156,15 @@ def record_initial_stocks(db: Session, quantities: dict[int, int], *, user_id: i
     return len(rows)
 
 
+def flush_stock_changes(db: Session) -> None:
+    """commit_stock_changes gibi, ama işlemi bitirmez: aynı işlemde devam eden yazmalardan önce çağrılır."""
+    try:
+        db.flush()
+    except StaleDataError as exc:
+        db.rollback()
+        raise StockConflictError() from exc
+
+
 def commit_stock_changes(db: Session) -> None:
     """İyimser modda araya giren bir yazma StockConflictError'a dönüşür."""
     try:

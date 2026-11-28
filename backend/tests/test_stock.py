@@ -5,7 +5,6 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import delete, select
 
-from app.core.database import SessionLocal
 from app.core.errors import ConflictError
 from app.core.security import hash_password
 from app.models import Category, Product, StockMovement, StockMovementType, User, UserRole
@@ -13,7 +12,7 @@ from app.repositories.catalog_repository import STOCK_STATUS_FILTERS
 from app.schemas.catalog import stock_status
 from app.schemas.stock import StockMovementRequest
 from app.services.stock_service import StockService
-from tests.conftest import auth_headers
+from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique, unique_email
 
 
 def move(client, user, product, movement_type, quantity, description="Test işlemi"):
@@ -250,22 +249,22 @@ def test_product_list_shows_last_movement(client, db, warehouse, make_product):
 @pytest.fixture
 def committed_product():
     """Kilit davranışını görmek için veriler test işleminin dışında, gerçekten commit edilir."""
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         user = User(
             full_name="Eşzamanlı Depo",
-            email="concurrency@example.com",
+            email=unique_email("concurrency"),
             password_hash=hash_password("Test1234"),
             role=UserRole.WAREHOUSE,
         )
-        category = Category(name="Eşzamanlılık Testi")
+        category = Category(name=unique("Eşzamanlılık Testi"))
         product = Product(
-            sku="CONC-0001", name="Yarış Ürünü", category=category, stock=5, min_stock=0, sale_price=Decimal("1")
+            sku=unique("CONC"), name="Yarış Ürünü", category=category, stock=5, min_stock=0, sale_price=Decimal("1")
         )
         session.add_all([user, category, product])
         session.commit()
         ids = (user.id, product.id, category.id)
     yield ids
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         session.execute(delete(StockMovement).where(StockMovement.product_id == ids[1]))
         session.execute(delete(Product).where(Product.id == ids[1]))
         session.execute(delete(Category).where(Category.id == ids[2]))
@@ -275,11 +274,11 @@ def committed_product():
 
 def test_concurrent_stock_outs_never_oversell(committed_product):
     user_id, product_id, _ = committed_product
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(2, timeout=THREAD_JOIN_TIMEOUT)
     results: list[str] = []
 
     def take_three():
-        with SessionLocal() as session:
+        with ConcurrentSession() as session:
             actor = session.get(User, user_id)
             barrier.wait()
             try:
@@ -294,11 +293,10 @@ def test_concurrent_stock_outs_never_oversell(committed_product):
     threads = [threading.Thread(target=take_three) for _ in range(2)]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        thread.join(timeout=10)
+    join_threads(threads)
 
     assert sorted(results) == ["conflict", "ok"]
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.get(Product, product_id).stock == 2
         movements = session.scalars(select(StockMovement).where(StockMovement.product_id == product_id)).all()
         assert [(m.previous_stock, m.new_stock) for m in movements] == [(5, 2)]
@@ -308,7 +306,7 @@ def _read_then_write_twice(product_id: int, user_id: int):
     """İki oturum aynı stoğu okur, sonra sırayla 3'er adet düşer (araya giren yazma)."""
     from app.services.stock_ledger import apply_movement, commit_stock_changes, lock_products
 
-    first, second = SessionLocal(), SessionLocal()
+    first, second = ConcurrentSession(), ConcurrentSession()
     try:
         product_a = lock_products(first, [product_id])[product_id]
         product_b = lock_products(second, [product_id])[product_id]
@@ -332,7 +330,7 @@ def test_none_strategy_loses_an_update(committed_product, monkeypatch):
     monkeypatch.setattr(settings, "STOCK_STRATEGY", "none")
 
     assert _read_then_write_twice(product_id, user_id) == "ok"
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.get(Product, product_id).stock == 2  # 6 adet satıldı, stok yalnızca 3 düştü
         assert len(session.scalars(select(StockMovement).where(StockMovement.product_id == product_id)).all()) == 2
 
@@ -344,5 +342,5 @@ def test_optimistic_strategy_rejects_the_stale_write(committed_product, monkeypa
     monkeypatch.setattr(settings, "STOCK_STRATEGY", "optimistic")
 
     assert _read_then_write_twice(product_id, user_id) == "STOCK_CONFLICT"
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.get(Product, product_id).stock == 2

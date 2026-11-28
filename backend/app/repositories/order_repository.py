@@ -98,6 +98,21 @@ class OrderRepository:
             .execution_options(populate_existing=True)
         )
 
+    def get_many(self, order_ids: list[int], *, lock: bool = False) -> list[Order]:
+        """Siparişleri kalemleri, ürünleri ve müşterisiyle id sırasıyla döner.
+
+        lock=True ise satırlar id sırasıyla kilitlenir; eşzamanlı toplu işlemler birbirini kilitlemez.
+        """
+        query = (
+            select(Order)
+            .options(joinedload(Order.customer), selectinload(Order.items).joinedload(OrderItem.product))
+            .where(Order.id.in_(order_ids))
+            .order_by(Order.id)
+        )
+        if lock:
+            query = query.with_for_update(of=Order).execution_options(populate_existing=True)
+        return list(self.db.scalars(query).unique())
+
     def movements(self, order_id: int) -> list[StockMovement]:
         return list(
             self.db.scalars(

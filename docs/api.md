@@ -101,6 +101,8 @@ Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihti
 |---|---|---|---|---|
 | GET | `/orders` | Personel | Sipariş listesi (sayfalı; `status`, `search`, `customer_id`, `from`, `to`). Depo personeli yalnızca Hazırlanıyor ve Kargolandı durumlarını görür | |
 | POST | `/orders` | Yönetici | Müşteri adına sipariş girer (Onay Bekliyor); stok yetmeyen kalemler `shortages` alanında bildirilir | `CUSTOMER_NOT_FOUND`, `CUSTOMER_INACTIVE`, `PRODUCT_NOT_FOUND`, `PRODUCT_INACTIVE` (400) |
+| POST | `/orders/pick-list` | Personel | Toplama listesi: `{order_ids}` (1–200) siparişlerin kalemleri ürün başına toplanır, SKU sırasıyla | `ORDERS_NOT_PREPARING` (422, `details.order_codes`), `NOT_FOUND` (404) |
+| POST | `/orders/bulk-ship` | Personel | `{order_ids}` (1–200) siparişleri tek işlemde Hazırlanıyor → Kargolandı yapar; biri bile uygun değilse hiçbiri değişmez | `ORDERS_NOT_PREPARING` (409, `details.order_codes`), `NOT_FOUND` (404) |
 | GET | `/orders/{order_id}` | Personel | Sipariş detayı ve izin verilen işlemler (`allowed_actions`) | `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/approve` | Yönetici | Onay Bekliyor → Hazırlanıyor; tüm kalemlerin stoğu tek işlemde düşülür | `INSUFFICIENT_STOCK` (409, `details` içinde tüm eksikler), `INVALID_TRANSITION` (409) |
 | POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı | `INVALID_TRANSITION` (409) |

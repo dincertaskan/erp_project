@@ -1,27 +1,39 @@
-import type { ComponentType } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { createBrowserRouter, Outlet, type RouteObject } from 'react-router-dom';
-import { HomeRedirect, PublicOnly, RequireAuth } from '@/auth/guards';
+import { FullPageSpinner, HomeRedirect, PublicOnly, RequireAuth } from '@/auth/guards';
 import { ADMIN_ONLY, CUSTOMER_ONLY, STAFF_ROLES } from '@/auth/roles';
 import { ErrorPage } from '@/pages/errors/ErrorPage';
 import { RouteError } from '@/pages/errors/RouteError';
+
+import {
+  loadAccountPages,
+  loadAdminPages,
+  loadAuthPages,
+  loadDashboardPage,
+  loadReportsPage,
+  loadShopPages,
+} from './chunks';
 
 type PageModule = Record<string, ComponentType>;
 
 /**
  * Sayfalar rol gruplarına göre ayrı parçalarda, ilk ihtiyaç duyulduğunda yüklenir:
- * müşteri yönetim ekranlarını, personel mağazayı indirmez. Parça yüklenemezse RouteError gösterilir.
+ * müşteri yönetim ekranlarını, personel mağazayı indirmez.
+ *
+ * Yönlendiricinin `lazy` alanı kullanılmaz: veri yönlendiricisi eşleşen tüm rotaların `lazy`
+ * fonksiyonlarını, üstteki koruyucu (RequireAuth) çizilmeden ve üst rotaların loader'larıyla
+ * paralel olarak çağırır. Bu yüzden giriş yapmamış bir ziyaretçi bile yönetim parçasını indirirdi.
+ * Bileşen düzeyinde React.lazy ile parça ancak koruyucu izin verip sayfayı çizdiğinde istenir.
+ * Parça yüklenemezse hata kök rotadaki RouteError'da yakalanır.
  */
 function lazyPage<M extends PageModule>(load: () => Promise<M>, name: keyof M & string) {
-  return async () => ({ Component: (await load())[name] });
+  const Page = lazy<ComponentType>(async () => ({ default: (await load())[name] }));
+  return (
+    <Suspense fallback={<FullPageSpinner />}>
+      <Page />
+    </Suspense>
+  );
 }
-
-const adminPages = () => import('./adminPages');
-const shopPages = () => import('./shopPages');
-const authPages = () => import('./authPages');
-const accountPages = () => import('./accountPages');
-// Grafik kütüphanesi yalnızca dashboard ve raporlar açılınca yüklenir.
-const dashboardPage = () => import('@/pages/dashboard/DashboardPage');
-const reportsPage = () => import('@/pages/reports/ReportsPage');
 
 const appRoutes: RouteObject[] = [
   { path: '/', element: <HomeRedirect /> },
@@ -32,8 +44,8 @@ const appRoutes: RouteObject[] = [
       </PublicOnly>
     ),
     children: [
-      { path: '/login', lazy: lazyPage(authPages, 'LoginPage') },
-      { path: '/register', lazy: lazyPage(authPages, 'RegisterPage') },
+      { path: '/login', element: lazyPage(loadAuthPages, 'LoginPage') },
+      { path: '/register', element: lazyPage(loadAuthPages, 'RegisterPage') },
     ],
   },
   {
@@ -43,16 +55,18 @@ const appRoutes: RouteObject[] = [
       </RequireAuth>
     ),
     children: [
+      // Yazdırılabilir toplama listesi menüsüz açılır (PBI-56).
+      { path: '/orders/pick-list', element: lazyPage(loadAdminPages, 'PickListPage') },
       {
-        lazy: lazyPage(adminPages, 'AdminLayout'),
+        element: lazyPage(loadAdminPages, 'AdminLayout'),
         children: [
-          { path: '/products', lazy: lazyPage(adminPages, 'ProductsPage') },
-          { path: '/products/:id', lazy: lazyPage(adminPages, 'ProductDetailPage') },
-          { path: '/stock', lazy: lazyPage(adminPages, 'StockPage') },
-          { path: '/stock/movements', lazy: lazyPage(adminPages, 'StockMovementsPage') },
-          { path: '/stock/critical', lazy: lazyPage(adminPages, 'CriticalStockPage') },
-          { path: '/orders', lazy: lazyPage(adminPages, 'OrdersPage') },
-          { path: '/orders/:id', lazy: lazyPage(adminPages, 'OrderDetailPage') },
+          { path: '/products', element: lazyPage(loadAdminPages, 'ProductsPage') },
+          { path: '/products/:id', element: lazyPage(loadAdminPages, 'ProductDetailPage') },
+          { path: '/stock', element: lazyPage(loadAdminPages, 'StockPage') },
+          { path: '/stock/movements', element: lazyPage(loadAdminPages, 'StockMovementsPage') },
+          { path: '/stock/critical', element: lazyPage(loadAdminPages, 'CriticalStockPage') },
+          { path: '/orders', element: lazyPage(loadAdminPages, 'OrdersPage') },
+          { path: '/orders/:id', element: lazyPage(loadAdminPages, 'OrderDetailPage') },
           {
             element: (
               <RequireAuth roles={ADMIN_ONLY}>
@@ -60,14 +74,14 @@ const appRoutes: RouteObject[] = [
               </RequireAuth>
             ),
             children: [
-              { path: '/dashboard', lazy: lazyPage(dashboardPage, 'DashboardPage') },
-              { path: '/categories', lazy: lazyPage(adminPages, 'CategoriesPage') },
-              { path: '/orders/new', lazy: lazyPage(adminPages, 'NewOrderPage') },
-              { path: '/customers', lazy: lazyPage(adminPages, 'CustomersPage') },
-              { path: '/customers/:id', lazy: lazyPage(adminPages, 'CustomerDetailPage') },
-              { path: '/reports', lazy: lazyPage(reportsPage, 'ReportsPage') },
-              { path: '/users', lazy: lazyPage(adminPages, 'UsersPage') },
-              { path: '/audit-logs', lazy: lazyPage(adminPages, 'AuditLogsPage') },
+              { path: '/dashboard', element: lazyPage(loadDashboardPage, 'DashboardPage') },
+              { path: '/categories', element: lazyPage(loadAdminPages, 'CategoriesPage') },
+              { path: '/orders/new', element: lazyPage(loadAdminPages, 'NewOrderPage') },
+              { path: '/customers', element: lazyPage(loadAdminPages, 'CustomersPage') },
+              { path: '/customers/:id', element: lazyPage(loadAdminPages, 'CustomerDetailPage') },
+              { path: '/reports', element: lazyPage(loadReportsPage, 'ReportsPage') },
+              { path: '/users', element: lazyPage(loadAdminPages, 'UsersPage') },
+              { path: '/audit-logs', element: lazyPage(loadAdminPages, 'AuditLogsPage') },
             ],
           },
         ],
@@ -82,13 +96,13 @@ const appRoutes: RouteObject[] = [
     ),
     children: [
       {
-        lazy: lazyPage(shopPages, 'ShopLayout'),
+        element: lazyPage(loadShopPages, 'ShopLayout'),
         children: [
-          { path: '/shop', lazy: lazyPage(shopPages, 'ShopCatalogPage') },
-          { path: '/shop/products/:id', lazy: lazyPage(shopPages, 'ShopProductPage') },
-          { path: '/shop/cart', lazy: lazyPage(shopPages, 'CartPage') },
-          { path: '/shop/orders', lazy: lazyPage(shopPages, 'MyOrdersPage') },
-          { path: '/shop/orders/:id', lazy: lazyPage(shopPages, 'MyOrderDetailPage') },
+          { path: '/shop', element: lazyPage(loadShopPages, 'ShopCatalogPage') },
+          { path: '/shop/products/:id', element: lazyPage(loadShopPages, 'ShopProductPage') },
+          { path: '/shop/cart', element: lazyPage(loadShopPages, 'CartPage') },
+          { path: '/shop/orders', element: lazyPage(loadShopPages, 'MyOrdersPage') },
+          { path: '/shop/orders/:id', element: lazyPage(loadShopPages, 'MyOrderDetailPage') },
         ],
       },
     ],
@@ -101,10 +115,10 @@ const appRoutes: RouteObject[] = [
     ),
     children: [
       {
-        lazy: lazyPage(accountPages, 'RoleLayout'),
+        element: lazyPage(loadAccountPages, 'RoleLayout'),
         children: [
-          { path: '/profile', lazy: lazyPage(accountPages, 'ProfilePage') },
-          { path: '/profile/password', lazy: lazyPage(accountPages, 'ChangePasswordPage') },
+          { path: '/profile', element: lazyPage(loadAccountPages, 'ProfilePage') },
+          { path: '/profile/password', element: lazyPage(loadAccountPages, 'ChangePasswordPage') },
         ],
       },
     ],

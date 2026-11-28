@@ -5,11 +5,10 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text
-from sqlalchemy.orm import Session
 
 from app.core import invite_codes, security
 from app.core.config import Settings, settings
-from app.core.database import engine, get_db
+from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.rate_limit import register_throttle
 from app.main import app, create_app
@@ -17,7 +16,7 @@ from app.models import Customer, LoginAttempt, RecordSource, User, UserRole
 from app.schemas.user import RegisterRequest
 from app.services.auth_service import AuthService
 from app.services.login_throttle import LoginThrottle
-from tests.conftest import TEST_PASSWORD, auth_headers
+from tests.conftest import TEST_PASSWORD, ConcurrentSession, auth_headers, concurrent_engine, join_threads, unique_email
 
 REGISTER = {"full_name": "Can Demir", "email": "Can@Example.com", "password": "Guclu1234"}
 
@@ -109,44 +108,50 @@ def test_reusing_an_invite_code_gets_the_invite_error_not_email_taken(client, db
 
 def test_concurrent_registrations_with_the_same_invite_code_are_serialised():
     """İki ayrı bağlantı: ilk kayıt kartı kilitler, ikincisi bekler ve kullanılmış kodla kod hatası alır."""
-    with Session(engine) as setup:
-        card = Customer(full_name="Yarış Kartı", email="yaris@example.com")
-        setup.add(card)
-        code = invite_codes.issue(card)
-        setup.commit()
-        card_id = card.id
-    data = RegisterRequest(**(REGISTER | {"email": "yaris@example.com", "invite_code": code}))
-    outcome: dict[str, object] = {}
-
-    def second_registration():
-        with Session(engine) as session:
-            try:
-                AuthService(session).register(data)
-                outcome["second"] = "registered"
-            except AppError as exc:
-                outcome["second"] = exc.code
-
-    first = Session(engine)
+    email = unique_email("yaris")
+    card_id = None
+    first = ConcurrentSession()
+    racer = None
     try:
+        with ConcurrentSession() as setup:
+            card = Customer(full_name="Yarış Kartı", email=email)
+            setup.add(card)
+            code = invite_codes.issue(card)
+            setup.commit()
+            card_id = card.id
+        data = RegisterRequest(**(REGISTER | {"email": email, "invite_code": code}))
+        outcome: dict[str, object] = {}
+
+        def second_registration():
+            with ConcurrentSession() as session:
+                try:
+                    AuthService(session).register(data)
+                    outcome["second"] = "registered"
+                except AppError as exc:
+                    outcome["second"] = exc.code
+
         # İlk kayıt kartı kilitlemiş ve henüz bitmemiş durumda.
         first.scalar(select(Customer).where(Customer.id == card_id).with_for_update())
         racer = threading.Thread(target=second_registration)
         racer.start()
         assert wait_until_blocked_on_a_lock(), "ikinci kayıt kart kilidini beklemedi"
         AuthService(first).register(data)
-        racer.join(timeout=30)
+        join_threads([racer])
         assert outcome == {"second": "INVALID_INVITE_CODE"}
     finally:
         first.close()
-        with Session(engine) as cleanup:
-            cleanup.execute(delete(Customer).where(Customer.id == card_id))
-            cleanup.execute(delete(User).where(User.email == "yaris@example.com"))
+        if racer is not None:
+            join_threads([racer])
+        with ConcurrentSession() as cleanup:
+            if card_id is not None:
+                cleanup.execute(delete(Customer).where(Customer.id == card_id))
+            cleanup.execute(delete(User).where(User.email == email))
             cleanup.commit()
 
 
 def wait_until_blocked_on_a_lock(timeout: float = 10) -> bool:
     deadline = time.monotonic() + timeout
-    with engine.connect() as conn:
+    with concurrent_engine.connect() as conn:
         while time.monotonic() < deadline:
             waiting = conn.scalar(
                 text(

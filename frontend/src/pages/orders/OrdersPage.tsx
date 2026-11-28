@@ -1,11 +1,11 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, PrinterOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
-import { Badge, Button, Space } from 'antd';
+import { Badge, Button, Space, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { useRef, useState } from 'react';
+import { useRef, useState, type Key } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import type { OrderListItem, OrderPage } from '@/api/orders';
+import { MAX_BULK_ORDERS, type OrderListItem, type OrderPage } from '@/api/orders';
 import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
 import { OrderStatusTag } from '@/components/StatusTag';
@@ -28,7 +28,10 @@ interface OrderFilters {
   pageSize?: number;
 }
 
-/** E-19 Sipariş Listesi. Depo personeli yalnızca Hazırlanıyor ve Kargolandı sekmelerini görür. */
+/**
+ * E-19 Sipariş Listesi. Depo personeli yalnızca Hazırlanıyor ve Kargolandı sekmelerini görür.
+ * Hazırlanıyor sekmesinde siparişler seçilip toplu toplama listesi açılabilir (PBI-56).
+ */
 export function OrdersPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -58,6 +61,10 @@ export function OrdersPage() {
       return next;
     });
   const [counts, setCounts] = useState<OrderPage['counts_by_status']>({});
+  // Toplama listesi için seçim yalnızca Hazırlanıyor sekmesinde; sekme değişince temizlenir.
+  const selectable = tab === 'preparing';
+  const [selection, setSelection] = useState<{ tab: Tab; keys: Key[] }>({ tab, keys: [] });
+  const selected = selection.tab === tab ? selection.keys : [];
   const total = Object.values(counts).reduce((sum, n) => sum + (n ?? 0), 0);
 
   const columns: ProColumns<OrderListItem>[] = [
@@ -171,6 +178,39 @@ export function OrdersPage() {
         columns={columns}
         scroll={{ x: 1300 }}
         params={{ tab }}
+        rowSelection={
+          selectable
+            ? {
+                selectedRowKeys: selected,
+                onChange: (keys) => setSelection({ tab, keys }),
+                preserveSelectedRowKeys: true,
+                // Olist siparişleri salt okunurdur; yalnızca kargoya verilebilen siparişler seçilir.
+                getCheckboxProps: (row) => ({ disabled: !row.allowed_actions.includes('ship') }),
+              }
+            : false
+        }
+        tableAlertRender={({ selectedRowKeys }) => `${formatNumber(selectedRowKeys.length)} sipariş seçildi`}
+        tableAlertOptionRender={({ selectedRowKeys, onCleanSelected }) => (
+          <Space size={12} wrap>
+            {selectedRowKeys.length > MAX_BULK_ORDERS && (
+              <Typography.Text type="danger">
+                En fazla {formatNumber(MAX_BULK_ORDERS)} sipariş seçilebilir.
+              </Typography.Text>
+            )}
+            <Button type="link" size="small" onClick={onCleanSelected}>
+              Seçimi Temizle
+            </Button>
+            <Button
+              type="primary"
+              size="small"
+              icon={<PrinterOutlined />}
+              disabled={selectedRowKeys.length > MAX_BULK_ORDERS}
+              onClick={() => navigate(`/orders/pick-list?ids=${selectedRowKeys.join(',')}`)}
+            >
+              Toplama Listesi
+            </Button>
+          </Space>
+        )}
         search={{ labelWidth: 'auto', searchText: 'Ara', resetText: 'Temizle' }}
         options={{ reload: true, density: false, setting: false }}
         pagination={{

@@ -86,3 +86,36 @@ export const orderActionLabels: Record<OrderAction, string> = {
   complete: 'Teslim Edildi',
   cancel: 'İptal Et',
 };
+
+/** Toplu depo işlemleri (PBI-56): toplama listesi ve toplu kargo en fazla bu kadar sipariş alır. */
+export const MAX_BULK_ORDERS = 200;
+
+export interface OrderRef {
+  id: number;
+  order_code: string;
+}
+
+export interface PickList {
+  orders: (OrderRef & { customer: { id: number; full_name: string }; item_count: number })[];
+  lines: {
+    product_id: number;
+    sku: string;
+    name: string;
+    quantity: number;
+    orders: (OrderRef & { quantity: number })[];
+  }[];
+  total_quantity: number;
+}
+
+export interface BulkShipResult {
+  shipped: OrderRef[];
+}
+
+/** Adresteki ?ids=1,2,3 değerini geçerli, tekrarsız sipariş kimliklerine çevirir. */
+export function parseOrderIds(value: string | null): number[] {
+  const ids = (value ?? '')
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return [...new Set(ids)];
+}
