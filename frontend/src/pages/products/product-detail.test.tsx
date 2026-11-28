@@ -46,7 +46,7 @@ const mouse: ProductDetail = {
   is_active: true,
   created_at: '2026-11-01T10:00:00Z',
   updated_at: '2026-11-01T10:00:00Z',
-  stats: { sold_last_30_days: 1250, last_movement_at: null },
+  stats: { sold_last_30_days: 1250, last_movement_at: null, open_demand_requests: 0, open_demand_quantity: 0 },
 };
 
 const movement: StockMovement = {
@@ -103,6 +103,15 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('Son 30 Günde Satılan')).toBeInTheDocument();
     expect(screen.getByText('1.250')).toBeInTheDocument();
     expect(document.title).toBe('Kablosuz Mouse · Akıllı ERP');
+  });
+
+  it('shows the pending back-in-stock requests with the requested quantity', async () => {
+    signIn('admin');
+    mockGet({ ...mouse, stats: { ...mouse.stats, open_demand_requests: 3, open_demand_quantity: 1200 } });
+    renderPage();
+
+    expect(await screen.findByText('Bekleyen Talep')).toBeInTheDocument();
+    expect(screen.getByText('1.200 adet')).toBeInTheDocument();
   });
 
   it('lists the stock movements with a link to the order', async () => {

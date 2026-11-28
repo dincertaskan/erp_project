@@ -200,7 +200,7 @@ export function ProductDetailPage() {
         </Card>
 
         <Row gutter={[16, 16]}>
-          <Col xs={12} lg={6}>
+          <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic
                 title={
@@ -214,19 +214,36 @@ export function ProductDetailPage() {
               />
             </Card>
           </Col>
-          <Col xs={12} lg={6}>
+          <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic title="Minimum Stok" value={product.min_stock} groupSeparator="." />
             </Card>
           </Col>
-          <Col xs={12} lg={6}>
+          <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic title="Son 30 Günde Satılan" value={product.stats.sold_last_30_days} groupSeparator="." />
             </Card>
           </Col>
-          <Col xs={12} lg={6}>
+          <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic title="Son Hareket" value={formatDateTime(product.stats.last_movement_at)} />
+            </Card>
+          </Col>
+          <Col xs={12} lg={{ flex: '20%' }}>
+            <Card>
+              {/* "Stoğa gelince haber ver" talepleri: stok yokken kaçırılan talep (PBI-54) */}
+              <Statistic
+                title="Bekleyen Talep"
+                value={product.stats.open_demand_requests}
+                groupSeparator="."
+                suffix={
+                  product.stats.open_demand_requests > 0 ? (
+                    <Typography.Text type="secondary" style={{ fontSize: 14 }}>
+                      {formatNumber(product.stats.open_demand_quantity)} adet
+                    </Typography.Text>
+                  ) : null
+                }
+              />
             </Card>
           </Col>
         </Row>

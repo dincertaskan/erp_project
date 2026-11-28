@@ -5,7 +5,7 @@ from enum import StrEnum
 from pydantic import EmailStr, Field, field_validator
 
 from app.models import OrderStatus, RecordSource
-from app.schemas.common import ApiModel, RequestModel
+from app.schemas.common import FULL_NAME_MAX_LENGTH, ApiModel, RequestModel
 
 
 class CustomerSort(StrEnum):
@@ -55,7 +55,7 @@ class CustomerInvite(ApiModel):
 
 
 class CustomerRequest(RequestModel):
-    full_name: str = Field(min_length=2, max_length=150)
+    full_name: str = Field(min_length=2, max_length=FULL_NAME_MAX_LENGTH)
     email: EmailStr = Field(max_length=255)
     phone: str | None = Field(None, max_length=30)
     company_name: str | None = Field(None, max_length=150)

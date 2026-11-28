@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { api, errorMessage } from '@/api/client';
 import type { CustomerDetail, CustomerListItem } from '@/api/customers';
 import { applyServerErrors } from '@/utils/forms';
+import { fullNameMaxRule } from '@/utils/limits';
 
 interface CustomerForm {
   full_name: string;
@@ -87,7 +88,7 @@ export function CustomerFormModal({ open, customer, onOpenChange, onSaved }: Cus
             rules={[
               { required: true, whitespace: true, message: 'Ad soyad zorunludur.' },
               { min: 2, message: 'Ad soyad en az 2 karakter olmalıdır.' },
-              { max: 150, message: 'Ad soyad en fazla 150 karakter olabilir.' },
+              fullNameMaxRule,
             ]}
           />
         </Col>

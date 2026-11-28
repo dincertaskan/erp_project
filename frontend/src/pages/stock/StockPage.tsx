@@ -1,20 +1,21 @@
-import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
-import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
-import { App, Button, Card, Col, Input, Row, Select, Space, Statistic } from 'antd';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { toSortParam, useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
 import { useStockSummary } from '@/api/stock';
 import type { Page, Product } from '@/api/types';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
+import { StatIcon } from '@/components/StatIcon';
 import { StockStatusTag } from '@/components/StatusTag';
 import { StockMovementModal, type ManualMovementType, type MovementProduct } from '@/components/StockMovementModal';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { stockStatusLabels, type StockStatus } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
-import { usePageTitle } from '@/hooks/usePageTitle';
+import { AppstoreOutlined, MinusOutlined, PlusOutlined, SwapOutlined, WarningOutlined } from '@ant-design/icons';
+import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
+import { App, Button, Card, Col, Input, Row, Select, Space, Statistic } from 'antd';
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 interface StockFilters {
   keyword: string;
@@ -150,15 +151,21 @@ export function StockPage() {
           onSearch={onSearch}
         />
 
-        <Row gutter={16}>
+        <Row gutter={[16, 16]}>
           <Col xs={24} sm={8}>
             <Card size="small">
+              <StatIcon>
+                <AppstoreOutlined />
+              </StatIcon>
               <Statistic title="Aktif Ürün" value={summary?.active_products ?? '–'} groupSeparator="." />
             </Card>
           </Col>
           <Col xs={24} sm={8}>
             <Link to="/stock/critical">
               <Card size="small" hoverable>
+                <StatIcon>
+                  <WarningOutlined />
+                </StatIcon>
                 <Statistic
                   title="Kritik Stok"
                   value={summary?.critical_count ?? '–'}
@@ -170,6 +177,9 @@ export function StockPage() {
           </Col>
           <Col xs={24} sm={8}>
             <Card size="small">
+              <StatIcon>
+                <SwapOutlined />
+              </StatIcon>
               <Statistic title="Bugünkü Hareket" value={summary?.today_movements ?? '–'} groupSeparator="." />
             </Card>
           </Col>
