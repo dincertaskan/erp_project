@@ -124,6 +124,8 @@ Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Ka
 | GET | `/dashboard/sales-trend` | Yönetici | Satış trendi (`granularity`: `day` ya da `month`) | |
 | GET | `/dashboard/top-products` | Yönetici | En çok satan ürünler (`period`: `today`, `week`, `month`; `limit` 1–20) | |
 
+Olist siparişleri 2016–2018 tarihlidir; dashboard'un güncel dönemlerde veri göstermesi için aktarım `--shift-to-today` ile yapılabilir (`python -m app.olist --data-dir data/olist --shift-to-today`). Tüm sipariş zamanları tek bir sabit süreyle ileri kaydırılır, en son sipariş aktarım anına (İstanbul saatiyle bugün) düşer; sıra ve aralar korunur, aktarım anından sonraya düşen onay/kargo/teslim olayları henüz gerçekleşmemiş sayılır. Olist ürünlerinin başlangıç stoğu son 8 haftanın satışına göre (haftalık ortalamanın 4 katı, en az 2) stok defterinden "Başlangıç stoğu" girişi olarak yazılır; ayrıntılar `app/olist/importer.py` belgesindedir.
+
 ## Raporlar
 
 Tüm raporlar `from` ve `to` (tarih, iki uç dahil, İstanbul saati) alır. `format=xlsx` ile aynı rapor Excel dosyası olarak iner.
