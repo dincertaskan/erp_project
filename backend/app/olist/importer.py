@@ -1,20 +1,35 @@
 """Olist açık veri setinin aktarımı (FR-19).
 
-Aktarım uygulamanın sipariş ve stok mantığını atlar; veriler toplu ve doğrudan veritabanına yazılır.
+Aktarım uygulamanın sipariş mantığını atlar; veriler toplu ve doğrudan veritabanına yazılır.
 Olist siparişleri için stok hareketi üretilmez (karar 14). Olist'te olmayan alanlar sentetiktir:
-ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok
-(sabit tohumlu rastgele), müşteri adı ve e-postası (anonim).
+ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), minimum stok, başlangıç
+stoğu, müşteri adı ve e-postası (anonim).
+
+Minimum stok: aylık ortalama satışın iki katı, en az 2.
+Başlangıç stoğu: son siparişten geriye 8 haftada (iptal edilmemiş siparişlerde) satılan adedin haftalık
+ortalamasının 4 katı, yukarı yuvarlanır; en az 2 (MIN_INITIAL_STOCK). Böylece satışı durgun ürünlerin
+çoğu minimumun üstünde başlar; yalnızca geçmişte çok satıp son haftalarda talebi düşen ürünler kritik
+görünür. Başlangıç stoğu stok defterinden (stock_ledger.record_initial_stocks) "Başlangıç stoğu"
+açıklamalı giriş hareketi olarak yazılır; hareketin sahibi ilk aktif yönetici hesabıdır.
+
+Bugüne kaydırma (shift_to_today, komut satırında --shift-to-today): Olist siparişleri 2016-2018
+arasındadır. Bu seçenekle tüm sipariş zamanları (oluşturma, onay, kargo, teslim; --scale kopyaları
+dahil) tek bir sabit süre kadar ileri kaydırılır: en son Olist siparişi aktarım anına (İstanbul
+saatiyle bugüne) denk gelir, siparişlerin sırası ve aralarındaki süreler korunur. Kaydırma sonrası
+aktarım anından sonraya düşen onay, kargo ve teslim olayları henüz gerçekleşmemiş sayılır: zamanı
+boş bırakılır ve sipariş bir önceki duruma alınır (ör. teslim zamanı ileride olan sipariş "Kargolandı").
+Olist siparişleri için durum geçmişi kaydı oluşturulmaz; kaydırılacak başka zaman alanı yoktur.
 """
 
 from __future__ import annotations
 
 import csv
-import random
+import math
 import statistics
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -23,6 +38,7 @@ from sqlalchemy import delete, exists, func, insert, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models import (
     Category,
     Customer,
@@ -32,14 +48,29 @@ from app.models import (
     PaymentMethod,
     Product,
     RecordSource,
+    StockMovement,
+    User,
+    UserRole,
 )
 from app.olist.categories import CATEGORY_TR, PALETTE, UNKNOWN_CATEGORY, category_name
+from app.services.stock_ledger import record_initial_stocks
 
 OLIST_TZ = ZoneInfo("America/Sao_Paulo")
 COST_RATIO = Decimal("0.60")
-RANDOM_SEED = 42
+MIN_STOCK_FLOOR = 2
+MIN_INITIAL_STOCK = 2
+DEMAND_WEEKS = 8
+COVER_WEEKS = 4
 BATCH_SIZE = 5_000
 CENT = Decimal("0.01")
+
+# Kaydırma sonrası ileriye düşen olay geri alınınca sipariş bir önceki duruma döner.
+ROLLBACK = (
+    ("completed_at", OrderStatus.COMPLETED, OrderStatus.SHIPPED),
+    ("shipped_at", OrderStatus.SHIPPED, OrderStatus.PREPARING),
+    ("approved_at", OrderStatus.PREPARING, OrderStatus.PENDING),
+)
+NOT_SOLD = {"canceled", "unavailable"}
 
 STATUS_MAP = {
     "delivered": OrderStatus.COMPLETED,
@@ -81,6 +112,8 @@ class Summary:
     orders: int = 0
     order_items: int = 0
     skipped_orders: int = 0
+    initial_stock_movements: int = 0
+    shift: timedelta = timedelta(0)
     deleted: dict[str, int] = field(default_factory=dict)
 
 
@@ -125,6 +158,14 @@ class OlistImporter:
             summary.deleted["orders"] = self.db.execute(
                 delete(Order).where(Order.source == RecordSource.OLIST)
             ).rowcount
+            # Başlangıç stoğu ve elle girilen hareketler ürünle birlikte gider; siparişe bağlı hareket varsa
+            # o sipariş uygulamada oluşturulmuştur ve silme aşağıdaki hatayla durur.
+            olist_products = select(Product.id).where(Product.source == RecordSource.OLIST)
+            summary.deleted["stock_movements"] = self.db.execute(
+                delete(StockMovement).where(
+                    StockMovement.product_id.in_(olist_products), StockMovement.order_id.is_(None)
+                )
+            ).rowcount
             summary.deleted["products"] = self.db.execute(
                 delete(Product).where(Product.source == RecordSource.OLIST)
             ).rowcount
@@ -146,8 +187,22 @@ class OlistImporter:
 
     # --- Yükleme ---
 
-    def load(self, *, sample: int | None = None, scale: int = 1) -> Summary:
+    def _stock_owner(self) -> int:
+        user_id = self.db.scalar(
+            select(User.id).where(User.role == UserRole.ADMIN, User.is_active.is_(True)).order_by(User.id).limit(1)
+        )
+        if user_id is None:
+            raise OlistError(
+                "Başlangıç stoğu için aktif bir yönetici hesabı gerekli; önce 'python -m app.seed' çalıştırın."
+            )
+        return user_id
+
+    def load(
+        self, *, sample: int | None = None, scale: int = 1, shift_to_today: bool = False, now: datetime | None = None
+    ) -> Summary:
         self.check_files()
+        stock_owner = self._stock_owner()
+        now = (now or clock.now()).astimezone(clock.BUSINESS_TZ)
         summary = Summary()
         english = {}
         if self._path("translation").exists():
@@ -182,10 +237,18 @@ class OlistImporter:
                     best[row["order_id"]] = value
                     payments[row["order_id"]] = row["payment_type"]
 
+        latest = _timestamp(orders[-1]["order_purchase_timestamp"]) if orders else None
+        if shift_to_today and latest is not None:
+            summary.shift = now - latest
         category_ids = self._load_categories(products, english, summary)
         product_db_ids = self._load_products(products, lines, orders, category_ids, english, summary)
         customer_db_ids = self._load_customers(customers, summary)
-        self._load_orders(orders, lines, customers, customer_db_ids, product_db_ids, payments, scale, summary)
+        self._load_orders(orders, lines, customers, customer_db_ids, product_db_ids, payments, scale, now, summary)
+        stocks = initial_stocks(orders, lines, latest)
+        summary.initial_stock_movements = record_initial_stocks(
+            self.db, {product_db_ids[pid]: qty for pid, qty in stocks.items()}, user_id=stock_owner
+        )
+        self.log(f"Başlangıç stoğu: {summary.initial_stock_movements} ürün")
         self.db.commit()
         return summary
 
@@ -210,13 +273,12 @@ class OlistImporter:
                 quantities[product_id] += len(item_prices)
         months = max(1, len({row["order_purchase_timestamp"][:7] for row in orders}))
 
-        rng = random.Random(RANDOM_SEED)
         rows = []
         for product_id in sorted(products):
             category = category_name(products[product_id]["product_category_name"], english)
             sale_price = Decimal(statistics.median(prices[product_id])).quantize(CENT, ROUND_HALF_UP)
-            # Sentetik stok: minimum, aylık ortalama satışın iki katı; stok 0 ile minimumun 4 katı arası.
-            min_stock = max(2, round(2 * quantities[product_id] / months))
+            # Stok 0 ile eklenir; başlangıç stoğu siparişlerden sonra stok defterinden yazılır.
+            min_stock = max(MIN_STOCK_FLOOR, round(2 * quantities[product_id] / months))
             rows.append(
                 {
                     "sku": f"OL-{product_id[:12].upper()}",
@@ -224,7 +286,7 @@ class OlistImporter:
                     "category_id": category_ids[category],
                     "sale_price": sale_price,
                     "cost_price": (sale_price * COST_RATIO).quantize(CENT, ROUND_HALF_UP),
-                    "stock": rng.randint(0, 4 * min_stock),
+                    "stock": 0,
                     "min_stock": min_stock,
                     "is_active": True,
                     "source": RecordSource.OLIST,
@@ -261,14 +323,14 @@ class OlistImporter:
         self.log(f"Müşteriler: {len(rows)}")
         return ids
 
-    def _load_orders(self, orders, lines, customers, customer_ids, product_ids, payments, scale, summary) -> None:
+    def _load_orders(self, orders, lines, customers, customer_ids, product_ids, payments, scale, now, summary) -> None:
         first = _timestamp(orders[0]["order_purchase_timestamp"]) if orders else None
         last = _timestamp(orders[-1]["order_purchase_timestamp"]) if orders else None
         span = timedelta(days=(last - first).days + 1) if orders else timedelta(0)
 
         for copy in range(scale):
             # Deney 2 için çoğaltma: her kopya, veri setinin süresi kadar geriye kaydırılır.
-            shift, suffix = span * copy, f"-S{copy}" if copy else ""
+            shift, suffix = span * copy - summary.shift, f"-S{copy}" if copy else ""
             order_rows, item_rows = [], []
             for row in orders:
                 order_lines = lines[row["order_id"]]
@@ -277,8 +339,15 @@ class OlistImporter:
 
                 def at(column: str, *, _row=row, _shift=shift) -> datetime | None:
                     value = _timestamp(_row.get(column))
-                    return value - _shift if value else None
+                    # Sabit kayma için UTC'de toplanır; yerel saatte toplamak yaz saati farkında kayardı.
+                    return value.astimezone(UTC) - _shift if value else None
 
+                times = {
+                    "approved_at": at("order_approved_at"),
+                    "shipped_at": at("order_delivered_carrier_date"),
+                    "completed_at": at("order_delivered_customer_date") if status == OrderStatus.COMPLETED else None,
+                }
+                status = settle_future_events(status, times, now)
                 order_rows.append(
                     {
                         "order_code": f"OL-{row['order_id']}{suffix}"[:40],
@@ -288,11 +357,7 @@ class OlistImporter:
                         "payment_method": PAYMENT_MAP.get(payments.get(row["order_id"], ""), PaymentMethod.CREDIT_CARD),
                         "created_at": at("order_purchase_timestamp"),
                         "updated_at": at("order_purchase_timestamp"),
-                        "approved_at": at("order_approved_at"),
-                        "shipped_at": at("order_delivered_carrier_date"),
-                        "completed_at": at("order_delivered_customer_date")
-                        if status == OrderStatus.COMPLETED
-                        else None,
+                        **times,
                         "source": RecordSource.OLIST,
                         "external_id": f"{row['order_id']}{suffix}",
                     }
@@ -318,3 +383,31 @@ class OlistImporter:
             summary.orders += len(order_rows)
             summary.order_items += len(item_rows)
             self.log(f"Siparişler: {summary.orders} (kalem: {summary.order_items})")
+
+
+def settle_future_events(status: OrderStatus, times: dict[str, datetime | None], now: datetime) -> OrderStatus:
+    """Aktarım anından sonraya düşen olayları siler ve siparişi bir önceki duruma alır (times yerinde değişir)."""
+    for column, reached, previous in ROLLBACK:
+        moment = times[column]
+        if moment is not None and moment > now:
+            times[column] = None
+            if status == reached:
+                status = previous
+    return status
+
+
+def initial_stocks(orders: list[dict], lines: dict, latest: datetime | None) -> dict[str, int]:
+    """Son DEMAND_WEEKS haftadaki satışa göre COVER_WEEKS haftalık stok; en az MIN_INITIAL_STOCK."""
+    sold: dict[str, int] = defaultdict(int)
+    if latest is not None:
+        since = latest - timedelta(weeks=DEMAND_WEEKS)
+        for row in orders:
+            if row["order_status"] in NOT_SOLD or _timestamp(row["order_purchase_timestamp"]) <= since:
+                continue
+            for product_id, item_prices in lines[row["order_id"]].items():
+                sold[product_id] += len(item_prices)
+    product_ids = {product_id for row in orders for product_id in lines[row["order_id"]]}
+    return {
+        product_id: max(MIN_INITIAL_STOCK, math.ceil(sold[product_id] / DEMAND_WEEKS * COVER_WEEKS))
+        for product_id in product_ids
+    }
