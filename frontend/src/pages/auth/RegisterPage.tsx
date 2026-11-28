@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { PasswordStrength } from '@/components/PasswordStrength';
 import { applyServerErrors } from '@/utils/forms';
+import { fullNameMaxRule } from '@/utils/limits';
 import { confirmRules, passwordRules } from '@/utils/password';
 import { AuthLayout } from './AuthLayout';
 import type { LoginLocationState } from './loginState';
@@ -65,7 +66,7 @@ export function RegisterPage() {
           rules={[
             { required: true, whitespace: true, message: 'Ad soyad zorunludur.' },
             { min: 2, message: 'Ad soyad en az 2 karakter olmalıdır.' },
-            { max: 100, message: 'Ad soyad en fazla 100 karakter olabilir.' },
+            fullNameMaxRule,
           ]}
         >
           <Input autoComplete="name" placeholder="Örn: Ahmet Yılmaz" autoFocus />

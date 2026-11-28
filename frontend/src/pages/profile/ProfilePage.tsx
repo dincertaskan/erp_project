@@ -10,6 +10,7 @@ import { useAuth } from '@/auth/useAuth';
 import { RoleTag } from '@/components/StatusTag';
 import { colors } from '@/theme';
 import { applyServerErrors } from '@/utils/forms';
+import { fullNameMaxRule } from '@/utils/limits';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -105,7 +106,7 @@ export function ProfilePage() {
                     rules={[
                       { required: true, whitespace: true, message: 'Ad soyad zorunludur.' },
                       { min: 2, message: 'Ad soyad en az 2 karakter olmalıdır.' },
-                      { max: 100, message: 'Ad soyad en fazla 100 karakter olabilir.' },
+                      fullNameMaxRule,
                     ]}
                   >
                     <Input autoComplete="name" />

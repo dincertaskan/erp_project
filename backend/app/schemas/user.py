@@ -4,7 +4,7 @@ from datetime import datetime
 from pydantic import EmailStr, Field, field_validator
 
 from app.models import UserRole
-from app.schemas.common import ApiModel, RequestModel
+from app.schemas.common import FULL_NAME_MAX_LENGTH, ApiModel, RequestModel
 
 PASSWORD_MIN_LENGTH = 8
 
@@ -44,7 +44,7 @@ class CurrentUserOut(UserOut):
 
 
 class RegisterRequest(RequestModel):
-    full_name: str = Field(min_length=2, max_length=100)
+    full_name: str = Field(min_length=2, max_length=FULL_NAME_MAX_LENGTH)
     email: EmailStr = Field(max_length=255)
     password: str = Field(max_length=128)
     phone: str | None = Field(None, max_length=30)
@@ -84,7 +84,7 @@ class TokenOut(ApiModel):
 
 
 class ProfileUpdateRequest(RequestModel):
-    full_name: str | None = Field(None, min_length=2, max_length=100)
+    full_name: str | None = Field(None, min_length=2, max_length=FULL_NAME_MAX_LENGTH)
     phone: str | None = Field(None, max_length=30)
     company_name: str | None = Field(None, max_length=150)
     address: str | None = Field(None, max_length=1000)

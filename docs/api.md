@@ -70,7 +70,7 @@ Tüm hatalar aynı gövdeyle döner:
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | GET | `/products` | Personel | Ürün listesi (sayfalı; `search`, `category_id`, `stock_status`, `is_active`, `sort`). `stock_status`: `out_of_stock` (stok = 0), `critical` (0 < stok < minimum), `sufficient` (stok ≥ minimum). Depo personeli yanıtında `cost_price` yoktur | `INVALID_SORT` (400) |
-| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
+| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir ve stok geçmişine "Başlangıç stoğu" açıklamalı giriş hareketi olarak yazılır) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
 | GET | `/products/next-sku` | Yönetici | Seçilen kategori için SKU önerir | |
 | GET | `/products/{product_id}` | Personel | Ürün detayı | `NOT_FOUND` (404) |
 | PUT | `/products/{product_id}` | Yönetici | Ürünü günceller | `SKU_TAKEN` (409), `CATEGORY_INACTIVE` (400) |
@@ -123,6 +123,8 @@ Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Ka
 | GET | `/dashboard/summary` | Yönetici | Bugünkü ve bu ayki satış, onay bekleyen sipariş (yalnızca `source=app`) ve kritik stok sayıları | |
 | GET | `/dashboard/sales-trend` | Yönetici | Satış trendi (`granularity`: `day` ya da `month`) | |
 | GET | `/dashboard/top-products` | Yönetici | En çok satan ürünler (`period`: `today`, `week`, `month`; `limit` 1–20) | |
+
+Olist siparişleri 2016–2018 tarihlidir; dashboard'un güncel dönemlerde veri göstermesi için aktarım `--shift-to-today` ile yapılabilir (`python -m app.olist --data-dir data/olist --shift-to-today`). Tüm sipariş zamanları tek bir sabit süreyle ileri kaydırılır, en son sipariş aktarım anına (İstanbul saatiyle bugün) düşer; sıra ve aralar korunur, aktarım anından sonraya düşen onay/kargo/teslim olayları henüz gerçekleşmemiş sayılır. Olist ürünlerinin başlangıç stoğu son 8 haftanın satışına göre (haftalık ortalamanın 4 katı, en az 2) stok defterinden "Başlangıç stoğu" girişi olarak yazılır; ayrıntılar `app/olist/importer.py` belgesindedir.
 
 ## Raporlar
 

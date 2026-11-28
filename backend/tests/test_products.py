@@ -4,6 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Order, OrderStatus, PaymentMethod, StockMovement, StockMovementType
+from app.services import stock_ledger
 from tests.conftest import auth_headers
 
 
@@ -124,6 +125,31 @@ def test_create_with_generated_sku_and_initial_stock_movement(client, db, admin,
     assert movement.movement_type == StockMovementType.IN
     assert (movement.quantity, movement.previous_stock, movement.new_stock) == (12, 0, 12)
     assert movement.user_id == admin.id
+    assert movement.description == "Başlangıç stoğu"
+
+
+def test_initial_stock_goes_through_stock_ledger(client, db, admin, make_category, monkeypatch):
+    calls = []
+    original = stock_ledger.apply_movement
+
+    def spy(*args, **kwargs):
+        calls.append(kwargs)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(stock_ledger, "apply_movement", spy)
+    category = make_category()
+
+    body = client.post(
+        "/products", headers=auth_headers(admin), json=product_payload(category.id, initial_stock=7)
+    ).json()
+
+    assert [(c["movement_type"], c["quantity"]) for c in calls] == [(StockMovementType.IN, 7)]
+    history = client.get(f"/products/{body['id']}/movements", headers=auth_headers(admin)).json()
+    assert history["total"] == 1
+    entry = history["items"][0]
+    assert (entry["movement_type"], entry["quantity"], entry["new_stock"]) == ("in", 7, 7)
+    assert entry["description"] == "Başlangıç stoğu"
+    assert entry["user"]["id"] == admin.id
 
 
 def test_create_without_stock_records_no_movement(client, db, admin, make_category):
