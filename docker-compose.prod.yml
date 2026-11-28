@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Tek seferlik göç adımı: arka uçtan önce bir kez çalışır ve çıkar. Birden fazla arka uç kopyası (ya da worker)
+  # açılırken göçleri aynı anda uygulamaya çalışmaz.
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-erp}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlanmalı}@db:5432/${POSTGRES_DB:-erp}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY tanımlanmalı}
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -46,6 +61,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   frontend:
     build:
