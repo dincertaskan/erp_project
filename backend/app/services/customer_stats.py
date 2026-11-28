@@ -1,7 +1,7 @@
 """Müşteri kartındaki önceden hesaplanmış sipariş istatistikleri (PBI-11).
 
 order_count tüm siparişleri, revenue_order_count ve total_spent yalnızca ciroya giren siparişleri (karar 6:
-REVENUE_STATUSES) sayar; last_order_at son siparişin oluşturulma zamanıdır. Değerler her seferinde siparişlerden
+app.domain.revenue) sayar; last_order_at son siparişin oluşturulma zamanıdır. Değerler her seferinde siparişlerden
 yeniden toplanır, artırıp azaltılmaz; böylece tek bir kural vardır ve sapma birikmez.
 
 Sipariş oluşturan ya da durumunu değiştiren kod refresh'i aynı işlemde çağırır. Müşteri satırı önce kilitlenir
@@ -16,16 +16,16 @@ from decimal import Decimal
 from sqlalchemy import Select, func, select, update
 from sqlalchemy.orm import Session
 
+from app.domain.revenue import is_revenue
 from app.models import Customer, Order
-from app.repositories.customer_repository import REVENUE_STATUSES
 
 
 def _aggregate():
-    is_revenue = Order.status.in_(REVENUE_STATUSES)
+    revenue = is_revenue()
     return (
         func.count().label("order_count"),
-        func.count().filter(is_revenue).label("revenue_order_count"),
-        func.coalesce(func.sum(Order.total_amount).filter(is_revenue), 0).label("total_spent"),
+        func.count().filter(revenue).label("revenue_order_count"),
+        func.coalesce(func.sum(Order.total_amount).filter(revenue), 0).label("total_spent"),
         func.max(Order.created_at).label("last_order_at"),
     )
 

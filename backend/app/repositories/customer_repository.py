@@ -5,12 +5,9 @@ from dataclasses import dataclass
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Customer, OrderStatus
+from app.models import Customer
 from app.repositories.search import contains_pattern, escape_like
 from app.schemas.customer import CustomerSort
-
-# Karar 6: ciroya yalnızca onaylanmış ve iptal edilmemiş siparişler girer.
-REVENUE_STATUSES = (OrderStatus.PREPARING, OrderStatus.SHIPPED, OrderStatus.COMPLETED)
 
 
 @dataclass
