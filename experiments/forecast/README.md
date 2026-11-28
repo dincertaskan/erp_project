@@ -21,6 +21,7 @@ ARA-82 (PBI-41) kapsamında talep tahmini deneylerinde kullanılacak kategori ba
 | category_name | Kategori adı |
 | week | Haftanın başlangıç tarihi |
 | quantity | Haftalık satış adedi |
+| requested_quantity | O hafta stoksuz ürünlere bırakılan "Stoğa gelince haber ver" talebi adedi |
 
 ## Deney Sonuçları
 
@@ -60,6 +61,15 @@ Testleri çalıştırmak için:
 `python -m unittest discover -s experiments/forecast -p "test_*.py" -v`
 
 Veri hazırlama algoritmasına ait beş otomatik test başarıyla tamamlanmıştır.
+
+## Kaçırılan talep (sansürlü talep)
+
+Ürün stoksuzken satış sıfır görünür, ama müşteri almak istediği hâlde alamamış olabilir; bu durumda gözlenen satış gerçek talebin altındadır (sansürlü talep). Mağazada stoksuz ürün sayfasındaki "Stoğa gelince haber ver" talepleri `demand_requests` tablosunda tutulur ve seriye `requested_quantity` sütunu olarak eklenir. Satış sütunu değiştirilmez; böylece tahmin deneyinde iki seçenek karşılaştırılabilir:
+
+- Yalnızca satış (`quantity`): sansürlü haftalar talebi olduğundan düşük gösterir.
+- Satış + talep (`quantity + requested_quantity`) ya da talebin ayrı bir girdi olarak kullanılması.
+
+Olist verisinde bu kayıt yoktur; sütun yalnızca uygulama kullanıldıkça dolar. Bu yüzden ilk deneyde etkisi sınırlı kalır ve final raporunda bir sınırlama olarak tartışılır. Satışı hiç olmayan kategorilerin talepleri seride yer almaz; betik bu adedi ayrıca yazar.
 
 ## Sınırlamalar
 

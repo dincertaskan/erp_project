@@ -31,7 +31,30 @@ ORDER BY c.id, week
 """
 
 
+# "Stoğa gelince haber ver" talepleri (PBI-54): stok yokken satış sıfır görünür ama talep sıfır değildir
+# (sansürlü talep). Talep bırakılan hafta ve adet, satıştan ayrı bir sütunda tutulur.
+DEMAND_SQL = """
+SELECT
+    c.id AS category_id,
+    DATE_TRUNC('week', d.created_at AT TIME ZONE 'UTC')::date AS week,
+    SUM(d.quantity)::bigint AS requested_quantity
+FROM demand_requests d
+JOIN products p ON p.id = d.product_id
+JOIN categories c ON c.id = p.category_id
+GROUP BY c.id, week
+ORDER BY c.id, week
+"""
+
+
 def load_sales(database=None):
+    return _query(SQL, database)
+
+
+def load_demand(database=None):
+    return _query(DEMAND_SQL, database)
+
+
+def _query(sql, database=None):
     target = database or "$POSTGRES_DB"
     result = subprocess.run(
         [
@@ -39,7 +62,7 @@ def load_sales(database=None):
             "sh", "-c",
             f'psql -U "$POSTGRES_USER" -d "{target}" '
             '-v ON_ERROR_STOP=1 --csv -c "$1"',
-            "sh", SQL,
+            "sh", sql,
         ],
         capture_output=True,
         text=True,
@@ -84,6 +107,25 @@ def build_series(df):
     ]
 
 
+def add_demand(series, demand):
+    """Talep adetlerini requested_quantity sütunu olarak ekler.
+
+    Serinin dışında kalan talepler (satışı olmayan kategori ya da aralık dışı hafta) eklenmez;
+    adetleri ikinci değer olarak döner.
+    """
+    series = series.copy()
+    if demand.empty:
+        series["requested_quantity"] = 0
+        return series, 0
+
+    demand = demand.copy()
+    demand["week"] = pd.to_datetime(demand["week"])
+    merged = series.merge(demand[["category_id", "week", "requested_quantity"]], on=["category_id", "week"], how="left")
+    merged["requested_quantity"] = merged["requested_quantity"].fillna(0).astype("int64")
+    dropped = int(demand["requested_quantity"].sum() - merged["requested_quantity"].sum())
+    return merged, dropped
+
+
 def largest_gap_weeks(series):
     """Hiçbir kategoride satış olmayan art arda en uzun hafta sayısı."""
     weekly_total = series.groupby("week")["quantity"].sum().sort_index()
@@ -105,6 +147,7 @@ def main():
     args = parser.parse_args()
 
     series = build_series(load_sales(args.database))
+    series, dropped_demand = add_demand(series, load_demand(args.database))
     gap = largest_gap_weeks(series)
     if gap > MAX_GAP_WEEKS and not args.allow_gap:
         raise SystemExit(
@@ -124,6 +167,9 @@ def main():
     print(f"Başlangıç: {series['week'].min().date()}")
     print(f"Bitiş: {series['week'].max().date()}")
     print(f"En uzun boş aralık: {gap} hafta")
+    print(f"Talep adedi (stoğa gelince haber ver): {series['requested_quantity'].sum()}")
+    if dropped_demand:
+        print(f"Serinin dışında kalan talep adedi: {dropped_demand}")
     print(f"Dosya: {args.output}")
 
 

@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from build_series import build_series, largest_gap_weeks
+from build_series import add_demand, build_series, largest_gap_weeks
 
 
 class BuildSeriesTest(unittest.TestCase):
@@ -53,6 +53,29 @@ class BuildSeriesTest(unittest.TestCase):
 
         self.assertEqual(largest_gap_weeks(build_series(sales)), 4)
         self.assertEqual(largest_gap_weeks(build_series(self.sales)), 0)
+
+    def test_demand_is_added_as_separate_column(self):
+        demand = pd.DataFrame({
+            "category_id": [1, 2, 3],
+            "week": ["2026-01-12", "2026-01-12", "2026-01-12"],
+            "requested_quantity": [4, 1, 7],
+        })
+
+        result, dropped = add_demand(build_series(self.sales), demand)
+        electronic = result[result["category_id"] == 1]
+
+        self.assertEqual(electronic["quantity"].tolist(), [10, 0, 20])
+        self.assertEqual(electronic["requested_quantity"].tolist(), [0, 4, 0])
+        self.assertEqual(result["requested_quantity"].sum(), 5)
+        self.assertEqual(dropped, 7)
+
+    def test_no_demand_gives_zero_column(self):
+        empty = pd.DataFrame(columns=["category_id", "week", "requested_quantity"])
+
+        result, dropped = add_demand(build_series(self.sales), empty)
+
+        self.assertTrue((result["requested_quantity"] == 0).all())
+        self.assertEqual(dropped, 0)
 
     def test_empty_data_raises_error(self):
         with self.assertRaises(ValueError):
