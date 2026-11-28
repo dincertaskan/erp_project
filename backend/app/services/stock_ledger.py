@@ -21,6 +21,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models import Product, StockMovement, StockMovementType
+from app.repositories.demand_repository import DemandRepository
 
 DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT}
 OPTIMISTIC_ATTEMPTS = 3
@@ -102,6 +103,9 @@ def apply_movement(
     else:
         product.stock = new_stock
     db.add(movement)
+    if delta > 0 and new_stock > 0:
+        # Stoğa gelince haber ver (PBI-54): stoğu artıran her işlem açık talepleri aynı işlemde bildirir.
+        DemandRepository(db).mark_notified(product.id)
     return movement
 
 

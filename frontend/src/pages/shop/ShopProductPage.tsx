@@ -9,6 +9,7 @@ import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
+import { DemandRequestButton } from './DemandRequestButton';
 import { AvailabilityText, ProductImage, ShopProductCard } from './ShopProductCard';
 
 /** E-31 Ürün Detayı (müşteri) */
@@ -113,6 +114,7 @@ export function ShopProductPage() {
                 <Link to="/shop/cart">Sepete Git</Link>
               </Space>
               {inCart > 0 ? <Typography.Text type="secondary">Sepetinizde {inCart} adet var.</Typography.Text> : null}
+              {outOfStock ? <DemandRequestButton product={product} /> : null}
             </Space>
           </Col>
         </Row>

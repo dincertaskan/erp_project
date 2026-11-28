@@ -9,6 +9,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime } from '@/utils/format';
 import { MyOrderCancelButton } from './MyOrderCancelButton';
 import { ProductImage } from './ShopProductCard';
+import { StockArrivalNotice } from './StockArrivalNotice';
 
 type Tab = StatusGroup | 'all';
 
@@ -103,6 +104,7 @@ export function MyOrdersPage() {
       <Typography.Title level={3} style={{ margin: 0 }}>
         Siparişlerim
       </Typography.Title>
+      <StockArrivalNotice />
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <Segmented options={tabs} value={tab} onChange={(value) => updateParams({ status: value as Tab })} />
         <Input.Search
