@@ -23,7 +23,6 @@ FROM base AS runtime
 RUN useradd --create-home --uid 1000 app
 
 COPY --chown=app:app . .
-# Adlandırılmış birim ilk bağlandığında bu klasörün sahipliğini alır
 
 USER app
 
