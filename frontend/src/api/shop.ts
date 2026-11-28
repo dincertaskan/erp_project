@@ -1,6 +1,6 @@
 import type { CategoryRef, Page } from './types';
 import type { OrderStatus, PaymentMethod } from '@/utils/labels';
-
+import { formatNumber } from '@/utils/format';
 export type Availability = 'in_stock' | 'low_stock' | 'out_of_stock';
 export type CatalogSort = 'recommended' | 'price_asc' | 'price_desc' | 'newest' | 'name';
 export type StatusGroup = 'active' | 'completed' | 'cancelled';
@@ -17,8 +17,23 @@ export interface CatalogProduct {
   available_qty: number;
 }
 
+/** "Stoğa gelince haber ver" talebi; notified_at doluysa ürün stoğa girmiştir. */
+export interface DemandRequest {
+  id: number;
+  product_id: number;
+  quantity: number;
+  created_at: string;
+  notified_at: string | null;
+}
+
+export interface MyDemandRequest extends DemandRequest {
+  product: CatalogProduct;
+}
+
 export interface CatalogProductDetail extends CatalogProduct {
   related: CatalogProduct[];
+  /** Müşterinin bu ürün için açık talebi */
+  demand_request: DemandRequest | null;
 }
 
 export interface CatalogPage extends Page<CatalogProduct> {
@@ -79,7 +94,7 @@ export const availabilityText = (product: Pick<CatalogProduct, 'availability' | 
   product.availability === 'out_of_stock'
     ? 'Stokta Yok'
     : product.availability === 'low_stock'
-      ? `Son ${product.available_qty} ürün`
+      ? `Son ${formatNumber(product.available_qty)} ürün`
       : 'Stokta';
 
 // Beyaz kart zemininde metin olarak AA kontrastında.

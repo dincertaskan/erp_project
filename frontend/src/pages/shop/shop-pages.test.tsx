@@ -79,7 +79,7 @@ describe('ShopProductCard', () => {
     );
 
     expect(screen.getByText('Stokta Yok', { selector: '.ant-typography' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Stokta Yok/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Sepete Ekle/ })).toBeDisabled();
   });
 });
 

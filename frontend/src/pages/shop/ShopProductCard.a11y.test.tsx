@@ -76,7 +76,30 @@ describe('ShopProductCard keyboard access', () => {
     expect(router.state.location.pathname).toBe('/shop');
   });
 });
+describe('ShopProductCard stock availability', () => {
+  it('shows out of stock only once and disables the cart button', () => {
+    renderRoutes(
+      [
+        {
+          path: '/shop',
+          element: (
+            <ShopProductCard
+              product={{
+                ...mouse,
+                availability: 'out_of_stock',
+                available_qty: 0,
+              }}
+            />
+          ),
+        },
+      ],
+      '/shop',
+    );
 
+    expect(screen.getAllByText('Stokta Yok')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /Sepete Ekle/ })).toBeDisabled();
+  });
+});
 describe('ProductImage', () => {
   it('loads lazily with a fixed height', () => {
     render(<ProductImage src="https://example.com/mouse.jpg" alt="Kablosuz Mouse" height={180} />);
@@ -111,6 +134,7 @@ describe('AvailabilityText', () => {
   it.each([
     ['in_stock', 30, 'Stokta', 'rgb(4, 120, 87)'],
     ['low_stock', 2, 'Son 2 ürün', 'rgb(180, 83, 9)'],
+    ['low_stock', 7376, 'Son 7.376 ürün', 'rgb(180, 83, 9)'],
     ['out_of_stock', 0, 'Stokta Yok', 'rgb(100, 116, 139)'],
   ] as const)('uses readable colours for %s', (availability, qty, text, color) => {
     render(<AvailabilityText product={{ availability, available_qty: qty }} />);
