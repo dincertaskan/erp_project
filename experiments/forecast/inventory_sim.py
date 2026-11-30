@@ -283,3 +283,9 @@ if __name__ == "__main__":
     summary, _ = run_inventory_simulation()
     print("=== PBI-43: ENVANTER POLITIKASI MALIYET KARSILASTIRMASI (SON 12 HAFTA) ===")
     print(summary.to_string(index=False))
+
+
+def critical_quantile(holding_cost: float, shortage_cost: float) -> float:
+    if holding_cost < 0 or shortage_cost <= 0:
+        raise ValueError('Maliyetler gecersiz: holding_cost>=0 ve shortage_cost>0 olmali')
+    return shortage_cost / (shortage_cost + holding_cost)
