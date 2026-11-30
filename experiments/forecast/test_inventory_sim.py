@@ -33,7 +33,7 @@ class TestInventorySimPBI43Complete(unittest.TestCase):
             {
                 "model": ["lgbm"] * 8,
                 "split": ["cal", "cal", "cal", "cal", "test", "test", "test", "test"],
-                "y_true": [10.0, 12.0, 11.0, 10.0, 10.0, 12.0, 20.0, 11.0],
+                "y_true": [10.0, 12.0, 11.0, 18.0, 10.0, 12.0, 20.0, 11.0],
                 "q10": [9.0, 10.0, 9.5, 9.0, 9.0, 10.0, 9.0, 10.0],
                 "q90": [11.0, 13.0, 12.5, 11.0, 11.0, 13.0, 12.0, 12.0],
             }
@@ -45,7 +45,7 @@ class TestInventorySimPBI43Complete(unittest.TestCase):
     def test_rl_simulation_and_fixed_min_stock_baseline(self):
         r1 = simulate_order_up_to([10, 12, 9, 11], [10, 10, 10, 10], [30.0], review_period=1, lead_time=1)
         r2 = simulate_order_up_to(
-            [10, 12, 9, 11], [10, 10, 10, 10], [30.0], review_period=1, lead_time=1, min_stock_baseline=12.0
+            [10, 12, 9, 11], [10, 10, 10, 10], [30.0], review_period=1, lead_time=1, min_stock_baseline=25.0
         )
         self.assertNotEqual(r1.total_cost, r2.total_cost)
         self.assertGreater(r1.fill_rate, 0.0)

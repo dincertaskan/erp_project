@@ -205,11 +205,21 @@ def run_inventory_simulation() -> tuple[pd.DataFrame, pd.DataFrame]:
     preds = pd.read_parquet(pred_path)
     costs = pd.read_parquet(cost_path)
 
-    price_col = next((c for c in ["median_price", "unit_price", "price"] if c in costs.columns), None)
+    price_col = next((c for c in ["cost_price", "sale_price", "median_price", "unit_price", "price"] if c in costs.columns), None)
     if price_col is None:
         raise RuntimeError("Fiyat sutunu bulunamadi; sessiz 100 varsayimi yapilmayacak.")
     valid_prices = validate_prices(costs[price_col].dropna().tolist())
     default_price = float(np.median(valid_prices))
+
+    holding_rate = 0.05
+    shortage_mult = 2.0
+    if "unit_holding_cost" in costs.columns and "unit_stockout_cost" in costs.columns:
+        h_med = float(pd.to_numeric(costs["unit_holding_cost"], errors="coerce").dropna().median())
+        s_med = float(pd.to_numeric(costs["unit_stockout_cost"], errors="coerce").dropna().median())
+        if default_price > 0 and h_med > 0:
+            holding_rate = min(0.5, max(0.01, h_med / default_price))
+        if h_med > 0 and s_med > 0:
+            shortage_mult = min(10.0, max(1.0, s_med / h_med))
 
     cov_df = evaluate_raw_vs_conformal_coverage(preds)
 
@@ -225,11 +235,18 @@ def run_inventory_simulation() -> tuple[pd.DataFrame, pd.DataFrame]:
             fixed_min = float(np.median(demands))
             for r_p, l_t in [(1, 1), (1, 2)]:
                 summary_rows.append(
-                    simulate_order_up_to(demands, fcasts, [default_price], review_period=r_p, lead_time=l_t).__dict__
+                    simulate_order_up_to(
+                        demands, fcasts, [default_price],
+                        review_period=r_p, lead_time=l_t,
+                        holding_rate=holding_rate, shortage_multiplier=shortage_mult,
+                    ).__dict__
                 )
                 summary_rows.append(
                     simulate_order_up_to(
-                        demands, fcasts, [default_price], review_period=r_p, lead_time=l_t, min_stock_baseline=fixed_min
+                        demands, fcasts, [default_price],
+                        review_period=r_p, lead_time=l_t,
+                        holding_rate=holding_rate, shortage_multiplier=shortage_mult,
+                        min_stock_baseline=fixed_min,
                     ).__dict__
                 )
 
