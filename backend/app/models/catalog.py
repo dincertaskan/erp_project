@@ -24,6 +24,7 @@ class Product(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint("stock >= 0", name="stock_non_negative"),
         CheckConstraint("min_stock >= 0", name="min_stock_non_negative"),
+        CheckConstraint("reorder_point >= 0", name="reorder_point_non_negative"),
         CheckConstraint("sale_price >= 0", name="sale_price_non_negative"),
         CheckConstraint("cost_price >= 0", name="cost_price_non_negative"),
         Index("ix_products_category_id", "category_id"),
@@ -38,6 +39,9 @@ class Product(TimestampMixin, Base):
     cost_price: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=Decimal("0"), server_default="0")
     stock: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     min_stock: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Satış geçmişinden hesaplanan yeniden sipariş noktası (PBI-47); hesaplanmamışsa boş.
+    # Yalnızca DYNAMIC_REORDER_POINT açıkken kritik stok eşiği olarak kullanılır.
+    reorder_point: Mapped[int | None] = mapped_column(Integer)
     image_url: Mapped[str | None] = mapped_column(String(500))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # İyimser kilit stratejisi (Deney 1) için sürüm numarası

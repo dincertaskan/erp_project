@@ -14,7 +14,7 @@ export type ManualMovementType = 'in' | 'out';
 /** Arka uçtaki tek işlem üst sınırı */
 export const MAX_MOVEMENT_QUANTITY = 1_000_000;
 
-export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'min_stock' | 'image_url'>;
+export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'critical_threshold' | 'image_url'>;
 
 interface StockMovementModalProps {
   product: MovementProduct | null;
@@ -56,9 +56,9 @@ function MovementDialog({
   const quantity = Form.useWatch('quantity', form) ?? 0;
 
   const newStock = type === 'in' ? currentStock + quantity : currentStock - quantity;
-  // Kritik: 0 < stok < minimum; stok 0'a inerse ürün kritik değil, tükenmiş sayılır.
+  // Kritik: 0 < stok < eşik; stok 0'a inerse ürün kritik değil, tükenmiş sayılır.
   const statusAfter =
-    type === 'out' && quantity > 0 && newStock >= 0 ? getStockStatus(newStock, product.min_stock) : null;
+    type === 'out' && quantity > 0 && newStock >= 0 ? getStockStatus(newStock, product.critical_threshold) : null;
   const warning =
     statusAfter === 'out_of_stock'
       ? 'İşlem sonrası ürün tükenecek.'

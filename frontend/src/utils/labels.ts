@@ -71,9 +71,9 @@ export const stockStatusLabels: Record<StockStatus, string> = {
   out_of_stock: 'Stokta Yok',
 };
 
-/** Arka uçtaki stock_repository tanımlarıyla aynı: stok 0 ise tükendi, 0 < stok < minimum ise kritik. */
-export function getStockStatus(stock: number, minStock: number): StockStatus {
+/** Arka uçtaki stock_repository tanımlarıyla aynı: stok 0 ise tükendi, 0 < stok < eşik (critical_threshold) ise kritik. */
+export function getStockStatus(stock: number, threshold: number): StockStatus {
   if (stock <= 0) return 'out_of_stock';
-  if (stock < minStock) return 'critical';
+  if (stock < threshold) return 'critical';
   return 'sufficient';
 }

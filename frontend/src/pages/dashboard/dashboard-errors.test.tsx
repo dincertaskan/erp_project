@@ -18,7 +18,9 @@ const summary: DashboardSummary = {
 };
 
 const critical = {
-  items: [{ id: 7, sku: 'ELK-0001', name: 'Kablosuz Mouse', image_url: null, stock: 1, min_stock: 5 }],
+  items: [
+    { id: 7, sku: 'ELK-0001', name: 'Kablosuz Mouse', image_url: null, stock: 1, min_stock: 5, critical_threshold: 5 },
+  ],
   total: 1,
   page: 1,
   page_size: 5,

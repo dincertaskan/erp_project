@@ -168,7 +168,7 @@ export function ProductsPage() {
       key: 'stock_status_tag',
       search: false,
       width: 120,
-      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'Durum',

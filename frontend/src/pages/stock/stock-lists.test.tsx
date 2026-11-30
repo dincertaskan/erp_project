@@ -86,6 +86,8 @@ const lowMouse: CriticalProduct = {
   sale_price: '349.90',
   stock: 2,
   min_stock: 10,
+  reorder_point: null,
+  critical_threshold: 10,
   stock_status: 'critical',
   image_url: null,
   is_active: true,

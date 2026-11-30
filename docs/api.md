@@ -83,7 +83,7 @@ Tüm hatalar aynı gövdeyle döner:
 |---|---|---|---|---|
 | POST | `/stock/movements` | Personel | Elle stok girişi ya da çıkışı; işlemi yapan oturumdan alınır | `INSUFFICIENT_STOCK` (409), `STOCK_CONFLICT` (409), `PRODUCT_INACTIVE` (400) |
 | GET | `/stock/movements` | Personel | Stok hareketleri (sayfalı; `from`, `to`, `product_id`, `type`, `user_id`, `order_code`) | |
-| GET | `/stock/critical` | Personel | Kritik stoktaki (0 < stok < minimum) aktif ürünler, en kritik olan önce (sayfalı). Stoğu 0 olanlar dahil değildir | |
+| GET | `/stock/critical` | Personel | Kritik stoktaki (0 < stok < eşik) aktif ürünler, en kritik olan önce (sayfalı). Stoğu 0 olanlar dahil değildir. Eşik ürünün `critical_threshold` alanıdır: `DYNAMIC_REORDER_POINT=true` iken satış geçmişinden hesaplanan `reorder_point`, değilse ya da hesaplanmamışsa `min_stock` | |
 | GET | `/stock/critical/count` | Personel | Kritik stoktaki aktif ürün sayısı (`/stock/critical` ile aynı tanım) | |
 | GET | `/stock/summary` | Personel | Stok özeti (aktif ürün, kritik stok, bugünkü hareket) | |
 

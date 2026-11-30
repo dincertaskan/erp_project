@@ -19,6 +19,7 @@ from app.schemas.catalog import (
     ProductStats,
     ProductUpdateRequest,
     StockStatus,
+    critical_threshold,
     stock_status,
 )
 from app.schemas.common import Page, PageParams
@@ -40,7 +41,9 @@ def product_fields(product: Product) -> dict:
         "cost_price": product.cost_price,
         "stock": product.stock,
         "min_stock": product.min_stock,
-        "stock_status": stock_status(product.stock, product.min_stock),
+        "reorder_point": product.reorder_point,
+        "critical_threshold": critical_threshold(product),
+        "stock_status": stock_status(product.stock, critical_threshold(product)),
         "image_url": product.image_url,
         "is_active": product.is_active,
         "created_at": product.created_at,

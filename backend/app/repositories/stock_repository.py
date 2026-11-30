@@ -3,9 +3,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Float, and_, cast, func, select
+from sqlalchemy import ColumnElement, Float, and_, cast, func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.config import settings
 from app.models import Order, Product, StockMovement, StockMovementType
 from app.repositories.search import contains_pattern
 from app.schemas.stock import MovementFilters
@@ -14,11 +15,29 @@ from app.schemas.stock import MovementFilters
 # listesindeki stok filtresi bunları kullanır; ekrandaki etiketi üreten schemas.catalog.stock_status
 # aynı kuralı Python'da uygular (testle eşitliği sınanır).
 #   Tükendi: stok = 0
-#   Kritik:  0 < stok < minimum
-#   Yeterli: stok > 0 ve stok >= minimum
-OUT_OF_STOCK = Product.stock <= 0
-CRITICAL = and_(Product.stock > 0, Product.stock < Product.min_stock)
-SUFFICIENT = and_(Product.stock > 0, Product.stock >= Product.min_stock)
+#   Kritik:  0 < stok < eşik
+#   Yeterli: stok > 0 ve stok >= eşik
+# Eşik normalde elle girilen min_stock'tur. DYNAMIC_REORDER_POINT açıkken satış geçmişinden hesaplanan
+# reorder_point kullanılır; hesaplanmamış üründe min_stock'a düşülür (PBI-47). Ayar çalışma anında
+# okunur, bu yüzden tanımlar sabit değil fonksiyondur.
+
+
+def critical_threshold() -> ColumnElement[int]:
+    if settings.DYNAMIC_REORDER_POINT:
+        return func.coalesce(Product.reorder_point, Product.min_stock)
+    return Product.min_stock
+
+
+def out_of_stock() -> ColumnElement[bool]:
+    return Product.stock <= 0
+
+
+def critical() -> ColumnElement[bool]:
+    return and_(Product.stock > 0, Product.stock < critical_threshold())
+
+
+def sufficient() -> ColumnElement[bool]:
+    return and_(Product.stock > 0, Product.stock >= critical_threshold())
 
 
 class StockRepository:
@@ -53,19 +72,19 @@ class StockRepository:
         return list(items), total
 
     def critical(self, *, category_ids: Sequence[int], offset: int, limit: int) -> tuple[list[Product], int]:
-        query = select(Product).where(Product.is_active.is_(True), CRITICAL)
+        query = select(Product).where(Product.is_active.is_(True), critical())
         if category_ids:
             query = query.where(Product.category_id.in_(category_ids))
         total = self.db.scalar(select(func.count()).select_from(query.subquery()))
-        # En kritik önce: stok / minimum oranı küçük olan üstte (min_stock > stock > 0 olduğundan sıfıra bölünmez).
-        ratio = cast(Product.stock, Float) / Product.min_stock
+        # En kritik önce: stok / eşik oranı küçük olan üstte (eşik > stock > 0 olduğundan sıfıra bölünmez).
+        ratio = cast(Product.stock, Float) / critical_threshold()
         products = self.db.scalars(
             query.options(joinedload(Product.category)).order_by(ratio, Product.name).offset(offset).limit(limit)
         ).all()
         return list(products), total
 
     def critical_count(self) -> int:
-        return self.db.scalar(select(func.count()).where(Product.is_active.is_(True), CRITICAL))
+        return self.db.scalar(select(func.count()).where(Product.is_active.is_(True), critical()))
 
     def active_product_count(self) -> int:
         return self.db.scalar(select(func.count()).where(Product.is_active.is_(True)))
