@@ -1,35 +1,57 @@
-﻿import unittest
-import pandas as pd
-from inventory_sim import compute_conformal_offsets, simulate_policy
+import unittest
+from experiments.forecast.inventory_sim import (
+    compute_interval_coverage,
+    conformal_calibrate_intervals,
+    critical_quantile,
+    simulate_order_up_to,
+    validate_prices,
+)
 
-class TestInventorySim(unittest.TestCase):
-    def test_inventory_conservation_and_costs(self):
-        weeks = pd.date_range("2020-01-06", periods=3, freq="W-MON")
-        series = pd.DataFrame([
-            {"category_id": 1, "category_name": "Test", "week": weeks[0], "quantity": 4, "requested_quantity": 0},
-            {"category_id": 1, "category_name": "Test", "week": weeks[1], "quantity": 8, "requested_quantity": 0},
-            {"category_id": 1, "category_name": "Test", "week": weeks[2], "quantity": 2, "requested_quantity": 0},
-        ])
-        targets = pd.DataFrame([
-            {"target_idx": 0, "category_id": 1, "target_stock": 6.0},
-            {"target_idx": 1, "category_id": 1, "target_stock": 6.0},
-            {"target_idx": 2, "category_id": 1, "target_stock": 6.0},
-        ])
-        costs = pd.DataFrame([{"category_id": 1, "sale_price": 100.0, "cost_price": 60.0, "unit_stockout_cost": 40.0, "unit_holding_cost": 1.2}])
-        res = simulate_policy(series, targets, costs, "Test Politika")
-        # Hafta 0: 6-4=2 kalan | Hafta 1: max(2,6)=6, 6-8 -> 2 eksik, 0 kalan | Hafta 2: max(0,6)=6, 6-2=4 kalan
-        self.assertEqual(res["Karsilanamayan Talep (Adet)"], 2)
-        self.assertAlmostEqual(res["Stoksuz Kalma Maliyeti (BRL)"], 80.0)
-        self.assertAlmostEqual(res["Elde Tutma Maliyeti (BRL)"], (2 + 0 + 4) * 1.2)
 
-    def test_conformal_offsets_non_negative(self):
-        preds = pd.DataFrame([
-            {"split": "calibration", "model": "M", "category_id": 1, "origin_idx": 10, "y_true": 15.0, "q50": 10.0},
-            {"split": "calibration", "model": "M", "category_id": 1, "origin_idx": 11, "y_true": 8.0, "q50": 10.0},
-        ])
-        offsets = compute_conformal_offsets(preds, "M", alpha=0.90)
-        self.assertIn(1, offsets)
-        self.assertGreaterEqual(offsets[1], 5.0)
+class TestInventorySimPBI43(unittest.TestCase):
+    def test_critical_quantile_valid_and_invalid(self):
+        q = critical_quantile(holding_cost=2.0, shortage_cost=8.0)
+        self.assertAlmostEqual(q, 0.8)
+        with self.assertRaises(ValueError):
+            critical_quantile(holding_cost=-1.0, shortage_cost=5.0)
+        with self.assertRaises(ValueError):
+            critical_quantile(holding_cost=1.0, shortage_cost=0.0)
+
+    def test_validate_prices_no_silent_100_fallback(self):
+        with self.assertRaises(RuntimeError):
+            validate_prices(None)
+        with self.assertRaises(ValueError):
+            validate_prices([])
+        prices = validate_prices([50.0, 75.0])
+        self.assertEqual(list(prices), [50.0, 75.0])
+
+    def test_raw_vs_conformal_coverage_and_rl_sim(self):
+        raw_cov = compute_interval_coverage([10, 12, 50, 11], [9, 10, 9, 10], [11, 13, 12, 12])
+        self.assertAlmostEqual(raw_cov, 0.75)
+
+        adj_lo, adj_hi, q_hat = conformal_calibrate_intervals(
+            cal_actuals=[10, 11, 12, 10],
+            cal_lower=[9, 10, 11, 9],
+            cal_upper=[11, 12, 13, 11],
+            test_lower=[9, 10, 11],
+            test_upper=[11, 12, 13],
+            alpha=0.10,
+        )
+        self.assertGreaterEqual(q_hat, 0.0)
+        self.assertEqual(len(adj_lo), 3)
+        self.assertEqual(len(adj_hi), 3)
+
+        res = simulate_order_up_to(
+            weekly_demand=[10, 12, 11, 9],
+            forecast_per_period=[10, 10, 10, 10],
+            prices=[40.0],
+            review_period=1,
+            lead_time=1,
+            min_stock_baseline=15.0,
+        )
+        self.assertGreater(res.total_cost, 0.0)
+        self.assertGreater(res.fill_rate, 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()
