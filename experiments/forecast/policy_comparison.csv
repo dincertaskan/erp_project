@@ -1,0 +1,10 @@
+Politika,Toplam Maliyet (BRL),Stoksuz Kalma Maliyeti (BRL),Elde Tutma Maliyeti (BRL),Karsilanan Talep / Fill Rate (%),Stoksuz Hafta Orani (%),Karsilanamayan Talep (Adet),Ort. Haftalik Kalan Stok (Adet)
+LightGBM - Nokta (q50),56248.1,3125.88,53122.22,99.74,2.25,46,61.41
+Chronos-2 - Nokta (q50),65421.68,1147.74,64273.94,99.78,2.03,39,73.35
+Mevcut ERP Kurali (4H Ort.),65450.7,955.64,64495.06,99.85,1.58,26,73.6
+Gecen Haftanin Aynisi (q50),77793.71,853.86,76939.85,99.85,1.46,26,86.99
+LightGBM - Konformal (%90),85607.57,1351.52,84256.05,99.88,0.79,20,92.41
+LightGBM - Ust Kantil (q90),90436.01,35.92,90400.09,99.99,0.11,2,101.21
+Chronos-2 - Konformal (%90),92134.16,515.7,91618.46,99.93,0.68,12,101.56
+Chronos-2 - Ust Kantil (q90),109954.42,205.64,109748.78,99.94,0.45,10,120.74
+Chronos-2 - Newsvendor Optimal,119957.22,187.68,119769.54,99.95,0.45,9,131.13
