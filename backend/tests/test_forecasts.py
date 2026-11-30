@@ -1,5 +1,6 @@
 ﻿import unittest
-from datetime import date, datetime, timezone
+from datetime import date
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -53,13 +54,14 @@ class ForecastServiceTest(unittest.TestCase):
 class ForecastApiTest(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace
+
         from fastapi.testclient import TestClient
+        from sqlalchemy.pool import StaticPool
+
         from app.core.database import get_db
         from app.core.deps import get_current_user
         from app.main import app
         from app.models.user import UserRole
-
-        from sqlalchemy.pool import StaticPool
         self.engine = create_engine(
             "sqlite:///:memory:",
             connect_args={"check_same_thread": False},

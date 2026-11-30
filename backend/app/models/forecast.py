@@ -1,6 +1,17 @@
 ﻿from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -28,7 +39,11 @@ class Forecast(Base):
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
     forecast_week: Mapped[date] = mapped_column(Date)
     horizon: Mapped[int] = mapped_column(Integer)
-    model_name: Mapped[str] = mapped_column(String(100), default="LightGBM (Kantil)", server_default="LightGBM (Kantil)")
+    model_name: Mapped[str] = mapped_column(
+        String(100),
+        default="LightGBM (Kantil)",
+        server_default="LightGBM (Kantil)",
+    )
     q10: Mapped[float] = mapped_column(Float)
     q50: Mapped[float] = mapped_column(Float)
     q90: Mapped[float] = mapped_column(Float)

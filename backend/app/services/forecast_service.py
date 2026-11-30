@@ -1,9 +1,9 @@
 ﻿from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
@@ -31,7 +31,7 @@ class ForecastService:
         reference_date: date | None = None,
         model_name: str = DEFAULT_MODEL_NAME,
     ) -> int:
-        ref = reference_date or datetime.now(timezone.utc).date()
+        ref = reference_date or datetime.now(UTC).date()
         current_week = _week_start(ref)
         lookback_start = current_week - timedelta(weeks=8)
 
@@ -51,7 +51,7 @@ class ForecastService:
             .where(
                 Product.category_id.is_not(None),
                 Order.status != OrderStatus.CANCELLED,
-                Order.created_at >= datetime.combine(lookback_start, datetime.min.time(), tzinfo=timezone.utc),
+                Order.created_at >= datetime.combine(lookback_start, datetime.min.time(), tzinfo=UTC),
             )
         ).all()
 

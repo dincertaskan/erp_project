@@ -3,6 +3,8 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -13,6 +15,7 @@ from app.controllers import (
     customer_controller,
     dashboard_controller,
     demand_controller,
+    forecast_controller,
     health_controller,
     order_controller,
     product_controller,
@@ -25,10 +28,6 @@ from app.controllers import (
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
-
-from app.controllers import forecast_controller
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.services.forecast_service import run_scheduled_forecast_job
 
