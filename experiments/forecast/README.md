@@ -94,3 +94,16 @@ Kaynak: https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
 Olist ve güncel uygulama siparişleri arasındaki tarih farkı,
 ortak haftalık zaman aralığını genişleterek seyreklik oranını
 artırabilir.
+
+## PBI-42: Talep Tahmini Deneyi
+
+Aynı test döneminde (son 12 hafta, 4 hafta ileri kayan pencere) dört model karşılaştırılmıştır (`seed=42`):
+
+| Model | MAE | sMAPE (%) | Pinball q10 | Pinball q50 | Pinball q90 | Ortalama Pinball |
+|---|---:|---:|---:|---:|---:|---:|
+| Chronos-2 (Zero-Shot) | 8,5884 | 92,50 | 2,2568 | 4,2942 | 1,9915 | 2,8475 |
+| LightGBM (Kantil) | 9,0931 | 92,95 | 2,1623 | 4,5465 | 2,3940 | 3,0343 |
+| Hareketli Ortalama (4H) | 9,0364 | 69,66 | 2,9553 | 4,5182 | 2,2238 | 3,2324 |
+| Geçen Haftanın Aynısı | 10,0905 | 68,19 | 3,5762 | 5,0452 | 2,4395 | 3,6870 |
+
+Çalıştırma: `python -m nbconvert --to notebook --execute --inplace experiments/forecast/forecast_experiment.ipynb`
