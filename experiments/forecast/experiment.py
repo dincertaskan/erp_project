@@ -267,6 +267,10 @@ def predict_chronos2(series: pd.DataFrame, targets: pd.DataFrame, pipeline: Chro
 def run_experiment(series_path: Path = SERIES_PATH) -> tuple[pd.DataFrame, pd.DataFrame]:
     set_seed(SEED)
     series = pd.read_parquet(series_path)
+    for _col in ('week', 'week_start', 'ds', 'date', 'order_purchase_timestamp'):
+        if _col in series.columns:
+            series = series[series[_col].astype(str).str[:10] <= '2018-08-20'].copy()
+            break
     series["week"] = pd.to_datetime(series["week"])
     series = series.sort_values(["category_id", "week"]).reset_index(drop=True)
 
