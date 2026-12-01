@@ -1,6 +1,6 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Avatar, Button, Card, Col, Descriptions, Form, Input, Row, Space, Typography } from 'antd';
+import { Alert, Avatar, Button, Card, Col, Descriptions, Form, Input, Row, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
@@ -9,9 +9,9 @@ import { ME_QUERY_KEY } from '@/auth/context';
 import { useAuth } from '@/auth/useAuth';
 import { RoleTag } from '@/components/StatusTag';
 import { colors } from '@/theme';
-import { applyServerErrors } from '@/utils/forms';
 import { fullNameMaxRule } from '@/utils/limits';
 import { formatDate, formatDateTime } from '@/utils/format';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface ProfileForm {
@@ -28,18 +28,24 @@ const emptyToNull = (value?: string | null) => (value ? value : null);
 export function ProfilePage() {
   usePageTitle('Profilim');
   const { user } = useAuth();
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<ProfileForm>();
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+
+  const save = useApiMutation({
+    mutationFn: async (payload: Partial<Record<keyof ProfileForm, string | null>>) =>
+      (await api.patch<CurrentUser>('/auth/me', payload)).data,
+    successMessage: 'Bilgileriniz kaydedildi.',
+    onSuccess: (data) => queryClient.setQueryData(ME_QUERY_KEY, data),
+    form,
+    showError: setError,
+  });
 
   if (!user) return null;
   const customer = user.customer;
 
-  const onFinish = async (values: ProfileForm) => {
+  const onFinish = (values: ProfileForm) => {
     setError(null);
-    setSaving(true);
     const payload = customer
       ? {
           full_name: values.full_name,
@@ -49,15 +55,7 @@ export function ProfilePage() {
           address: emptyToNull(values.address),
         }
       : { full_name: values.full_name };
-    try {
-      const { data } = await api.patch<CurrentUser>('/auth/me', payload);
-      queryClient.setQueryData(ME_QUERY_KEY, data);
-      message.success('Bilgileriniz kaydedildi.');
-    } catch (err) {
-      setError(applyServerErrors(form, err));
-    } finally {
-      setSaving(false);
-    }
+    save.mutate(payload);
   };
 
   return (
@@ -162,7 +160,7 @@ export function ProfilePage() {
                 <Link to="/profile/password">
                   <Button>Şifre Değiştir</Button>
                 </Link>
-                <Button type="primary" htmlType="submit" loading={saving}>
+                <Button type="primary" htmlType="submit" loading={save.isPending}>
                   Kaydet
                 </Button>
               </Space>

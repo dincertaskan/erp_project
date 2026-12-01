@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { App, Button, Modal, Space, Table, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { ApiError, api } from '@/api/client';
 import {
   orderActionDoneMessages,
   orderActionLabels,
@@ -13,6 +13,7 @@ import {
   type Shortage,
 } from '@/api/orders';
 import { invalidateStock } from '@/api/stock';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { formatNumber } from '@/utils/format';
 import { ShipmentModal } from './ShipmentModal';
 
@@ -44,34 +45,35 @@ interface OrderActionsProps {
 
 /** Sunucunun izin verdiği (allowed_actions) durum geçişlerini onay penceresiyle gösterir. */
 export function OrderActions({ order, size = 'middle', onDone }: OrderActionsProps) {
-  const { message, modal } = App.useApp();
+  const { modal } = App.useApp();
   const queryClient = useQueryClient();
   const [shortages, setShortages] = useState<Shortage[] | null>(null);
   const [shipping, setShipping] = useState(false);
 
-  const done = (action: OrderAction, data: OrderDetail) => {
-    message.success(`${order.order_code}: ${orderActionDoneMessages[action]}`);
-    if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
-    void queryClient.invalidateQueries({ queryKey: ['orders'] });
-    onDone?.(data);
-  };
-
-  // Hata kargo penceresinde gösterilir; takip numarası hatası alanın altına yazılır.
-  const ship = async (shipment: ShipmentInput) => {
-    const { data } = await api.post<OrderDetail>(`/orders/${order.id}/ship`, shipment);
-    done('ship', data);
-  };
-
-  const run = async (action: Exclude<OrderAction, 'ship'>) => {
-    try {
-      const { data } = await api.post<OrderDetail>(`/orders/${order.id}/${action}`);
-      done(action, data);
-    } catch (err) {
+  const transition = useApiMutation({
+    mutationFn: async ({ action, shipment }: { action: OrderAction; shipment?: ShipmentInput }) => {
+      const url = `/orders/${order.id}/${action}`;
+      return (await (shipment ? api.post<OrderDetail>(url, shipment) : api.post<OrderDetail>(url))).data;
+    },
+    successMessage: (_, { action }) => `${order.order_code}: ${orderActionDoneMessages[action]}`,
+    onSuccess: (data, { action }) => {
+      if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      onDone?.(data);
+    },
+    onError: (err, { action }) => {
+      // Kargo hatası kargo penceresinde gösterilir; takip numarası hatası alanın altına yazılır.
+      if (action === 'ship') return true;
       // Eksik kalem listesi yoksa boş pencere yerine sunucunun mesajı gösterilir.
       if (err instanceof ApiError && err.code === 'INSUFFICIENT_STOCK' && isShortageList(err.details)) {
         setShortages(err.details);
-      } else message.error(errorMessage(err));
-    }
+        return true;
+      }
+    },
+  });
+
+  const ship = async (shipment: ShipmentInput) => {
+    await transition.mutateAsync({ action: 'ship', shipment });
   };
 
   const confirm = (action: OrderAction) => {
@@ -85,7 +87,7 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
       okText: orderActionLabels[action],
       cancelText: 'Vazgeç',
       okButtonProps: action === 'cancel' ? { danger: true } : undefined,
-      onOk: () => run(action),
+      onOk: () => transition.run({ action }),
     });
   };
 
