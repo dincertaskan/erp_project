@@ -56,6 +56,9 @@ const order: MyOrderDetail = {
   shipping_address: null,
   note: null,
   timeline: [{ status: 'pending', at: '2026-11-21T10:00:00Z' }],
+  tracking_number: null,
+  carrier: null,
+  estimated_delivery: null,
 };
 
 const emptyPage = { items: [], total: 0, page: 1, page_size: 10 };
@@ -66,14 +69,19 @@ beforeEach(() => {
 
 describe('MyOrdersPage', () => {
   it('reads the status and page from the address and writes changes back', async () => {
-    const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { ...emptyPage, total: 30 } });
+    const get = vi
+      .spyOn(api, 'get')
+      .mockImplementation(async (url: string) => ({ data: url === '/me/orders' ? { ...emptyPage, total: 30 } : [] }));
     const { router } = renderRoutes(
       [{ path: '/shop/orders', element: <MyOrdersPage /> }],
       '/shop/orders?status=completed&page=2',
     );
 
-    await waitFor(() => expect(get).toHaveBeenCalled());
-    expect(get.mock.calls[0][1]?.params).toMatchObject({ status_group: 'completed', page: 2 });
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/me/orders', {
+        params: expect.objectContaining({ status_group: 'completed', page: 2 }),
+      }),
+    );
 
     fireEvent.click(await screen.findByText('İptal'));
 
@@ -86,17 +94,22 @@ describe('MyOrdersPage', () => {
   });
 
   it('shows an error with a retry instead of loading forever', async () => {
-    const get = vi
-      .spyOn(api, 'get')
-      .mockRejectedValueOnce(new ApiError(0, 'NETWORK_ERROR', 'Sunucuya ulaşılamıyor.'))
-      .mockResolvedValue({ data: emptyPage });
+    let failed = false;
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url !== '/me/orders') return { data: [] };
+      if (!failed) {
+        failed = true;
+        throw new ApiError(0, 'NETWORK_ERROR', 'Sunucuya ulaşılamıyor.');
+      }
+      return { data: emptyPage };
+    });
     renderRoutes([{ path: '/shop/orders', element: <MyOrdersPage /> }], '/shop/orders');
 
     expect(await screen.findByText('Siparişleriniz yüklenemedi')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tekrar Dene' }));
 
     expect(await screen.findByText('Henüz siparişiniz yok.')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledTimes(2);
+    expect(get.mock.calls.filter(([url]) => url === '/me/orders')).toHaveLength(2);
   });
 });
 
@@ -104,6 +117,7 @@ describe('ShopCatalogPage', () => {
   function mockCatalog() {
     return vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: AxiosRequestConfig) => {
       if (url === '/catalog/categories') return { data: [{ ...mouse.category, product_count: 1 }] };
+      if (url === '/me/demand-requests') return { data: [] };
       // Aramada sonuç çıkmazsa boş durumdaki "Filtreleri Temizle" düğmesi görünür.
       const search = (config?.params as { search?: string } | undefined)?.search;
       const items = search === 'klavye' ? [] : [mouse];

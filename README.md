@@ -24,7 +24,7 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 
 ```bash
 cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
-docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular
+docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
 docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed
 ```
 
@@ -84,6 +84,8 @@ Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alemb
 
 Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırken `SEED_PASSWORD` ile verilir; yukarıdaki komutlarda `Demo1234` kullanılmıştır.
 
+`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+
 | Rol | E-posta | Şifre |
 |---|---|---|
 | Yönetici | yonetici@example.com | Demo1234 |
@@ -125,7 +127,7 @@ docker compose --profile test run --rm --build backend-test               # bağ
 
 `backend/tests/test_scenarios.py` API düzeyinde senaryo testleridir: bir kullanıcının işini baştan sona HTTP çağrılarıyla yürütür, tarayıcı kullanmaz.
 
-Yerel sanal ortamda ve önyüzde:
+Yerel sanal ortamda ve önyüzde (Windows'ta `TEST_DATABASE_URL` içinde `localhost` yerine `127.0.0.1` yazın; `localhost` önce IPv6'ya çözülüp bağlantıları geciktirdiği için eşzamanlılık testleri zaman aşımına düşebilir):
 
 ```bash
 cd backend
@@ -163,6 +165,8 @@ docker compose -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend python -m app.seed   # isteğe bağlı demo verisi
 ```
 
+Üretimde göçler arka uç açılırken değil, ayrı bir adımda uygulanır: tek seferlik `migrate` servisi (aynı arka uç imajı) `alembic upgrade head` çalıştırıp çıkar, arka uç ancak bu adım başarıyla bitince başlar. Böylece birden fazla arka uç kopyası ya da worker göçleri aynı anda uygulamaya çalışmaz. Göç başarısız olursa arka uç açılmaz; hata `docker compose -f docker-compose.prod.yml logs migrate` ile görülür, düzeltmeden sonra `docker compose -f docker-compose.prod.yml run --rm migrate` ile adım yeniden çalıştırılabilir. Geliştirme compose'u ise kolaylık için `RUN_MIGRATIONS=1` ile göçleri arka uç açılışında uygular; bu değişken üretimde tanımlı değildir.
+
 - Uygulama: http://sunucu-adresi (`HTTP_PORT`, varsayılan 80)
 - `POSTGRES_PASSWORD` ve `SECRET_KEY` tanımlı değilse compose başlamaz.
 - HTTPS için önüne TLS sonlandıran bir ters vekil (ör. sunucudaki nginx ya da Caddy) koyun.
@@ -172,6 +176,7 @@ docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend pyth
 
 - [API özeti](docs/api.md): uç noktalar, roller ve hata kodları
 - [Kullanıcı kılavuzu](docs/kullanici-kilavuzu.md): rollere göre ekranlar ve adım adım işlemler
+- [Mimari](docs/mimari.md): bileşenler, arka uç katmanları, sipariş onayı akışı ve veri modeli
 - [Güvenlik kontrolü](docs/guvenlik-kontrolu.md): OWASP Top 10 incelemesi ve sonuçları
 - [Üçüncü taraf lisansları](docs/lisanslar.md)
 - [Deneyler](experiments/README.md) ve [deney sonuçları](experiments/results/README.md)
@@ -188,6 +193,10 @@ docs/             Proje dokümantasyonu
 experiments/      Ölçüm deneyleri ve sonuçları
 ```
 
-## Lisans ve veri
+## Lisans
 
-Demo ve ölçümlerde Olist Brazilian E-Commerce Public Dataset kullanılır (kaynak: Kaggle, Olist; lisans: CC BY-NC-SA 4.0). Müşteri adları ve e-postaları anonimleştirilir; gerçek kişisel veri kullanılmaz. Kullanılan paketlerin lisansları için [docs/lisanslar.md](docs/lisanslar.md) dosyasına bakın.
+Projenin kaynak kodu [MIT lisansı](LICENSE) ile lisanslanmıştır.
+
+Demo ve ölçümlerde Olist Brazilian E-Commerce Public Dataset kullanılır (kaynak: Kaggle, Olist). Veri seti CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan kullanım şartı taşır ve türetilmiş verinin aynı lisansla paylaşılmasını ister. Bu nedenle veri seti depoya eklenmez; `backend/data/olist/` klasörü git dışındadır. Müşteri adları ve e-postaları aktarım sırasında anonimleştirilir; gerçek kişisel veri kullanılmaz.
+
+Kullanılan paketlerin ve dış kaynakların lisansları için [docs/lisanslar.md](docs/lisanslar.md) dosyasına bakın.

@@ -1,17 +1,16 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core import clock
-from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError, UnprocessableError
+from app.core.errors import AppError, ConflictError, ForbiddenError, NotFoundError
 from app.models import (
     AuditEvent,
     Customer,
     Order,
-    OrderItem,
     OrderStatus,
     OrderStatusHistory,
     Product,
@@ -23,19 +22,27 @@ from app.models import (
 from app.repositories.order_repository import OrderFilters, OrderRepository
 from app.schemas.common import PageParams
 from app.schemas.order import (
+    BulkShipRequest,
+    BulkShipResult,
     OrderAction,
     OrderCreateRequest,
     OrderDetail,
     OrderListItem,
     OrderMovementOut,
     OrderPage,
+    OrderRef,
+    PickList,
+    ShipmentRequest,
     Shortage,
 )
-from app.services import audit
+from app.services import audit, customer_stats
+from app.services.delivery import delivery_window
+from app.services.order_builder import build_order
 from app.services.stock_ledger import (
     InsufficientStockError,
     apply_movement,
     commit_stock_changes,
+    flush_stock_changes,
     lock_products,
     shortage,
     with_retry,
@@ -75,23 +82,6 @@ TIMESTAMP_FIELDS = {
     OrderStatus.COMPLETED: "completed_at",
     OrderStatus.CANCELLED: "cancelled_at",
 }
-
-
-# Tutar sütunları Numeric(12, 2): bu değeri aşan tutar veritabanında taşma hatası verir.
-MAX_AMOUNT = Decimal("9999999999.99")
-
-
-def ensure_amounts_fit(line_totals: list[Decimal]) -> None:
-    """Satır tutarları istekteki sırayla verilir; hata alanı istekteki satırı gösterir."""
-    errors = [
-        {"field": f"items.{index}.quantity", "message": "Satır tutarı izin verilen üst sınırı aşıyor."}
-        for index, line_total in enumerate(line_totals)
-        if line_total > MAX_AMOUNT
-    ]
-    if not errors and sum(line_totals, Decimal("0")) > MAX_AMOUNT:
-        errors.append({"field": "items", "message": "Sipariş toplamı izin verilen üst sınırı aşıyor."})
-    if errors:
-        raise UnprocessableError(errors)
 
 
 def allowed_actions(order: Order, role: UserRole) -> list[OrderAction]:
@@ -170,6 +160,9 @@ class OrderService:
                 "shipped_at": order.shipped_at,
                 "completed_at": order.completed_at,
                 "cancelled_at": order.cancelled_at,
+                "tracking_number": order.tracking_number,
+                "carrier": order.carrier,
+                "estimated_delivery": delivery_window(order),
                 "item_count": len(order.items),
                 "items": order.items,
                 "history": order.history,
@@ -205,49 +198,49 @@ class OrderService:
                 details={"products": inactive},
             )
 
-        ensure_amounts_fit([products[i.product_id].sale_price * i.quantity for i in data.items])
-
-        order = Order(
-            order_code=self.orders.next_code(clock.now().year),
+        order = build_order(
+            self.db,
             customer=customer,
-            status=OrderStatus.PENDING,
+            lines=[(products[i.product_id], i.quantity) for i in data.items],
             payment_method=data.payment_method,
             shipping_address=data.shipping_address or compose_address(customer),
-            note=data.note or None,
+            note=data.note,
             created_by_id=actor.id,
-            total_amount=Decimal("0"),
+            changed_by_id=actor.id,
         )
-        # Fiyat her zaman sunucuda okunur; istemciden fiyat alınmaz. Stok burada düşülmez (karar 3: onayda).
-        for item in data.items:
-            product = products[item.product_id]
-            line_total = product.sale_price * item.quantity
-            order.items.append(
-                OrderItem(product=product, quantity=item.quantity, unit_price=product.sale_price, line_total=line_total)
-            )
-            order.total_amount += line_total
-        order.history.append(
-            OrderStatusHistory(from_status=None, to_status=OrderStatus.PENDING, changed_by_id=actor.id)
-        )
-        self.db.add(order)
         self.db.commit()
         return self.detail(actor, order.id)
 
     # --- Durum geçişleri ---
 
-    def transition(self, actor: User, order_id: int, action: OrderAction) -> OrderDetail:
-        with_retry(self.db, lambda: self._transition(actor, order_id, action))
+    def transition(
+        self, actor: User, order_id: int, action: OrderAction, shipment: ShipmentRequest | None = None
+    ) -> OrderDetail:
+        with_retry(self.db, lambda: self._transition(actor, order_id, action, shipment))
         return self.detail(actor, order_id)
 
-    def _transition(self, actor: User, order_id: int, action: OrderAction) -> None:
+    def ship(self, actor: User, order_id: int, shipment: ShipmentRequest) -> OrderDetail:
+        return self.transition(actor, order_id, OrderAction.SHIP, shipment)
+
+    def _transition(
+        self, actor: User, order_id: int, action: OrderAction, shipment: ShipmentRequest | None = None
+    ) -> None:
         order = self.orders.lock(order_id)
         if order is None:
             raise NotFoundError("Sipariş bulunamadı.")
-        transition = TRANSITIONS[action]
-        if actor.role not in transition.roles:
+        if actor.role not in TRANSITIONS[action].roles:
             raise ForbiddenError("Bu işlem için yetkiniz yok.")
         if action not in allowed_actions(order, actor.role):
             raise ConflictError("Sipariş bu durumdayken bu işlem yapılamaz.", code="INVALID_TRANSITION")
+        self._apply(actor, order, action, shipment)
+        # Stok yazmaları önce gönderilir: iyimser moddaki çakışma yeniden denenebilir hataya dönüşsün.
+        flush_stock_changes(self.db)
+        customer_stats.refresh(self.db, order.customer_id)
+        commit_stock_changes(self.db)
 
+    def _apply(self, actor: User, order: Order, action: OrderAction, shipment: ShipmentRequest | None = None) -> None:
+        """Kilitli ve geçişe uygun siparişte durumu değiştirir; stok, denetim ve durum geçmişi dahil. Commit etmez."""
+        transition = TRANSITIONS[action]
         previous = order.status
         if action == OrderAction.APPROVE:
             self._deduct_stock(actor, order)
@@ -265,12 +258,99 @@ class OrderService:
                 old={"status": previous.value},
                 new={"status": OrderStatus.CANCELLED.value},
             )
+        if shipment is not None:
+            order.tracking_number, order.carrier = shipment.tracking_number, shipment.carrier
         order.status = transition.target
         setattr(order, TIMESTAMP_FIELDS[transition.target], datetime.now(UTC))
         order.history.append(
             OrderStatusHistory(from_status=previous, to_status=transition.target, changed_by_id=actor.id)
         )
+
+    def update_shipment(self, actor: User, order_id: int, shipment: ShipmentRequest) -> OrderDetail:
+        """Kargolanmış siparişin takip numarasını ve kargo firmasını düzeltir (PBI-59)."""
+        order = self.orders.lock(order_id)
+        if order is None:
+            raise NotFoundError("Sipariş bulunamadı.")
+        if order.status != OrderStatus.SHIPPED or order.source != RecordSource.APP:
+            raise ConflictError(
+                "Takip numarası yalnızca Kargolandı durumundaki siparişlerde düzenlenebilir.",
+                code="SHIPMENT_NOT_EDITABLE",
+            )
+        old = {"tracking_number": order.tracking_number, "carrier": order.carrier}
+        new = {"tracking_number": shipment.tracking_number, "carrier": shipment.carrier}
+        if old != new:
+            order.tracking_number, order.carrier = shipment.tracking_number, shipment.carrier
+            audit.record(
+                self.db,
+                AuditEvent.ORDER_SHIPMENT_UPDATED,
+                actor=actor,
+                entity_type="order",
+                entity_id=order.id,
+                entity_label=order.order_code,
+                old=old,
+                new=new,
+            )
+        self.db.commit()
+        return self.detail(actor, order_id)
+
+    # --- Toplu depo işlemleri (PBI-56) ---
+
+    def _bulk_orders(self, viewer: User, order_ids: list[int], *, lock: bool) -> list[Order]:
+        orders = self.orders.get_many(order_ids, lock=lock)
+        # Depo personelinin göremediği siparişler (detaydaki gibi) bulunamadı sayılır.
+        visible = visible_statuses(viewer)
+        if visible is not None:
+            orders = [o for o in orders if o.status in visible and o.source == RecordSource.APP]
+        missing = sorted(set(order_ids) - {order.id for order in orders})
+        if missing:
+            raise NotFoundError("Sipariş bulunamadı.", details={"order_ids": missing})
+        return orders
+
+    def pick_list(self, viewer: User, order_ids: list[int]) -> PickList:
+        """Hazırlanan siparişlerin kalemlerini ürün başına toplar (SKU sırasıyla)."""
+        orders = self._bulk_orders(viewer, order_ids, lock=False)
+        invalid = [o.order_code for o in orders if not _preparing_app_order(o)]
+        if invalid:
+            raise OrdersNotPreparingError(invalid, status_code=422)
+
+        lines: dict[int, dict] = {}
+        for order in orders:
+            for item in order.items:
+                line = lines.setdefault(
+                    item.product_id,
+                    {
+                        "product_id": item.product_id,
+                        "sku": item.product.sku,
+                        "name": item.product.name,
+                        "quantity": 0,
+                        "orders": [],
+                    },
+                )
+                line["quantity"] += item.quantity
+                line["orders"].append({"id": order.id, "order_code": order.order_code, "quantity": item.quantity})
+        sorted_lines = sorted(lines.values(), key=lambda line: (line["sku"], line["product_id"]))
+        return PickList.model_validate(
+            {
+                "orders": [
+                    {"id": o.id, "order_code": o.order_code, "customer": o.customer, "item_count": len(o.items)}
+                    for o in orders
+                ],
+                "lines": sorted_lines,
+                "total_quantity": sum(line["quantity"] for line in sorted_lines),
+            }
+        )
+
+    def bulk_ship(self, actor: User, data: BulkShipRequest) -> BulkShipResult:
+        """Seçilen siparişleri tek işlemde kargoya verir: biri bile uygun değilse hiçbiri değişmez (409)."""
+        orders = self._bulk_orders(actor, data.order_ids, lock=True)
+        shipments = {shipment.order_id: shipment for shipment in data.shipments}
+        invalid = [o.order_code for o in orders if OrderAction.SHIP not in allowed_actions(o, actor.role)]
+        if invalid:
+            raise OrdersNotPreparingError(invalid, status_code=409)
+        for order in orders:
+            self._apply(actor, order, OrderAction.SHIP, shipments.get(order.id))
         commit_stock_changes(self.db)
+        return BulkShipResult(shipped=[OrderRef(id=o.id, order_code=o.order_code) for o in orders])
 
     def _deduct_stock(self, actor: User, order: Order) -> None:
         """Onay tek işlemde yapılır: bir kalemde bile stok yetmezse hiçbir şey değişmez ve tüm eksikler bildirilir."""
@@ -305,6 +385,22 @@ class OrderService:
                 order_id=order.id,
                 description=f"{order.order_code} siparişi iptal edildi",
             )
+
+
+class OrdersNotPreparingError(AppError):
+    code = "ORDERS_NOT_PREPARING"
+
+    def __init__(self, order_codes: list[str], *, status_code: int):
+        super().__init__(
+            f"Yalnızca Hazırlanıyor durumundaki siparişler işlenebilir: {', '.join(order_codes)}.",
+            details={"order_codes": order_codes},
+        )
+        self.status_code = status_code
+
+
+def _preparing_app_order(order: Order) -> bool:
+    # Olist siparişleri salt okunurdur; depo iş kuyruğuna girmez.
+    return order.status == OrderStatus.PREPARING and order.source == RecordSource.APP
 
 
 def _order_fields(order: Order) -> dict:

@@ -8,7 +8,6 @@ from sqlalchemy import delete, select
 
 from app.core.clock import BUSINESS_TZ
 from app.core.config import settings
-from app.core.database import SessionLocal
 from app.core.errors import ConflictError
 from app.core.security import hash_password
 from app.models import (
@@ -28,9 +27,9 @@ from app.models import (
 )
 from app.repositories.order_repository import OrderRepository
 from app.schemas.order import OrderAction
-from app.services import order_service
+from app.services import order_builder
 from app.services.order_service import OrderService
-from tests.conftest import auth_headers
+from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique, unique_email
 
 
 def create_order(client, admin, customer, items, **extra):
@@ -43,8 +42,12 @@ def create_order(client, admin, customer, items, **extra):
     return client.post("/orders", headers=auth_headers(admin), json=payload)
 
 
+SHIPMENT = {"tracking_number": "YK-1000001", "carrier": "Yurtiçi Kargo"}
+
+
 def act(client, user, order_id, action):
-    return client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user))
+    body = SHIPMENT if action == "ship" else None
+    return client.post(f"/orders/{order_id}/{action}", headers=auth_headers(user), json=body)
 
 
 @pytest.fixture
@@ -94,7 +97,7 @@ def test_order_code_sequence_restarts_every_year(client, admin, customer, make_p
 
     def create_at(*moment):
         fake_clock = SimpleNamespace(now=lambda: datetime(*moment, tzinfo=BUSINESS_TZ))
-        monkeypatch.setattr(order_service, "clock", fake_clock)
+        monkeypatch.setattr(order_builder, "clock", fake_clock)
         return create_order(client, admin, customer, [(product, 1)]).json()["order_code"]
 
     codes = [
@@ -121,26 +124,29 @@ def test_rolled_back_order_does_not_consume_a_number(db):
 def test_concurrent_order_codes_never_collide():
     """Aynı yıl için eşzamanlı istekler sayaç satırında sıraya girer; her biri farklı numara alır."""
     year, workers = 2034, 6
-    barrier = threading.Barrier(workers)
+    barrier = threading.Barrier(workers, timeout=THREAD_JOIN_TIMEOUT)
     codes: list[str] = []
 
+    def clear_counter():
+        with ConcurrentSession() as session:
+            session.execute(delete(OrderCodeCounter).where(OrderCodeCounter.year == year))
+            session.commit()
+
     def take_code():
-        with SessionLocal() as session:
+        with ConcurrentSession() as session:
             barrier.wait()
             codes.append(OrderRepository(session).next_code(year))
             session.commit()
 
+    clear_counter()  # yarıda kalmış önceki bir çalışmadan satır kalmışsa
     threads = [threading.Thread(target=take_code) for _ in range(workers)]
     try:
         for thread in threads:
             thread.start()
-        for thread in threads:
-            thread.join(timeout=15)
+        join_threads(threads)
         assert sorted(codes) == [f"SIP-{year}-{n:06d}" for n in range(1, workers + 1)]
     finally:
-        with SessionLocal() as session:
-            session.execute(delete(OrderCodeCounter).where(OrderCodeCounter.year == year))
-            session.commit()
+        clear_counter()
 
 
 def test_client_prices_are_ignored(client, admin, customer, make_product):
@@ -453,21 +459,21 @@ def test_customer_search_for_order_entry(client, admin, customer):
 @pytest.fixture
 def committed_orders():
     """Aynı 5 adetlik ürün için 3'er adetlik iki sipariş; veriler gerçekten commit edilir."""
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         admin = User(
             full_name="Eşzamanlı Yönetici",
-            email="order-race@example.com",
+            email=unique_email("order-race"),
             password_hash=hash_password("Test1234"),
             role=UserRole.ADMIN,
         )
-        customer = Customer(full_name="Yarış Müşterisi", email="order-race-customer@example.com")
-        category = Category(name="Sipariş Yarışı")
-        product = Product(sku="RACE-0001", name="Yarış", category=category, stock=5, sale_price=Decimal("10"))
+        customer = Customer(full_name="Yarış Müşterisi", email=unique_email("order-race-customer"))
+        category = Category(name=unique("Sipariş Yarışı"))
+        product = Product(sku=unique("RACE"), name="Yarış", category=category, stock=5, sale_price=Decimal("10"))
         session.add_all([admin, customer, category, product])
         session.flush()
         orders = [
             Order(
-                order_code=f"RACE-{n}",
+                order_code=unique(f"RACE-{n}"),
                 customer=customer,
                 total_amount=Decimal("30"),
                 payment_method="credit_card",
@@ -483,7 +489,7 @@ def committed_orders():
         ids = {"admin": admin.id, "product": product.id, "orders": [o.id for o in orders]}
         cleanup = {"customer": customer.id, "category": category.id}
     yield ids
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         session.execute(delete(StockMovement).where(StockMovement.product_id == ids["product"]))
         session.execute(delete(OrderStatusHistory).where(OrderStatusHistory.order_id.in_(ids["orders"])))
         session.execute(delete(Order).where(Order.id.in_(ids["orders"])))
@@ -497,11 +503,11 @@ def committed_orders():
 @pytest.mark.parametrize("strategy", ["pessimistic", "optimistic"])
 def test_concurrent_approvals_never_oversell(committed_orders, monkeypatch, strategy):
     monkeypatch.setattr(settings, "STOCK_STRATEGY", strategy)
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(2, timeout=THREAD_JOIN_TIMEOUT)
     results: list[str] = []
 
     def approve(order_id: int):
-        with SessionLocal() as session:
+        with ConcurrentSession() as session:
             actor = session.get(User, committed_orders["admin"])
             barrier.wait()
             try:
@@ -513,11 +519,10 @@ def test_concurrent_approvals_never_oversell(committed_orders, monkeypatch, stra
     threads = [threading.Thread(target=approve, args=(order_id,)) for order_id in committed_orders["orders"]]
     for thread in threads:
         thread.start()
-    for thread in threads:
-        thread.join(timeout=15)
+    join_threads(threads)
 
     assert sorted(results) == ["INSUFFICIENT_STOCK", "ok"]
-    with SessionLocal() as session:
+    with ConcurrentSession() as session:
         assert session.get(Product, committed_orders["product"]).stock == 2
         movements = session.scalars(
             select(StockMovement).where(StockMovement.product_id == committed_orders["product"])

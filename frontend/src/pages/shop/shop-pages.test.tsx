@@ -79,7 +79,7 @@ describe('ShopProductCard', () => {
     );
 
     expect(screen.getByText('Stokta Yok', { selector: '.ant-typography' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Stokta Yok/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Sepete Ekle/ })).toBeDisabled();
   });
 });
 
@@ -270,6 +270,9 @@ describe('MyOrderDetailPage', () => {
       shipping_address: 'Örnek Mah. No: 1, İstanbul',
       note: null,
       timeline: [{ status: 'pending', at: '2026-11-21T10:00:00Z' }],
+      tracking_number: null,
+      carrier: null,
+      estimated_delivery: null,
     };
     vi.spyOn(api, 'get').mockResolvedValue({ data: order });
     renderRoutes([{ path: '/shop/orders/:id', element: <MyOrderDetailPage /> }], '/shop/orders/55?new=1');
@@ -277,6 +280,48 @@ describe('MyOrderDetailPage', () => {
     expect(await screen.findByText('Siparişiniz alındı!')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'İptal Et' })).toBeInTheDocument();
     expect(screen.getByText('Kapıda Ödeme')).toBeInTheDocument();
+    expect(screen.queryByText('Takip Numarası')).not.toBeInTheDocument();
+  });
+
+  const shippedOrder: MyOrderDetail = {
+    id: 56,
+    order_code: 'SIP-2026-000056',
+    created_at: '2026-11-21T10:00:00Z',
+    status: 'shipped',
+    total_amount: '200.00',
+    item_count: 1,
+    preview: [],
+    can_cancel: false,
+    items: [],
+    payment_method: 'credit_card',
+    shipping_address: null,
+    note: null,
+    timeline: [
+      { status: 'pending', at: '2026-11-21T10:00:00Z' },
+      { status: 'preparing', at: '2026-11-21T12:00:00Z' },
+      { status: 'shipped', at: '2026-11-24T09:00:00Z' },
+    ],
+    tracking_number: 'YK-123456789',
+    carrier: 'Yurtiçi Kargo',
+    estimated_delivery: { earliest: '2026-11-25', latest: '2026-11-27' },
+  };
+
+  it('shows the tracking number and the estimated delivery of a shipped order', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: shippedOrder });
+    renderRoutes([{ path: '/shop/orders/:id', element: <MyOrderDetailPage /> }], '/shop/orders/56');
+
+    expect(await screen.findByText('YK-123456789')).toBeInTheDocument();
+    expect(screen.getByText('Yurtiçi Kargo')).toBeInTheDocument();
+    expect(screen.getByText('Tahmini Teslim')).toBeInTheDocument();
+    expect(screen.getByText('25.11.2026 – 27.11.2026')).toBeInTheDocument();
+  });
+
+  it('says so when a shipped order has no tracking number', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { ...shippedOrder, tracking_number: null, carrier: null } });
+    renderRoutes([{ path: '/shop/orders/:id', element: <MyOrderDetailPage /> }], '/shop/orders/56');
+
+    expect(await screen.findByText('Takip numarası girilmemiş')).toBeInTheDocument();
+    expect(screen.getByText('25.11.2026 – 27.11.2026')).toBeInTheDocument();
   });
 });
 

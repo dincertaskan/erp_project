@@ -31,7 +31,6 @@ class Settings(BaseSettings):
     # Yalnızca HMAC algoritmaları; "none" ya da açık anahtar algoritmaları yapılandırmayla seçilemez.
     ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
-    UPLOAD_DIR: Path = BASE_DIR / "uploads"
     # Virgülle ayrılmış ek frontend adresleri (ör. http://192.168.1.20:5173)
     CORS_ORIGINS: str = ""
     # Deney 1: stok güncellemelerinde kötümser (SELECT ... FOR UPDATE) ya da iyimser (sürüm numarası) kilit.
@@ -48,6 +47,8 @@ class Settings(BaseSettings):
     # Her kayıt bcrypt yüzünden yaklaşık 250 ms CPU harcar; betikle toplu hesap açılmasını önler.
     REGISTER_RATE_LIMIT: int = Field(5, ge=1)
     REGISTER_RATE_WINDOW_MINUTES: int = Field(10, ge=1)
+    # Başarısız ve engellenen giriş denetim kayıtları bu kadar gün saklanır; eskileri yeni hatalı denemede silinir.
+    AUDIT_LOGIN_FAILED_RETENTION_DAYS: int = Field(90, ge=1)
 
     @field_validator("DATABASE_URL")
     @classmethod

@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  AuditOutlined,
   BarChartOutlined,
   DashboardOutlined,
   HistoryOutlined,
@@ -52,6 +53,7 @@ export const adminNavigation: NavGroup[] = [
       { path: '/stock', name: 'Stok İşlemleri', icon: <InboxOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/stock/movements', name: 'Stok Hareketleri', icon: <SwapOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/stock/critical', name: 'Kritik Stok', icon: <WarningOutlined />, roles: ['admin', 'warehouse'] },
+      { path: '/stock/counts', name: 'Stok Sayımı', icon: <AuditOutlined />, roles: ['admin', 'warehouse'] },
     ],
   },
   {

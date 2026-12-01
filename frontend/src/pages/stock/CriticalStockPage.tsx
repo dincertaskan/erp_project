@@ -49,7 +49,7 @@ export function CriticalStockPage() {
       align: 'right',
       width: 110,
       render: (_, row) => (
-        <strong className="tabular-nums" style={{ color: '#DC2626' }}>
+        <strong className="tabular-nums" style={{ color: 'var(--c-danger)' }}>
           {formatNumber(row.stock)}
         </strong>
       ),
@@ -106,7 +106,9 @@ export function CriticalStockPage() {
         />
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          {count ? <Alert type="error" showIcon message={`${count} ürün kritik stok seviyesinde.`} /> : null}
+          {count ? (
+            <Alert type="error" showIcon message={`${formatNumber(count)} ürün kritik stok seviyesinde.`} />
+          ) : null}
           <ProTable<CriticalProduct>
             rowKey="id"
             actionRef={actionRef}

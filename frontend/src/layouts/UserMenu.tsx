@@ -3,6 +3,7 @@ import { Button, Dropdown } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
 import { roleLabels } from '@/utils/labels';
+import { useTheme } from '@/hooks/useTheme';
 
 /** Ad ve soyadın baş harfleri (Türkçe büyük harfle): "ilkay Yılmaz" → "İY" */
 function initials(fullName: string): string {
@@ -14,11 +15,17 @@ function initials(fullName: string): string {
 export function UserMenu() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { mode, setMode } = useTheme();
   if (!user) return null;
 
   const onClick = ({ key }: { key: string }) => {
-    if (key === 'logout') {
-      // Giriş ekranına yönlendirmeyi RequireAuth yapar.
+    if (key === 'theme-light') {
+      setMode('light');
+    } else if (key === 'theme-dark') {
+      setMode('dark');
+    } else if (key === 'theme-system') {
+      setMode('system');
+    } else if (key === 'logout') {
       void logout();
     } else {
       navigate(key);
@@ -34,6 +41,24 @@ export function UserMenu() {
         items: [
           { key: '/profile', icon: <UserOutlined />, label: 'Profilim' },
           { key: '/profile/password', icon: <KeyOutlined />, label: 'Şifre Değiştir' },
+          {
+            key: 'theme',
+            label: 'Görünüm',
+            children: [
+              {
+                key: 'theme-light',
+                label: mode === 'light' ? '✓ Açık' : 'Açık',
+              },
+              {
+                key: 'theme-dark',
+                label: mode === 'dark' ? '✓ Koyu' : 'Koyu',
+              },
+              {
+                key: 'theme-system',
+                label: mode === 'system' ? '✓ Sistem' : 'Sistem',
+              },
+            ],
+          },
           { type: 'divider' },
           { key: 'logout', icon: <LogoutOutlined />, label: 'Çıkış Yap', danger: true },
         ],

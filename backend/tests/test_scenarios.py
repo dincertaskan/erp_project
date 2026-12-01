@@ -4,6 +4,8 @@ from app.core import clock
 from app.models import UserRole
 from tests.conftest import TEST_PASSWORD, auth_headers
 
+SHIPMENT = {"tracking_number": "ARAS-20260001", "carrier": "Aras Kargo"}
+
 
 def login(client, email: str, password: str = TEST_PASSWORD) -> dict[str, str]:
     response = client.post("/auth/login", json={"email": email, "password": password})
@@ -118,17 +120,18 @@ def test_warehouse_staff_journey(client, admin, make_user, make_category, make_p
     assert detail["allowed_actions"] == ["ship"]
     assert client.post(f"/orders/{order['id']}/approve", headers=headers).status_code == 403
 
-    response = client.post(f"/orders/{order['id']}/ship", headers=headers)
+    response = client.post(f"/orders/{order['id']}/ship", headers=headers, json=SHIPMENT)
     assert response.status_code == 200, response.text
     shipped = response.json()
     assert shipped["status"] == "shipped"
     assert shipped["shipped_at"] is not None
+    assert (shipped["tracking_number"], shipped["carrier"]) == ("ARAS-20260001", "Aras Kargo")
     assert shipped["history"][-1]["changed_by"]["id"] == staff.id
     assert shipped["allowed_actions"] == []
     assert stock_of(client, headers, pen.id) == 17  # stok onayda düşüldü, kargoda değişmez
 
     # Aynı sipariş ikinci kez kargolanamaz.
-    response = client.post(f"/orders/{order['id']}/ship", headers=headers)
+    response = client.post(f"/orders/{order['id']}/ship", headers=headers, json=SHIPMENT)
     assert response.status_code == 409
     assert response.json()["code"] == "INVALID_TRANSITION"
 
@@ -311,7 +314,7 @@ def test_admin_order_lifecycle(client, admin, warehouse, customer):
     assert stock_of(client, headers, product["id"]) == 5
 
     # Depo personeli kargolar, yönetici tamamlar.
-    response = client.post(f"/orders/{order['id']}/ship", headers=login(client, warehouse.email))
+    response = client.post(f"/orders/{order['id']}/ship", headers=login(client, warehouse.email), json=SHIPMENT)
     assert response.status_code == 200, response.text
     response = client.post(f"/orders/{order['id']}/complete", headers=headers)
     assert response.status_code == 200, response.text

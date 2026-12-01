@@ -1,6 +1,7 @@
 import type { CategoryRef, Page } from './types';
+import type { DeliveryEstimate } from './orders';
 import type { OrderStatus, PaymentMethod } from '@/utils/labels';
-
+import { formatNumber } from '@/utils/format';
 export type Availability = 'in_stock' | 'low_stock' | 'out_of_stock';
 export type CatalogSort = 'recommended' | 'price_asc' | 'price_desc' | 'newest' | 'name';
 export type StatusGroup = 'active' | 'completed' | 'cancelled';
@@ -17,8 +18,23 @@ export interface CatalogProduct {
   available_qty: number;
 }
 
+/** "Stoğa gelince haber ver" talebi; notified_at doluysa ürün stoğa girmiştir. */
+export interface DemandRequest {
+  id: number;
+  product_id: number;
+  quantity: number;
+  created_at: string;
+  notified_at: string | null;
+}
+
+export interface MyDemandRequest extends DemandRequest {
+  product: CatalogProduct;
+}
+
 export interface CatalogProductDetail extends CatalogProduct {
   related: CatalogProduct[];
+  /** Müşterinin bu ürün için açık talebi */
+  demand_request: DemandRequest | null;
 }
 
 export interface CatalogPage extends Page<CatalogProduct> {
@@ -73,13 +89,16 @@ export interface MyOrderDetail extends MyOrderSummary {
   shipping_address: string | null;
   note: string | null;
   timeline: { status: OrderStatus; at: string }[];
+  tracking_number: string | null;
+  carrier: string | null;
+  estimated_delivery: DeliveryEstimate | null;
 }
 
 export const availabilityText = (product: Pick<CatalogProduct, 'availability' | 'available_qty'>) =>
   product.availability === 'out_of_stock'
     ? 'Stokta Yok'
     : product.availability === 'low_stock'
-      ? `Son ${product.available_qty} ürün`
+      ? `Son ${formatNumber(product.available_qty)} ürün`
       : 'Stokta';
 
 // Beyaz kart zemininde metin olarak AA kontrastında.
@@ -87,4 +106,11 @@ export const availabilityColor: Record<Availability, string> = {
   in_stock: '#047857',
   low_stock: '#B45309',
   out_of_stock: '#64748B',
+};
+
+// Koyu kart zemininde (#1E293B) metin olarak AA kontrastında.
+export const darkAvailabilityColor: Record<Availability, string> = {
+  in_stock: '#6EE7B7',
+  low_stock: '#FCD34D',
+  out_of_stock: '#94A3B8',
 };

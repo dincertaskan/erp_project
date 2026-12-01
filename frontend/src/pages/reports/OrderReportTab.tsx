@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, errorMessage } from '@/api/client';
 import { OrderStatusTag } from '@/components/StatusTag';
-import { formatCurrency, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, type OrderStatus } from '@/utils/labels';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
 import { ReportError } from './ReportError';
@@ -137,7 +137,7 @@ export function OrderReportTab() {
               },
               { title: 'Tarih', dataIndex: 'created_at', render: formatDateTime },
               { title: 'Müşteri', dataIndex: 'customer' },
-              { title: 'Kalem', dataIndex: 'item_count', align: 'right' },
+              { title: 'Kalem', dataIndex: 'item_count', align: 'right', render: formatNumber },
               {
                 title: 'Tutar',
                 dataIndex: 'total_amount',

@@ -15,8 +15,12 @@ class UserRepository:
     def get_by_email(self, email: str) -> User | None:
         return self.db.scalar(select(User).where(func.lower(User.email) == email.lower()))
 
-    def get_customer_by_email(self, email: str) -> Customer | None:
-        return self.db.scalar(select(Customer).where(func.lower(Customer.email) == email.lower()))
+    def get_customer_by_email(self, email: str, *, for_update: bool = False) -> Customer | None:
+        query = select(Customer).where(func.lower(Customer.email) == email.lower())
+        if for_update:
+            # Kilit beklenirken başka işlem kartı değiştirmiş olabilir; oturumdaki eski kopya değil son hâli okunur.
+            query = query.with_for_update().execution_options(populate_existing=True)
+        return self.db.scalar(query)
 
     def list(
         self,

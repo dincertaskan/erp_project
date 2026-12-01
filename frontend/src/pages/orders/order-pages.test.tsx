@@ -67,6 +67,9 @@ const detail: OrderDetail = {
   shipped_at: null,
   completed_at: null,
   cancelled_at: null,
+  tracking_number: null,
+  carrier: null,
+  estimated_delivery: null,
   items: [
     {
       id: 1,
@@ -151,6 +154,55 @@ describe('OrderDetailPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Eksik: 3/)).toBeInTheDocument();
     expect(screen.getByText('Kadıköy, İstanbul')).toBeInTheDocument();
+    expect(screen.queryByText('Takip Numarası')).not.toBeInTheDocument();
+  });
+
+  const shipped: OrderDetail = {
+    ...detail,
+    status: 'shipped',
+    allowed_actions: ['complete'],
+    shortages: [],
+    shipped_at: '2026-11-24T09:00:00Z',
+    tracking_number: 'YK-123456789',
+    carrier: 'Yurtiçi Kargo',
+    estimated_delivery: { earliest: '2026-11-25', latest: '2026-11-27' },
+  };
+
+  it('shows the shipment and lets staff correct the tracking number', async () => {
+    signIn('warehouse');
+    const corrected = { ...shipped, tracking_number: 'MNG-998877', carrier: 'MNG Kargo' };
+    // Kayıttan sonra sipariş yeniden okunur; sunucu düzeltilmiş bilgiyi döndürür.
+    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: shipped }).mockResolvedValue({ data: corrected });
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: corrected });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    expect(await screen.findByText('YK-123456789')).toBeInTheDocument();
+    expect(screen.getByText('25.11.2026 – 27.11.2026')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Düzenle/ }));
+    const dialog = await screen.findByRole('dialog');
+    const number = within(dialog).getByLabelText('Takip Numarası');
+    expect(number).toHaveValue('YK-123456789');
+    fireEvent.change(number, { target: { value: 'MNG-998877' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'MNG Kargo' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() =>
+      expect(put).toHaveBeenCalledWith('/orders/41/shipment', { tracking_number: 'MNG-998877', carrier: 'MNG Kargo' }),
+    );
+    expect(await screen.findByText('MNG-998877')).toBeInTheDocument();
+    expect(screen.getByText('SIP-2026-000041: Kargo bilgisi güncellendi.')).toBeInTheDocument();
+  });
+
+  it('shows imported orders without a tracking number as read-only', async () => {
+    signIn('admin');
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { ...shipped, source: 'olist', allowed_actions: [], tracking_number: null, carrier: null },
+    });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    expect(await screen.findByText('Takip numarası girilmemiş')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Düzenle/ })).not.toBeInTheDocument();
   });
 });
 

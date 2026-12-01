@@ -10,15 +10,20 @@ import { Tag } from 'antd';
 import type { ReactNode } from 'react';
 import {
   getStockStatus,
+  incomingMovementTypes,
   movementTypeLabels,
   orderStatusLabels,
   roleLabels,
+  stockCountStatusLabels,
   stockStatusLabels,
   type OrderStatus,
+  type StockCountStatus,
   type StockMovementType,
   type StockStatus,
   type UserRole,
 } from '@/utils/labels';
+import { formatNumber } from '@/utils/format';
+import { useTheme } from '@/hooks/useTheme';
 
 interface Tone {
   color: string;
@@ -39,13 +44,39 @@ const tones = {
   navy: { color: '#1E40AF', background: '#DBEAFE', border: '#BFDBFE' },
   cyan: { color: '#0E7490', background: '#ECFEFF', border: '#A5F3FC' },
 } satisfies Record<string, Tone>;
+const darkTones: Record<string, Tone> = {
+  amber: { color: '#FCD34D', background: '#422006', border: '#92400E' },
+  blue: { color: '#93C5FD', background: '#172554', border: '#1E40AF' },
+  purple: { color: '#C4B5FD', background: '#2E1065', border: '#6D28D9' },
+  green: { color: '#6EE7B7', background: '#052E16', border: '#166534' },
+  red: { color: '#FCA5A5', background: '#450A0A', border: '#991B1B' },
+  darkRed: { color: '#FECACA', background: '#450A0A', border: '#B91C1C' },
+  orange: { color: '#FDBA74', background: '#431407', border: '#9A3412' },
+  gray: { color: '#CBD5E1', background: '#334155', border: '#475569' },
+  navy: { color: '#BFDBFE', background: '#172554', border: '#1E40AF' },
+  cyan: { color: '#67E8F9', background: '#083344', border: '#155E75' },
+};
+
+function resolveTone(tone: Tone, dark: boolean): Tone {
+  if (!dark) return tone;
+  const key = Object.keys(tones).find((key) => tones[key as keyof typeof tones] === tone);
+  return key ? darkTones[key] : tone;
+}
 
 function ToneTag({ tone, icon, children }: { tone: Tone; icon?: ReactNode; children: ReactNode }) {
+  const { resolvedTheme } = useTheme();
+  const activeTone = resolveTone(tone, resolvedTheme === 'dark');
+
   return (
     <Tag
       icon={icon}
       bordered
-      style={{ color: tone.color, background: tone.background, borderColor: tone.border, marginInlineEnd: 0 }}
+      style={{
+        color: activeTone.color,
+        background: activeTone.background,
+        borderColor: activeTone.border,
+        marginInlineEnd: 0,
+      }}
     >
       {children}
     </Tag>
@@ -93,6 +124,8 @@ const movementTone: Record<StockMovementType, Tone> = {
   out: tones.red,
   order_out: tones.orange,
   cancel_return: tones.blue,
+  count_in: tones.cyan,
+  count_out: tones.purple,
 };
 
 export function MovementTypeTag({ type }: { type: StockMovementType }) {
@@ -101,13 +134,26 @@ export function MovementTypeTag({ type }: { type: StockMovementType }) {
 
 /** Hareket miktarı: girişler "+50", çıkışlar "−3" */
 export function MovementQuantity({ type, quantity }: { type: StockMovementType; quantity: number }) {
-  const incoming = type === 'in' || type === 'cancel_return';
+  const { resolvedTheme } = useTheme();
+  const tone = resolveTone(movementTone[type], resolvedTheme === 'dark');
+  const incoming = incomingMovementTypes.has(type);
+
   return (
-    <span style={{ color: movementTone[type].color, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
+    <span style={{ color: tone.color, fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>
       {incoming ? '+' : '−'}
-      {quantity}
+      {formatNumber(quantity)}
     </span>
   );
+}
+
+const stockCountTone: Record<StockCountStatus, Tone> = {
+  draft: tones.amber,
+  completed: tones.green,
+  cancelled: tones.gray,
+};
+
+export function StockCountStatusTag({ status }: { status: StockCountStatus }) {
+  return <ToneTag tone={stockCountTone[status]}>{stockCountStatusLabels[status]}</ToneTag>;
 }
 
 export function ActiveTag({ active }: { active: boolean }) {

@@ -2,7 +2,8 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
-from app.models import AuditEvent, AuditLog, Customer, UserRole
+from app.core.config import Settings, settings
+from app.models import AuditEvent, AuditLog, Customer, LoginAttempt, UserRole
 from tests.conftest import TEST_PASSWORD, auth_headers
 
 
@@ -152,6 +153,56 @@ def test_failed_login_is_logged_with_email_and_ip(client, db, admin):
     assert describe(wrong_password) == (None, "user", admin.id, admin.email, None, {"reason": "wrong_password"})
     assert describe(unknown) == (None, "user", None, "yok@example.com", None, {"reason": "unknown_email"})
     assert wrong_password.ip_address == "testclient"
+
+
+def test_throttled_login_is_logged_once_per_window_without_password(client, db, admin):
+    for _ in range(5):
+        client.post("/auth/login", json={"email": admin.email, "password": "Yanlis1234"})
+
+    for _ in range(3):
+        assert client.post("/auth/login", json={"email": admin.email, "password": "Gizli1234"}).status_code == 429
+
+    log = only_log(db, AuditEvent.LOGIN_THROTTLED)
+    assert describe(log)[:4] == (None, "user", None, admin.email.lower())
+    assert log.new_value["scope"] == "email_ip"
+    assert 0 < log.new_value["retry_after"] <= 15 * 60 + 1
+    assert log.ip_address == "testclient"
+    assert "Gizli1234" not in str(log.new_value)
+
+
+def test_ip_throttle_is_logged_once_per_ip_whatever_the_email(client, db):
+    now = datetime.now(UTC)
+    db.add_all(LoginAttempt(email=f"t{n}@example.com", ip_address="testclient", created_at=now) for n in range(20))
+    db.flush()
+
+    for n in range(3):
+        assert (
+            client.post("/auth/login", json={"email": f"yeni{n}@example.com", "password": "Yanlis1234"}).status_code
+            == 429
+        )
+
+    assert only_log(db, AuditEvent.LOGIN_THROTTLED).new_value["scope"] == "ip"
+
+
+def test_old_login_audit_records_are_pruned_after_retention(client, db, admin, monkeypatch):
+    monkeypatch.setattr(settings, "AUDIT_LOGIN_FAILED_RETENTION_DAYS", 30)
+    now = datetime.now(UTC)
+    old_failure = add_log(db, AuditEvent.LOGIN_FAILED, at=now - timedelta(days=31))
+    old_throttle = add_log(db, AuditEvent.LOGIN_THROTTLED, at=now - timedelta(days=31))
+    recent_failure = add_log(db, AuditEvent.LOGIN_FAILED, at=now - timedelta(days=29))
+    old_admin_action = add_log(db, AuditEvent.ROLE_CHANGED, actor=admin, at=now - timedelta(days=400))
+
+    client.post("/auth/login", json={"email": admin.email, "password": "Yanlis1234"})
+
+    remaining = set(db.scalars(select(AuditLog.id)))
+    assert {old_failure.id, old_throttle.id} & remaining == set()
+    assert {recent_failure.id, old_admin_action.id} <= remaining
+    assert len(remaining) == 3  # yeni hatalı giriş kaydı dahil
+
+
+def test_login_audit_retention_defaults_to_90_days(monkeypatch):
+    monkeypatch.delenv("AUDIT_LOGIN_FAILED_RETENTION_DAYS", raising=False)
+    assert Settings(_env_file=None).AUDIT_LOGIN_FAILED_RETENTION_DAYS == 90
 
 
 def test_successful_login_and_rejected_changes_are_not_logged(client, db, admin):

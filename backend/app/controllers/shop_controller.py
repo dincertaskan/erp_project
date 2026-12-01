@@ -20,6 +20,7 @@ from app.schemas.shop import (
     ShopOrderRequest,
     StatusGroup,
 )
+from app.services.demand_service import DemandService
 from app.services.shop_service import CatalogService, MyOrderService
 
 customer_only = require_roles(UserRole.CUSTOMER)
@@ -59,8 +60,10 @@ def catalog_products(
 
 
 @catalog_router.get("/products/{product_id}", response_model=CatalogProductDetail)
-def catalog_product(product_id: int, _: User = Depends(customer_only), db: Session = Depends(get_db)):
-    return CatalogService(db).product(product_id)
+def catalog_product(product_id: int, user: User = Depends(customer_only), db: Session = Depends(get_db)):
+    """demand_request: müşterinin bu ürün için açık "Stoğa gelince haber ver" talebi (yoksa null)."""
+    detail = CatalogService(db).product(product_id)
+    return detail.model_copy(update={"demand_request": DemandService(db, user).open_request(product_id)})
 
 
 @me_router.post("/cart/validate", response_model=CartValidation)

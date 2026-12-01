@@ -17,6 +17,21 @@ services:
       timeout: 5s
       retries: 10
 
+  # Tek seferlik göç adımı: arka uçtan önce bir kez çalışır ve çıkar. Birden fazla arka uç kopyası (ya da worker)
+  # açılırken göçleri aynı anda uygulamaya çalışmaz.
+  migrate:
+    build: ./backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-erp}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD tanımlanmalı}@db:5432/${POSTGRES_DB:-erp}
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY tanımlanmalı}
+    healthcheck:
+      disable: true
+    depends_on:
+      db:
+        condition: service_healthy
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -29,8 +44,9 @@ services:
       # Swagger, ReDoc ve OpenAPI şeması üretimde kapalıdır (404).
       ENABLE_DOCS: "false"
       # Arka uç yalnızca nginx'ten erişilebilir; uvicorn gerçek istemci adresini nginx'in X-Forwarded-For
-      # başlığından alır (IP bazlı kayıt sınırı için gerekli).
-      FORWARDED_ALLOW_IPS: "*"
+      # başlığından alır (IP bazlı kayıt ve giriş sınırları için gerekli). nginx başlığı istemci adresiyle ezer;
+      # yine de başlığa yalnızca nginx konteynerinin sabit adresinden gelen isteklerde güvenilir.
+      FORWARDED_ALLOW_IPS: "172.30.58.10"
       REGISTER_RATE_LIMIT: ${REGISTER_RATE_LIMIT:-5}
       REGISTER_RATE_WINDOW_MINUTES: ${REGISTER_RATE_WINDOW_MINUTES:-10}
       UVICORN_WORKERS: ${UVICORN_WORKERS:-2}
@@ -45,6 +61,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
 
   frontend:
     build:
@@ -53,9 +71,21 @@ services:
     restart: unless-stopped
     ports:
       - "${HTTP_PORT:-80}:80"
+    networks:
+      default:
+        # Arka uç X-Forwarded-For başlığına yalnızca bu adresten gelen isteklerde güvenir (FORWARDED_ALLOW_IPS).
+        ipv4_address: 172.30.58.10
     depends_on:
       backend:
         condition: service_healthy
+
+networks:
+  default:
+    # nginx'e sabit adres verebilmek için alt ağ sabittir. Sunucudaki başka bir ağla çakışırsa alt ağ, önyüzün
+    # ipv4_address'i ve backend'in FORWARDED_ALLOW_IPS değeri birlikte değiştirilir.
+    ipam:
+      config:
+        - subnet: 172.30.58.0/24
 
 volumes:
   pgdata:

@@ -3,9 +3,11 @@
 Yönetici panelde gezinir (dashboard, sipariş ve ürün listeleri); depo personeli stok listesi ve kritik
 stok sayfalarına bakar. Deney 1'in eşzamanlı onay ölçümü için deney1.py kullanılır.
 
-Kullanım:
-    ERP_PASSWORD=... locust -f locustfile.py --host http://localhost:8000 --headless -u 50 -r 10 -t 2m \
-        --csv results/yuk
+Kullanım (50 ve 100 kullanıcı, 5'er dakika, CSV ve özet: yuk_testi.py, analyze_yuk.py):
+    ERP_PASSWORD=... python yuk_testi.py --host http://localhost:8000 --users 50,100 --duration 5m
+Tek koşu:
+    ERP_PASSWORD=... locust -f locustfile.py --host http://localhost:8000 --headless -u 50 -r 10 -t 5m \
+        --csv results/yuk-50
 """
 
 import os

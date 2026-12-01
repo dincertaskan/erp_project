@@ -1,8 +1,10 @@
-from datetime import datetime
+import re
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Annotated, Self
 
-from pydantic import Field, field_validator
+from pydantic import AfterValidator, Field, field_validator, model_validator
 
 from app.models import OrderStatus, PaymentMethod, RecordSource
 from app.schemas.catalog import MovementOut
@@ -40,6 +42,26 @@ class OrderCreateRequest(RequestModel):
         if len(ids) != len(set(ids)):
             raise ValueError("Aynı ürün siparişe birden fazla kez eklenemez; adedi artırın.")
         return items
+
+
+# Kargo takip numarası: yalnızca harf, rakam ve tire (PBI-59)
+TRACKING_NUMBER_PATTERN = re.compile(r"[A-Za-z0-9-]{5,40}")
+CARRIER_MAX_LENGTH = 40
+
+
+def _tracking_number(value: str) -> str:
+    if not TRACKING_NUMBER_PATTERN.fullmatch(value):
+        raise ValueError("Takip numarası 5-40 karakter olmalı; yalnızca harf, rakam ve tire içerebilir.")
+    return value
+
+
+TrackingNumber = Annotated[str, AfterValidator(_tracking_number)]
+Carrier = Annotated[str | None, Field(max_length=CARRIER_MAX_LENGTH), AfterValidator(lambda value: value or None)]
+
+
+class ShipmentRequest(RequestModel):
+    tracking_number: TrackingNumber
+    carrier: Carrier = None
 
 
 # --- Yanıtlar ---
@@ -112,6 +134,11 @@ class OrderMovementOut(MovementOut):
     product: ProductRef
 
 
+class DeliveryEstimate(ApiModel):
+    earliest: date
+    latest: date
+
+
 class OrderDetail(OrderListItem):
     customer: CustomerCard
     shipping_address: str | None
@@ -121,8 +148,79 @@ class OrderDetail(OrderListItem):
     shipped_at: datetime | None
     completed_at: datetime | None
     cancelled_at: datetime | None
+    tracking_number: str | None
+    carrier: str | None
+    # Yalnızca Kargolandı durumunda dolu
+    estimated_delivery: DeliveryEstimate | None
     items: list[OrderItemOut]
     history: list[StatusHistoryOut]
     movements: list[OrderMovementOut]
     # Onay bekleyen siparişte stoğu yetmeyen kalemler (onaydan önce uyarı için)
     shortages: list[Shortage]
+
+
+# --- Toplu depo işlemleri (PBI-56) ---
+
+MAX_BULK_ORDERS = 200
+
+
+class OrderIdsRequest(RequestModel):
+    order_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_ORDERS)
+
+    @field_validator("order_ids")
+    @classmethod
+    def unique_ids(cls, ids: list[int]) -> list[int]:
+        # Aynı sipariş iki kez gönderilirse bir kez sayılır; sıra korunur.
+        return list(dict.fromkeys(ids))
+
+
+class BulkShipment(ShipmentRequest):
+    order_id: int
+
+
+class BulkShipRequest(OrderIdsRequest):
+    # Takip numarası girilmeyen siparişler de kargolanır; numara sonradan eklenebilir.
+    shipments: list[BulkShipment] = Field(default_factory=list, max_length=MAX_BULK_ORDERS)
+
+    @model_validator(mode="after")
+    def shipments_match_orders(self) -> Self:
+        ids = [shipment.order_id for shipment in self.shipments]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Bir sipariş için birden fazla takip numarası gönderilemez.")
+        if not set(ids) <= set(self.order_ids):
+            raise ValueError("Takip numaraları yalnızca seçilen siparişler için gönderilebilir.")
+        return self
+
+
+class OrderRef(ApiModel):
+    id: int
+    order_code: str
+
+
+class PickListOrder(OrderRef):
+    customer: CustomerRef
+    item_count: int
+
+
+class PickListOrderQuantity(OrderRef):
+    quantity: int
+
+
+class PickListLine(ApiModel):
+    product_id: int
+    sku: str
+    name: str
+    quantity: int
+    # Ürünün hangi siparişte kaç adet olduğu
+    orders: list[PickListOrderQuantity]
+
+
+class PickList(ApiModel):
+    orders: list[PickListOrder]
+    # Ürün başına toplam adet, SKU'ya göre sıralı
+    lines: list[PickListLine]
+    total_quantity: int
+
+
+class BulkShipResult(ApiModel):
+    shipped: list[OrderRef]

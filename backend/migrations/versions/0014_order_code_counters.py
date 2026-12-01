@@ -5,8 +5,8 @@ başına bir sayaç satırı tutulur. Sayaçlar mevcut SIP-YYYY-NNNNNN kodların
 sırası kaldığı yerden sürer, sıfırlama bir sonraki yılın ilk siparişinden itibaren geçerli olur. Olist kodları
 (OL-...) sayaçlara dahil değildir.
 
-Revision ID: 0009
-Revises: 0008
+Revision ID: 0014
+Revises: 0013
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0009"
-down_revision: str | Sequence[str] | None = "0008"
+revision: str = "0014"
+down_revision: str | Sequence[str] | None = "0013"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -34,6 +34,11 @@ const fieldLabels: Record<string, string> = {
   cost_price: 'Maliyet',
   status: 'Durum',
   reason: 'Neden',
+  tracking_number: 'Takip no',
+  carrier: 'Kargo firması',
+  line_count: 'Sayılan ürün',
+  difference_count: 'Farklı ürün',
+  net_difference: 'Net fark',
 };
 
 const failureReasons: Record<string, string> = {
@@ -45,6 +50,7 @@ const entityLinks: Partial<Record<AuditLog['entity_type'], string>> = {
   customer: '/customers',
   product: '/products',
   order: '/orders',
+  stock_count: '/stock/counts',
 };
 
 function formatValue(key: string, value: unknown): string {

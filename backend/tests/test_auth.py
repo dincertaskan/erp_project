@@ -1,17 +1,22 @@
+import threading
+import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, text
 
 from app.core import invite_codes, security
 from app.core.config import Settings, settings
 from app.core.database import get_db
+from app.core.errors import AppError
 from app.core.rate_limit import register_throttle
 from app.main import app, create_app
 from app.models import Customer, LoginAttempt, RecordSource, User, UserRole
+from app.schemas.user import RegisterRequest
+from app.services.auth_service import AuthService
 from app.services.login_throttle import LoginThrottle
-from tests.conftest import TEST_PASSWORD, auth_headers
+from tests.conftest import TEST_PASSWORD, ConcurrentSession, auth_headers, concurrent_engine, join_threads, unique_email
 
 REGISTER = {"full_name": "Can Demir", "email": "Can@Example.com", "password": "Guclu1234"}
 
@@ -89,6 +94,77 @@ def test_invite_code_is_single_use(client, db, card):
     db.refresh(card)
     assert (card.invite_code_digest, card.invite_expires_at) == (None, None)
     assert not invite_codes.accepts(card, code)
+
+
+def test_reusing_an_invite_code_gets_the_invite_error_not_email_taken(client, db, card):
+    code = invite_codes.issue(card)
+    db.flush()
+    assert client.post("/auth/register", json=REGISTER | {"invite_code": code}).status_code == 201
+
+    response = client.post("/auth/register", json=REGISTER | {"invite_code": code})
+
+    assert (response.status_code, response.json()["code"]) == (400, "INVALID_INVITE_CODE")
+
+
+def test_concurrent_registrations_with_the_same_invite_code_are_serialised():
+    """İki ayrı bağlantı: ilk kayıt kartı kilitler, ikincisi bekler ve kullanılmış kodla kod hatası alır."""
+    email = unique_email("yaris")
+    card_id = None
+    first = ConcurrentSession()
+    racer = None
+    try:
+        with ConcurrentSession() as setup:
+            card = Customer(full_name="Yarış Kartı", email=email)
+            setup.add(card)
+            code = invite_codes.issue(card)
+            setup.commit()
+            card_id = card.id
+        data = RegisterRequest(**(REGISTER | {"email": email, "invite_code": code}))
+        outcome: dict[str, object] = {}
+
+        def second_registration():
+            with ConcurrentSession() as session:
+                try:
+                    AuthService(session).register(data)
+                    outcome["second"] = "registered"
+                except AppError as exc:
+                    outcome["second"] = exc.code
+
+        # İlk kayıt kartı kilitlemiş ve henüz bitmemiş durumda.
+        first.scalar(select(Customer).where(Customer.id == card_id).with_for_update())
+        racer = threading.Thread(target=second_registration)
+        racer.start()
+        assert wait_until_blocked_on_a_lock(), "ikinci kayıt kart kilidini beklemedi"
+        AuthService(first).register(data)
+        join_threads([racer])
+        assert outcome == {"second": "INVALID_INVITE_CODE"}
+    finally:
+        first.close()
+        if racer is not None:
+            join_threads([racer])
+        with ConcurrentSession() as cleanup:
+            if card_id is not None:
+                cleanup.execute(delete(Customer).where(Customer.id == card_id))
+            cleanup.execute(delete(User).where(User.email == email))
+            cleanup.commit()
+
+
+def wait_until_blocked_on_a_lock(timeout: float = 10) -> bool:
+    deadline = time.monotonic() + timeout
+    with concurrent_engine.connect() as conn:
+        while time.monotonic() < deadline:
+            waiting = conn.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+            if waiting:
+                return True
+            # pg_stat_activity işlem boyunca aynı anlık görüntüyü döndürür; her denemede yeni işlem açılır.
+            conn.rollback()
+            time.sleep(0.05)
+    return False
 
 
 @pytest.mark.parametrize("case", ["wrong", "expired", "inactive_card", "no_card"])
@@ -220,14 +296,54 @@ def test_ip_is_blocked_after_20_failures_with_different_emails(client, admin):
         assert other_ip.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD}).status_code == 200
 
 
-def test_email_is_blocked_from_every_ip_after_5_failures(client, admin):
+def test_failures_from_one_ip_do_not_lock_the_owner_out_from_another_ip(client, admin):
+    # Hesap kilitleme saldırısı: yöneticinin e-postasıyla yapılan 5 hatalı deneme yalnızca o IP'yi engeller.
     for _ in range(5):
         fail_login(client, admin.email.upper())
 
+    assert client.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD}).status_code == 429
     with TestClient(app, client=("203.0.113.7", 50000)) as other_ip:
         response = other_ip.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD})
 
+    assert response.status_code == 200
+
+
+def test_email_is_blocked_from_every_ip_after_50_failures_from_many_ips(client, db, admin):
+    # Dağıtılmış tahmin: her IP kendi sınırının altında kalsa da e-posta başına toplam sınır işler.
+    now = datetime.now(UTC)
+    db.add_all(LoginAttempt(email=admin.email.lower(), ip_address=f"198.51.100.{n}", created_at=now) for n in range(49))
+    db.flush()
+    with TestClient(app, client=("203.0.113.7", 50000)) as other_ip:
+        assert fail_login(other_ip, admin.email).status_code == 401
+        response = other_ip.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD})
+
     assert response.status_code == 429
+    assert client.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD}).status_code == 429
+
+
+def test_successful_login_resets_only_the_counter_of_that_email_and_ip(client, db, admin):
+    for _ in range(4):
+        fail_login(client, admin.email)
+    db.add(LoginAttempt(email=admin.email.lower(), ip_address="198.51.100.1", created_at=datetime.now(UTC)))
+    fail_login(client, "baska@example.com")
+
+    assert client.post("/auth/login", json={"email": admin.email, "password": TEST_PASSWORD}).status_code == 200
+
+    remaining = db.execute(select(LoginAttempt.email, LoginAttempt.ip_address).order_by(LoginAttempt.id)).all()
+    assert [tuple(row) for row in remaining] == [
+        (admin.email.lower(), "198.51.100.1"),
+        ("baska@example.com", "testclient"),
+    ]
+
+
+def test_throttle_reports_which_limit_blocks(db):
+    now = datetime.now(UTC)
+    db.add_all(LoginAttempt(email="a@example.com", ip_address="198.51.100.1", created_at=now) for _ in range(5))
+    db.flush()
+    throttle = LoginThrottle(db)
+
+    assert throttle.check("A@example.com", "198.51.100.1")[1] == "email_ip"
+    assert throttle.check("a@example.com", "198.51.100.2") == (0, "")
 
 
 @pytest.mark.parametrize(("minutes_ago", "blocked"), [(14, True), (16, False)])

@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MovementQuantity, OrderStatusTag, StockStatusTag } from './StatusTag';
+import { MovementQuantity, MovementTypeTag, OrderStatusTag, StockStatusTag } from './StatusTag';
 
 describe('status tags', () => {
   it('labels order statuses in Turkish', () => {
@@ -18,5 +18,20 @@ describe('status tags', () => {
     render(<MovementQuantity type="order_out" quantity={2} />);
 
     expect(screen.getByText('−2')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['count_in', '+3', 'Sayım Fazlası'],
+    ['count_out', '−3', 'Sayım Eksiği'],
+  ] as const)('signs %s count adjustments by direction', (type, quantity, label) => {
+    render(
+      <>
+        <MovementTypeTag type={type} />
+        <MovementQuantity type={type} quantity={3} />
+      </>,
+    );
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText(quantity)).toBeInTheDocument();
   });
 });

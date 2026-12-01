@@ -1,11 +1,20 @@
 import { Tag } from 'antd';
 import type { CategoryRef } from '@/api/types';
 import { categoryTagColors } from '@/utils/categoryColors';
+import { useTheme } from '@/hooks/useTheme';
 
 /** Kategori adını kendi rengiyle gösterir (açık zemin, renkli yazı) */
 export function CategoryTag({ category }: { category: Pick<CategoryRef, 'name' | 'color'> }) {
+  const { resolvedTheme } = useTheme();
+
   return (
-    <Tag bordered style={{ ...categoryTagColors(category.color), marginInlineEnd: 0 }}>
+    <Tag
+      bordered
+      style={{
+        ...categoryTagColors(category.color, resolvedTheme === 'dark'),
+        marginInlineEnd: 0,
+      }}
+    >
       {category.name}
     </Tag>
   );

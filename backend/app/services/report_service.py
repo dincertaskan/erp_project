@@ -3,13 +3,11 @@ from __future__ import annotations
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import AppError
-from app.models import Category, Order, OrderItem, Product
-from app.repositories.customer_repository import REVENUE_STATUSES
+from app.repositories.report_repository import TIME_GROUPS, ReportRepository
 from app.schemas.report import SalesGroupBy, SalesReport, SalesRow, SalesTotals
 from app.services.xlsx import build_xlsx
 
@@ -28,7 +26,6 @@ MONTHS_TR = [
     "Kasım",
     "Aralık",
 ]
-TIME_GROUPS = {SalesGroupBy.DAY, SalesGroupBy.WEEK, SalesGroupBy.MONTH}
 ZERO = Decimal("0")
 
 
@@ -77,38 +74,13 @@ class ReportService:
 
     def __init__(self, db: Session):
         self.db = db
+        self.reports = ReportRepository(db)
 
     def sales(
         self, date_from: date, date_to: date, group_by: SalesGroupBy, category_id: int | None = None
     ) -> SalesReport:
         start, end = local_bounds(date_from, date_to)
-
-        if group_by in TIME_GROUPS:
-            local_time = func.timezone(clock.BUSINESS_TZ.key, Order.created_at)
-            key = func.date_trunc(group_by.value, local_time)
-            label_columns = [key]
-        elif group_by == SalesGroupBy.PRODUCT:
-            key = Product.id
-            label_columns = [Product.id, Product.sku, Product.name]
-        else:
-            key = Category.id
-            label_columns = [Category.id, Category.name]
-
-        quantity = func.sum(OrderItem.quantity)
-        revenue = func.sum(OrderItem.line_total)
-        cost = func.sum(OrderItem.quantity * Product.cost_price)
-        query = (
-            select(*label_columns, func.count(func.distinct(Order.id)), quantity, revenue, cost)
-            .select_from(OrderItem)
-            .join(Order, Order.id == OrderItem.order_id)
-            .join(Product, Product.id == OrderItem.product_id)
-            .join(Category, Category.id == Product.category_id)
-            .where(Order.status.in_(REVENUE_STATUSES), Order.created_at >= start, Order.created_at < end)
-            .group_by(*label_columns)
-        )
-        if category_id is not None:
-            query = query.where(Product.category_id == category_id)
-        rows = self.db.execute(query).all()
+        rows = self.reports.sales_rows(start, end, group_by, category_id)
 
         report_rows: list[SalesRow] = []
         if group_by in TIME_GROUPS:
@@ -123,16 +95,7 @@ class ReportService:
             report_rows.sort(key=lambda r: r.revenue, reverse=True)
 
         # Ürün/kategori satırlarında bir sipariş birden fazla satıra girebilir; toplam sipariş sayısı ayrıca sayılır.
-        orders_query = (
-            select(func.count(func.distinct(Order.id)))
-            .select_from(OrderItem)
-            .join(Order, Order.id == OrderItem.order_id)
-            .join(Product, Product.id == OrderItem.product_id)
-            .where(Order.status.in_(REVENUE_STATUSES), Order.created_at >= start, Order.created_at < end)
-        )
-        if category_id is not None:
-            orders_query = orders_query.where(Product.category_id == category_id)
-        total_orders = self.db.scalar(orders_query)
+        total_orders = self.reports.sales_order_count(start, end, category_id)
         totals = SalesTotals(
             order_count=total_orders,
             quantity=sum(r.quantity for r in report_rows),

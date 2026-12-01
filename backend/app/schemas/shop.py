@@ -7,6 +7,7 @@ from pydantic import Field, field_validator
 from app.models import OrderStatus, PaymentMethod
 from app.schemas.catalog import CategoryRef
 from app.schemas.common import ApiModel, Page, RequestModel
+from app.schemas.order import DeliveryEstimate
 
 # Bu sayının altındaki stok müşteriye "Son N ürün" olarak gösterilir.
 LOW_STOCK_THRESHOLD = 5
@@ -52,8 +53,28 @@ class CatalogProduct(ApiModel):
     available_qty: int
 
 
+class DemandRequestOut(ApiModel):
+    """Müşterinin "Stoğa gelince haber ver" talebi (PBI-54)."""
+
+    id: int
+    product_id: int
+    quantity: int
+    created_at: datetime
+    notified_at: datetime | None
+
+
+class DemandRequestBody(RequestModel):
+    quantity: int = Field(1, gt=0, le=10_000)
+
+
+class MyDemandRequest(DemandRequestOut):
+    product: CatalogProduct
+
+
 class CatalogProductDetail(CatalogProduct):
     related: list[CatalogProduct]
+    # Müşterinin bu ürün için açık talebi; yoksa null.
+    demand_request: DemandRequestOut | None = None
 
 
 class CatalogPage(Page[CatalogProduct]):
@@ -152,3 +173,6 @@ class MyOrderDetail(MyOrderSummary):
     note: str | None
     # Personel adları müşteriye gösterilmez; yalnızca durum ve tarih.
     timeline: list[MyStatusStep]
+    tracking_number: str | None
+    carrier: str | None
+    estimated_delivery: DeliveryEstimate | None

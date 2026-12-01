@@ -25,8 +25,9 @@ import { api } from '@/api/client';
 import type { CatalogCategory, CatalogPage, CatalogSort } from '@/api/shop';
 import { useAuth } from '@/auth/useAuth';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { formatCurrency } from '@/utils/format';
+import { formatCurrency, formatNumber } from '@/utils/format';
 import { ShopProductCard } from './ShopProductCard';
+import { StockArrivalNotice } from './StockArrivalNotice';
 
 interface Filters {
   search: string;
@@ -152,7 +153,8 @@ export function ShopCatalogPage() {
           <Radio value="all">Tümü</Radio>
           {(categories.data ?? []).map((category) => (
             <Radio key={category.id} value={category.id}>
-              {category.name} <Typography.Text type="secondary">({category.product_count})</Typography.Text>
+              {category.name}{' '}
+              <Typography.Text type="secondary">({formatNumber(category.product_count)})</Typography.Text>
             </Radio>
           ))}
         </Radio.Group>
@@ -197,6 +199,7 @@ export function ShopCatalogPage() {
         </Typography.Title>
         <Typography.Text type="secondary">Hoş geldiniz, {user?.full_name.split(' ')[0]}.</Typography.Text>
       </div>
+      <StockArrivalNotice />
 
       <Row gutter={24}>
         {screens.lg ? (
@@ -221,7 +224,7 @@ export function ShopCatalogPage() {
                   onChange={(event) => setSearchText(event.target.value)}
                   onSearch={(search) => update({ search: search.trim() })}
                 />
-                <Typography.Text type="secondary">{products.data?.total ?? 0} ürün</Typography.Text>
+                {formatNumber(products.data?.total ?? 0)} ürün
               </Space>
               <Select
                 value={filters.sort}

@@ -2,18 +2,25 @@
 
 Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
-Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle demo verisi üzerinden alınmıştır; tutar ve adetler ortama göre farklı olabilir.
+Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır; tutar ve adetler ortama göre farklı olabilir.
 
 Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın.
 
 ## Ortak işlemler
 
+### Ekran düzeni
+
+- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
+- **Dar ekranda (telefon, tablet):** sol menü gizlenir. Sol üstteki "Menüyü aç" düğmesi (üç çizgi simgesi) aynı menüyü soldan açılan bir panelde gösterir; bir sayfa seçilince panel kapanır.
+- **Mağaza (Müşteri):** sol menü yoktur. Üst çubukta "Ürünler" ve "Siparişlerim" bağlantıları, sepet simgesi ve kullanıcı düğmesi bulunur.
+- **Kullanıcı düğmesi:** sağ üstte adınızın baş harflerini gösteren yuvarlak simge, adınız ve rolünüzdür (dar ekranda yalnızca baş harfler görünür). Tıklayınca "Profilim", "Şifre Değiştir" ve "Çıkış Yap" seçenekleri açılır.
+
 ### Giriş ve çıkış
 
 1. Uygulama adresini açın (yerelde http://localhost:5173). "Hesabınıza giriş yapın" ekranı gelir.
 2. "E-posta" ve "Şifre" alanlarını doldurup "Giriş Yap" butonuna basın.
-3. Rolünüze göre açılış sayfasına yönlendirilirsiniz: Müşteri mağazaya, Depo Personeli ve Yönetici yönetim paneline.
-4. Çıkmak için sağ üstteki kullanıcı menüsünden "Çıkış Yap" seçin. Çıkış, hesabınızın açık olduğu tüm cihazlardaki oturumları kapatır.
+3. Rolünüze göre açılış sayfasına yönlendirilirsiniz: Müşteri mağazadaki "Ürünler" sayfasına, Depo Personeli "Stok İşlemleri" sayfasına, Yönetici "Genel Bakış" sayfasına.
+4. Çıkmak için sağ üstteki kullanıcı düğmesine tıklayıp "Çıkış Yap" seçin. Çıkış, hesabınızın açık olduğu tüm cihazlardaki oturumları kapatır; diğer cihazlarda bir sonraki işlemde giriş ekranına dönülür.
 
 Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir ve kaç dakika sonra tekrar denenebileceği gösterilir. Oturum süresi dolduğunda "Oturumunuzun süresi doldu" uyarısıyla giriş ekranına dönülür.
 
@@ -21,14 +28,14 @@ Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir 
 
 ### Profil ve şifre
 
-- Kullanıcı menüsünden "Profilim" ile "Kişisel Bilgiler" (ad soyad; müşteride ayrıca telefon, firma, şehir ve teslimat adresi) güncellenir ve "Kaydet" ile saklanır.
+- Kullanıcı düğmesinden "Profilim" ile "Kişisel Bilgiler" (ad soyad; müşteride ayrıca telefon, firma, şehir ve teslimat adresi) güncellenir ve "Kaydet" ile saklanır.
 - "Şifre Değiştir" ekranında "Mevcut Şifre", "Yeni Şifre" ve "Yeni Şifre Tekrarı" girilip "Şifreyi Güncelle" butonuna basılır. Kullandığınız cihazda oturumunuz sürer; diğer cihazlardaki oturumlarınız kapatılır.
 
 ![Profil ekranı](images/42-profil.jpg)
 
 ## Müşteri
 
-Üst menü: "Ürünler" (katalog), "Siparişlerim" ve "Sepet".
+Üst çubuk: "Ürünler" (katalog), "Siparişlerim" ve sepet simgesi. Sepetteki ürün sayısı simgenin üzerinde rozetle gösterilir.
 
 ### Kayıt olma
 
@@ -46,7 +53,7 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 - Katalogda "Ürün ara" kutusuyla arama yapılır.
 - "Filtrele" bölümünde "Kategoriler", "Fiyat Aralığı" ve "Yalnızca stokta olanlar" seçenekleri vardır; "Filtreleri Temizle" tüm filtreleri kaldırır.
 - "Sıralama" listesi: "Önerilen", "En yeni", "Fiyat (artan)", "Fiyat (azalan)", "Ada göre".
-- Ürün kartında stok durumu "Stok Sınırında" ya da "Stokta Yok" etiketiyle gösterilir.
+- Ürün kartında stok durumu "Stokta", "Son 3 ürün" gibi az kalan adet ya da "Stokta Yok" olarak yazılır. Stokta olmayan ürün sepete eklenemez; ürün detayında buton "Stokta Yok" olur. Sepetteki adet mevcut stoğa ulaştıysa kart butonu "Stok Sınırında" olarak görünür.
 
 ![Ürün kataloğu](images/10-musteri-katalog.jpg)
 
@@ -66,7 +73,7 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 ### Siparişleri izleme ve iptal
 
 1. "Siparişlerim" sayfasında siparişler "Tümü", "Devam Eden", "Tamamlanan" ve "İptal" sekmelerinde listelenir; "Sipariş kodu" ile arama yapılabilir.
-2. "Detay" ile siparişin ürünleri, teslimat adresi ve durumu görülür.
+2. "Detay" ile siparişin ürünleri, teslimat adresi ve durumu görülür. Kargolanan siparişte "Kargo" kartında kargo firması, "Takip Numarası" ve "Tahmini Teslim" aralığı (kargo tarihinden sonraki 1–3 iş günü; hafta sonu sayılmaz) görünür. Numara henüz girilmediyse "Takip numarası girilmemiş" yazar.
 3. Yalnızca "Onay Bekliyor" durumundaki sipariş iptal edilebilir: detay sayfasında "İptal Et" butonuna basıp onaylayın. Onaylanmış sipariş müşteri tarafından iptal edilemez.
 
 ![Siparişlerim](images/13-musteri-siparislerim.jpg)
@@ -75,11 +82,11 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ## Depo Personeli
 
-Sol menü: "Ürünler", "Stok" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok") ve "Siparişler". Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
+Sol menü grupları: "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
 
 ### Stok girişi ve çıkışı
 
-1. "Stok" menüsünden "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
+1. "STOK" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
 2. Ürünü "Ürün adı veya SKU ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
 3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok İşlemi" penceresi açılır.
 4. "İşlem Türü" ve "Miktar" alanlarını doldurun. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
@@ -93,7 +100,7 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 ### Stok hareketlerini inceleme
 
-"Stok Hareketleri" sayfasında tüm hareketler "Tarih", "Ürün", "İşlem Türü" (Giriş, Çıkış, Sipariş Çıkışı, İptal İadesi), "Miktar", "Önceki Stok", "Yeni Stok", "Yapan" ve "Sipariş" sütunlarıyla listelenir. Tarih aralığı, ürün, işlem türü ve "Sipariş kodu" ile süzüp "Filtrele" butonuna basın.
+"Stok Hareketleri" sayfasında tüm hareketler "Tarih", "Ürün", "İşlem Türü" (Giriş, Çıkış, Sipariş Çıkışı, İptal İadesi, Sayım Fazlası, Sayım Eksiği), "Miktar", "Önceki Stok", "Yeni Stok", "Yapan" ve "Sipariş" sütunlarıyla listelenir. Tarih aralığı, ürün, işlem türü ve "Sipariş kodu" ile süzüp "Filtrele" butonuna basın.
 
 ![Stok hareketleri](images/22-depo-stok-hareketleri.jpg)
 
@@ -115,27 +122,52 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 
 ![Kritik stok](images/23-depo-kritik-stok.jpg)
 
+### Stok sayımı
+
+Raftaki miktarı sistemdeki stokla karşılaştırmak için sayım yapın.
+
+1. "STOK" grubundan "Stok Sayımı" sayfasını açın ve "Yeni Sayım" butonuna basın. İsterseniz bir not yazın (ör. "A rafı") ve "Sayımı Başlat" ile devam edin.
+2. "Sayılan Miktarı Gir" alanında ürünü adı ya da SKU'su ile bulun, raftaki miktarı yazıp "Ekle" butonuna basın. Aynı ürünü yeniden seçerseniz miktarı güncellenir.
+3. Tabloda her ürünün "Sistem Stoğu", "Hazırlanan Siparişlerde", "Beklenen", "Sayılan" ve "Fark" değerleri görünür. Onaylanan siparişin stoğu hemen düşülür ama ürün kargoya verilene kadar raftadır; bu yüzden rafta beklenen miktar sistem stoğu ile hazırlanan siparişlerdeki miktarın toplamıdır. Fark, sayılan ile beklenen arasındadır: fazla "+3" yeşil, eksik "−4" kırmızı gösterilir. Sayılan miktarı tablodan da düzeltebilir, ürünü çöp kutusu simgesiyle sayımdan çıkarabilirsiniz.
+4. Bitince "Sayımı Tamamla" butonuna basın ve pencereyi onaylayın. Farklar tamamlanma anındaki beklenen miktara göre hesaplanır ve "Sayım düzeltmesi" açıklamasıyla stoğa işlenir; farkı olmayan ürünlerde hareket yazılmaz.
+
+Bir üründe sayılan miktar hazırlanan siparişlerin ihtiyacından azsa sayım tamamlanmaz ve hangi ürünlerin eksik olduğu gösterilir. Bu durumda rafı yeniden sayın ya da ilgili siparişleri kontrol edin.
+
+Sayım açıkken stok değişmez. Tamamlanan sayım değiştirilemez; vazgeçerseniz "Sayımı İptal Et" ile sayımı stoğa dokunmadan kapatın. Sayımdan doğan hareketler "Stok Hareketleri" sayfasında "Sayım Fazlası" ya da "Sayım Eksiği" türüyle görünür.
+
 ### Siparişleri kargolama
 
 1. "Siparişler" sayfasında depo personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
-2. Hazırlanan siparişte "Kargoya Ver" butonuna basıp onaylayın; sipariş "Kargolandı" durumuna geçer.
+2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur (5–40 karakter; harf, rakam ve tire); "Kargo Firması" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
+3. Birden fazla siparişi birlikte kargolamak için "Hazırlanıyor" sekmesinde siparişleri seçip "Toplama Listesi" sayfasını açın ve "Seçilenleri Kargoya Ver" butonuna basın. Pencerede ortak "Kargo Firması" ve her sipariş için "Takip Numarası" girilebilir; numara boş bırakılan siparişler de kargolanır.
+4. Takip numarası yanlış girildiyse ya da sonradan eklenecekse "Kargolandı" durumundaki siparişin detayında "Kargo" kartındaki "Düzenle" butonunu kullanın. Düzeltmeler yöneticinin "İşlem Geçmişi" sayfasında "Kargo Bilgisi" olarak görünür.
 
 Depo personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
 ## Yönetici
 
-Sol menü: "Dashboard", "Ürünler", "Kategoriler", "Stok", "Siparişler", "Müşteriler", "Raporlar" ve "Kullanıcılar". Yönetici, depo personelinin yapabildiği tüm stok işlemlerini de yapabilir.
+Sol menü grupları:
 
-### Dashboard
+| Grup | Sayfalar |
+|---|---|
+| GENEL | "Genel Bakış", "Raporlar" |
+| KATALOG | "Ürünler", "Kategoriler" |
+| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok" |
+| SATIŞ | "Siparişler", "Müşteriler" |
+| YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
 
-"Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
+Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin yapabildiği tüm stok işlemlerini de yapabilir.
+
+### Genel Bakış
+
+"GENEL" grubundaki "Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
 
 ![Genel bakış](images/30-yonetici-dashboard.jpg)
 
 ### Ürün ve kategori yönetimi
 
 - "Kategoriler" sayfasında "Yeni Kategori" ile kategori eklenir; satırdaki "Düzenle" ve "Pasife Al" / "Aktifleştir" ile güncellenir. Pasif kategoriye yeni ürün eklenemez.
-- "Ürünler" sayfasında "Yeni Ürün" ile ürün eklenir. Kategori seçilince "SKU (Ürün Kodu)" önerilir; boş bırakılırsa otomatik üretilir. "Başlangıç Stoku" yalnızca eklemede girilir, sonraki değişiklikler stok işlemleriyle yapılır.
+- "Ürünler" sayfasında "Yeni Ürün" ile ürün eklenir. Kategori seçilince "SKU (Ürün Kodu)" önerilir; boş bırakılırsa otomatik üretilir. Başlangıç stoğu yalnızca ürün eklenirken girilir, sonraki değişiklikler stok işlemleriyle yapılır.
 - Pasife alınan ürünler müşteri kataloğunda görünmez ve siparişe eklenemez.
 
 ![Ürün listesi](images/31-yonetici-urunler.jpg)
@@ -152,7 +184,7 @@ Sol menü: "Dashboard", "Ürünler", "Kategoriler", "Stok", "Siparişler", "Mü�
 2. Siparişin satırındaki ya da detay sayfasındaki "Onayla" butonuna basın ve pencerede onaylayın.
 3. Stok yeterliyse "Sipariş onaylandı, stok düşüldü." mesajı görünür; sipariş "Hazırlanıyor" durumuna geçer ve tüm kalemlerin stoğu tek işlemde düşülür.
 
-Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Olist'ten aktarılan siparişler salt okunurdur.
+Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası istenir), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Olist'ten aktarılan siparişler salt okunurdur.
 
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 
@@ -214,7 +246,7 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 
 ### İşlem geçmişi
 
-"Yönetim" menüsündeki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali ve başarısız giriş denemeleri.
+"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması ve başarısız giriş denemeleri.
 
 1. Sayfa son 7 günün kayıtlarıyla açılır, en yeni kayıt en üsttedir.
 2. "Tarih" aralığı, "Olay" (birden fazla seçilebilir) ve "Kullanıcı" (işlemi yapan kişi, ada ya da e-postaya göre aranır) ile süzüp "Filtrele" butonuna basın.

@@ -41,7 +41,7 @@ Tüm hatalar aynı gövdeyle döner:
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | POST | `/auth/register` | Herkes | Yeni müşteri hesabı oluşturur (rol her zaman Müşteri). Aynı e-postalı, hesabı olmayan bir müşteri kartı varsa yöneticinin ürettiği `invite_code` gerekir; doğru kodla hesap karta bağlanır | `EMAIL_TAKEN` (409), `INVITE_CODE_REQUIRED` (400), `INVALID_INVITE_CODE` (400, yanlış, süresi geçmiş ya da kullanılmış kod), `TOO_MANY_REQUESTS` (429, aynı IP'den 10 dakikada 5'ten fazla deneme; `Retry-After` başlığı ve `details.retry_after` saniye cinsinden bekleme süresini verir. Sınır `REGISTER_RATE_LIMIT` ve `REGISTER_RATE_WINDOW_MINUTES` ile ayarlanır) |
-| POST | `/auth/login` | Herkes | E-posta ve şifreyle giriş; JWT döndürür | `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403), `TOO_MANY_REQUESTS` (429, 15 dakika içinde aynı e-postaya 5 ya da aynı IP'den 20 hatalı deneme; `Retry-After` başlığı bekleme süresini saniye olarak verir) |
+| POST | `/auth/login` | Herkes | E-posta ve şifreyle giriş; JWT döndürür | `INVALID_CREDENTIALS` (401), `ACCOUNT_INACTIVE` (403), `TOO_MANY_REQUESTS` (429, 15 dakika içinde aynı IP'den aynı e-postaya 5, tüm IP'lerden aynı e-postaya 50 ya da aynı IP'den 20 hatalı deneme; `Retry-After` başlığı bekleme süresini saniye olarak verir) |
 | GET | `/auth/me` | Giriş yapmış kullanıcı | Oturumdaki kullanıcının bilgileri | `INVALID_TOKEN` (401) |
 | PATCH | `/auth/me` | Giriş yapmış kullanıcı | Profil bilgilerini günceller | `NOT_A_CUSTOMER` (400, müşteriye özgü alanlar personel tarafından gönderilirse) |
 | POST | `/auth/me/password` | Giriş yapmış kullanıcı | Şifre değiştirir; önceki tüm token'lar geçersizleşir. Bu oturumun devam etmesi için yeni token döndürür (`access_token`, `token_type`, `user`) | `INVALID_PASSWORD` (400) |
@@ -54,7 +54,7 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/users` | Yönetici | Kullanıcı listesi (sayfalı; `search`, `role`, `is_active`) | |
 | PATCH | `/users/{user_id}/role` | Yönetici | Kullanıcıya rol atar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
 | PATCH | `/users/{user_id}/status` | Yönetici | Hesabı aktif ya da pasif yapar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
-| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `login_failed`. Her kayıtta `actor` (başarısız girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
+| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `order_shipment_updated` (takip numarası / kargo firması düzeltmesi), `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
 
 ## Kategoriler
 
@@ -70,7 +70,7 @@ Tüm hatalar aynı gövdeyle döner:
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | GET | `/products` | Personel | Ürün listesi (sayfalı; `search`, `category_id`, `stock_status`, `is_active`, `sort`). `stock_status`: `out_of_stock` (stok = 0), `critical` (0 < stok < minimum), `sufficient` (stok ≥ minimum). Depo personeli yanıtında `cost_price` yoktur | `INVALID_SORT` (400) |
-| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoku yalnızca burada girilir) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
+| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir ve stok geçmişine "Başlangıç stoğu" açıklamalı giriş hareketi olarak yazılır) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
 | GET | `/products/next-sku` | Yönetici | Seçilen kategori için SKU önerir | |
 | GET | `/products/{product_id}` | Personel | Ürün detayı | `NOT_FOUND` (404) |
 | PUT | `/products/{product_id}` | Yönetici | Ürünü günceller | `SKU_TAKEN` (409), `CATEGORY_INACTIVE` (400) |
@@ -87,9 +87,31 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/stock/critical/count` | Personel | Kritik stoktaki aktif ürün sayısı (`/stock/critical` ile aynı tanım) | |
 | GET | `/stock/summary` | Personel | Stok özeti (aktif ürün, kritik stok, bugünkü hareket) | |
 
+Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği).
+
+### Stok sayımı
+
+Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İptal). Açık sayıma ürün başına sayılan miktar girilir; stok ancak sayım tamamlanınca değişir. Stok sipariş onayında düşülür ama ürün raftan kargoda çıkar; bu yüzden rafta beklenen miktar (`expected_qty`) sistem stoğu (`system_qty`) ile Hazırlanıyor durumundaki uygulama siparişlerindeki miktarın (`reserved_qty`) toplamıdır. Kargolanmış siparişler ve Olist'ten aktarılan siparişler dahil edilmez. Tamamlanırken her satırın farkı (`difference` = sayılan − beklenen) `count_in` ya da `count_out` hareketiyle, "Sayım düzeltmesi #<sayım no>" açıklamasıyla stoğa işlenir; yeni stok sayılan − `reserved_qty` olur. Farkı 0 olan satır hareket yazmaz. Bir üründe sayılan miktar `reserved_qty`'den azsa sayım tamamlanmaz (`STOCK_COUNT_BELOW_RESERVED`, `details` içinde `product_id`, `sku`, `name`, `counted`, `reserved`). Satırlarda `system_qty`, `reserved_qty`, sayılan miktar (`counted_qty`), `difference`, giriş zamanı (`counted_at`) ve yazılan hareket (`movement_id`) saklanır. Açık sayımda bu değerler güncel stok ve siparişlere göre hesaplanır. Tamamlanma `audit_logs`'a `stock_count_completed` olayı olarak yazılır.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/stock/counts` | Personel | Sayımlar (sayfalı; `status`), açık olanlar önce; `line_count` ve `difference_count` ile | |
+| POST | `/stock/counts` | Personel | Yeni açık sayım (`note` isteğe bağlı) | |
+| GET | `/stock/counts/{count_id}` | Personel | Sayım ve satırları | |
+| PUT | `/stock/counts/{count_id}/lines` | Personel | Ürünün sayılan miktarını girer (`product_id`, `counted_qty` ≥ 0); ürün sayımda varsa günceller | `STOCK_COUNT_CLOSED` (409), `PRODUCT_INACTIVE` (400) |
+| DELETE | `/stock/counts/{count_id}/lines/{product_id}` | Personel | Ürünü açık sayımdan çıkarır | `STOCK_COUNT_CLOSED` (409) |
+| POST | `/stock/counts/{count_id}/complete` | Personel | Farkları stoğa işler ve sayımı kapatır | `STOCK_COUNT_EMPTY` (400), `STOCK_COUNT_BELOW_RESERVED` (409), `STOCK_COUNT_CLOSED` (409), `STOCK_CONFLICT` (409) |
+| POST | `/stock/counts/{count_id}/cancel` | Personel | Açık sayımı stoğa dokunmadan kapatır | `STOCK_COUNT_CLOSED` (409) |
+
 ## Siparişler
 
 Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Stok, sipariş onaylanırken düşülür. Olist'ten aktarılan siparişler salt okunurdur.
+Olist'te gerçek iptal tarihi bulunmadığından, iptal edilen siparişlerin
+`cancelled_at` alanı gerçekleşmiş son bilinen işlem tarihiyle doldurulur.
+Başka işlem tarihi yoksa siparişin oluşturulma tarihi kullanılır.
+Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihtir.
+
+Kargo bilgisi: kargoya verilen siparişte `tracking_number` (5–40 karakter; yalnızca harf, rakam ve tire; baştaki ve sondaki boşluklar silinir) ve isteğe bağlı `carrier` (kargo firması, en fazla 40 karakter, serbest metin) tutulur. Sipariş detayında (`/orders/{order_id}` ve `/me/orders/{order_id}`) bu alanlar ile `estimated_delivery` (`{earliest, latest}`, `YYYY-MM-DD`) döner: kargo tarihinden (`shipped_at`, İstanbul saati) sonraki 1. ve 3. iş günü; Cumartesi ve Pazar sayılmaz, resmi tatiller dikkate alınmaz. `estimated_delivery` yalnızca Kargolandı durumunda doludur. Olist'ten aktarılan ve bu özellikten önce kargolanan siparişlerde `tracking_number` boştur.
 
 **Sipariş kodu** (karar, PBI-10): `SIP-YYYY-NNNNNN`. `YYYY` siparişin oluşturulduğu yıldır (İstanbul saati; 31 Aralık 23:59'da verilen sipariş eski yıla, 1 Ocak 00:00'da verilen yeni yıla yazılır). `NNNNNN` o yıl içindeki sıradır ve **her yıl `000001`'den yeniden başlar**; kod yıl ile birlikte benzersizdir (`SIP-2026-000001` ile `SIP-2027-000001` farklı siparişlerdir). Sayaç `order_code_counters` tablosunda yıl başına bir satırdır ve siparişle aynı işlemde artırılır: eşzamanlı siparişler aynı numarayı alamaz, hata veren sipariş oluşturma numara tüketmez. Bir yılda 999.999'u aşan sıra 7 haneye uzar. Olist'ten aktarılan siparişler kendi `OL-` önekli kodlarını taşır ve bu sayaca dahil değildir.
 
@@ -99,9 +121,12 @@ Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Ka
 |---|---|---|---|---|
 | GET | `/orders` | Personel | Sipariş listesi (sayfalı; `status`, `search`, `customer_id`, `from`, `to`). Depo personeli yalnızca Hazırlanıyor ve Kargolandı durumlarını görür | |
 | POST | `/orders` | Yönetici | Müşteri adına sipariş girer (Onay Bekliyor); stok yetmeyen kalemler `shortages` alanında bildirilir | `CUSTOMER_NOT_FOUND`, `CUSTOMER_INACTIVE`, `PRODUCT_NOT_FOUND`, `PRODUCT_INACTIVE` (400) |
+| POST | `/orders/pick-list` | Personel | Toplama listesi: `{order_ids}` (1–200) siparişlerin kalemleri ürün başına toplanır, SKU sırasıyla | `ORDERS_NOT_PREPARING` (422, `details.order_codes`), `NOT_FOUND` (404) |
+| POST | `/orders/bulk-ship` | Personel | `{order_ids, shipments?}` (1–200) siparişleri tek işlemde Hazırlanıyor → Kargolandı yapar; biri bile uygun değilse hiçbiri değişmez. `shipments` isteğe bağlı `[{order_id, tracking_number, carrier?}]` listesidir; takip numarası verilmeyen siparişler numarasız kargolanır, numara sonradan `PUT /orders/{order_id}/shipment` ile eklenir | `ORDERS_NOT_PREPARING` (409, `details.order_codes`), `NOT_FOUND` (404), `VALIDATION_ERROR` (422; seçilmeyen ya da tekrarlanan sipariş, geçersiz takip numarası) |
 | GET | `/orders/{order_id}` | Personel | Sipariş detayı ve izin verilen işlemler (`allowed_actions`) | `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/approve` | Yönetici | Onay Bekliyor → Hazırlanıyor; tüm kalemlerin stoğu tek işlemde düşülür | `INSUFFICIENT_STOCK` (409, `details` içinde tüm eksikler), `INVALID_TRANSITION` (409) |
-| POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı | `INVALID_TRANSITION` (409) |
+| POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı; gövde `{tracking_number, carrier?}`, takip numarası zorunlu | `VALIDATION_ERROR` (422), `INVALID_TRANSITION` (409) |
+| PUT | `/orders/{order_id}/shipment` | Personel | Kargolandı durumundaki uygulama siparişinin takip numarasını ve kargo firmasını düzeltir (`{tracking_number, carrier?}`); değişiklik denetim günlüğüne `order_shipment_updated` olarak yazılır | `SHIPMENT_NOT_EDITABLE` (409), `VALIDATION_ERROR` (422), `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/complete` | Yönetici | Kargolandı → Tamamlandı | `INVALID_TRANSITION` (409) |
 | POST | `/orders/{order_id}/cancel` | Yönetici | Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir | `INVALID_TRANSITION` (409) |
 
@@ -126,6 +151,8 @@ Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Ka
 | GET | `/dashboard/sales-trend` | Yönetici | Satış trendi (`granularity`: `day` ya da `month`) | |
 | GET | `/dashboard/top-products` | Yönetici | En çok satan ürünler (`period`: `today`, `week`, `month`; `limit` 1–20) | |
 
+Olist siparişleri 2016–2018 tarihlidir; dashboard'un güncel dönemlerde veri göstermesi için aktarım `--shift-to-today` ile yapılabilir (`python -m app.olist --data-dir data/olist --shift-to-today`). Tüm sipariş zamanları tek bir sabit süreyle ileri kaydırılır, en son sipariş aktarım anına (İstanbul saatiyle bugün) düşer; sıra ve aralar korunur, aktarım anından sonraya düşen onay/kargo/teslim olayları henüz gerçekleşmemiş sayılır. Olist ürünlerinin başlangıç stoğu son 8 haftanın satışına göre (haftalık ortalamanın 4 katı, en az 2) stok defterinden "Başlangıç stoğu" girişi olarak yazılır; ayrıntılar `app/olist/importer.py` belgesindedir.
+
 ## Raporlar
 
 Tüm raporlar `from` ve `to` (tarih, iki uç dahil, İstanbul saati) alır. `format=xlsx` ile aynı rapor Excel dosyası olarak iner.
@@ -148,5 +175,5 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |
-| GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı | `NOT_FOUND` (404) |
+| GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı; kargolanmışsa `tracking_number`, `carrier` ve `estimated_delivery` dahil | `NOT_FOUND` (404) |
 | POST | `/me/orders/{order_id}/cancel` | Müşteri | Onay bekleyen siparişini iptal eder | `CANNOT_CANCEL` (409) |

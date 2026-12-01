@@ -47,6 +47,35 @@ export interface StatusHistory {
   changed_by: { id: number; full_name: string } | null;
 }
 
+/** Tahmini teslim aralığı (YYYY-MM-DD) */
+export interface DeliveryEstimate {
+  earliest: string;
+  latest: string;
+}
+
+export interface ShipmentInput {
+  tracking_number: string;
+  carrier: string | null;
+}
+
+/** Sık kullanılan kargo firmaları; listede olmayan firma da yazılabilir. */
+export const CARRIERS = [
+  'Yurtiçi Kargo',
+  'Aras Kargo',
+  'MNG Kargo',
+  'PTT Kargo',
+  'Sürat Kargo',
+  'Hepsijet',
+  'Trendyol Express',
+  'UPS',
+  'DHL',
+];
+
+/** Arka uçtaki doğrulamayla aynı: 5-40 karakter; harf, rakam ve tire. */
+export const TRACKING_NUMBER_PATTERN = /^[A-Za-z0-9-]{5,40}$/;
+export const TRACKING_NUMBER_MESSAGE = 'Takip numarası 5-40 karakter olmalı; yalnızca harf, rakam ve tire içerebilir.';
+export const CARRIER_MAX_LENGTH = 40;
+
 export interface OrderDetail extends OrderListItem {
   customer: {
     id: number;
@@ -64,6 +93,10 @@ export interface OrderDetail extends OrderListItem {
   shipped_at: string | null;
   completed_at: string | null;
   cancelled_at: string | null;
+  tracking_number: string | null;
+  carrier: string | null;
+  /** Yalnızca Kargolandı durumunda dolu */
+  estimated_delivery: DeliveryEstimate | null;
   items: OrderItem[];
   history: StatusHistory[];
   movements: (StockMovement & { product: { id: number; sku: string; name: string } })[];
@@ -86,3 +119,40 @@ export const orderActionLabels: Record<OrderAction, string> = {
   complete: 'Teslim Edildi',
   cancel: 'İptal Et',
 };
+
+/** Toplu depo işlemleri (PBI-56): toplama listesi ve toplu kargo en fazla bu kadar sipariş alır. */
+export const MAX_BULK_ORDERS = 200;
+
+export interface OrderRef {
+  id: number;
+  order_code: string;
+}
+
+export interface PickList {
+  orders: (OrderRef & { customer: { id: number; full_name: string }; item_count: number })[];
+  lines: {
+    product_id: number;
+    sku: string;
+    name: string;
+    quantity: number;
+    orders: (OrderRef & { quantity: number })[];
+  }[];
+  total_quantity: number;
+}
+
+export interface BulkShipment extends ShipmentInput {
+  order_id: number;
+}
+
+export interface BulkShipResult {
+  shipped: OrderRef[];
+}
+
+/** Adresteki ?ids=1,2,3 değerini geçerli, tekrarsız sipariş kimliklerine çevirir. */
+export function parseOrderIds(value: string | null): number[] {
+  const ids = (value ?? '')
+    .split(',')
+    .map((part) => Number(part.trim()))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return [...new Set(ids)];
+}

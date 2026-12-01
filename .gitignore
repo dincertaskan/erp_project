@@ -20,13 +20,17 @@ venv/
 htmlcov/
 .coverage
 
+# End-to-end test output
+e2e/test-results/
+e2e/playwright-report/
+e2e/blob-report/
+
 # Environment
 .env
 .env.*
 !.env.example
 
 # Uploaded files
-backend/uploads/
 backend/data/
 
 # Local editor and tool settings
@@ -43,3 +47,6 @@ Thumbs.db
 
 # Logs
 *.log
+# Forecast experiment
+.venv-forecast/
+experiments/forecast/series.parquet

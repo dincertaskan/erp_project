@@ -11,7 +11,12 @@ Strateji ve eşzamanlılık düzeyine (N) göre:
   (ve ilk 5 koşu) çıkarılarak testlerin tekrarı.
 
 CSV'de istek düzeyinde veri yoktur; her satır bir koşunun özetidir. Yalnızca başarılı onayların süresi ve
-saniyede başarılı onay sayısı, CSV'de ilgili sütunlar (ok_mean_ms, ok_p95_ms, ok_per_s) varsa raporlanır.
+saniyede başarılı onay sayısı, CSV'de ilgili sütunlar (ok_mean_ms, ok_p95_ms, ok_per_s) varsa raporlanır ve
+stratejiler bunlarla da karşılaştırılır.
+
+Yeni CSV'lerde (results/deney1-v2.csv) `warmup` sütunu vardır: warmup=1 olan ısınma koşuları analizden
+çıkarılır, yalnızca sayıları ve medyanları ayrıca gösterilir. Tohum ve koşul sırası `seed` ve
+`condition_order` sütunlarındadır. Eski CSV (results/deney1.csv) bu sütunlar olmadan da çözümlenir.
 """
 
 import sys
@@ -24,6 +29,11 @@ from scipy import stats
 
 STRATEGIES = ["none", "pessimistic", "optimistic"]
 METRICS = {"p95_ms": "p95 süresi", "mean_ms": "ortalama süre"}
+OK_METRICS = {
+    "ok_p95_ms": "başarılı onay p95 süresi",
+    "ok_mean_ms": "başarılı onay ortalama süresi",
+    "ok_per_s": "saniyede başarılı onay",
+}
 
 
 def holm(pvalues: list[float]) -> list[float]:
@@ -92,9 +102,33 @@ def summary(data: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def compare(data: pd.DataFrame, metric: str) -> None:
+def ok_summary(data: pd.DataFrame) -> pd.DataFrame:
+    """Yalnızca başarılı onaylar: süre (ms) ve saniyede başarılı onay; koşular arası ortalama, medyan ve IQR."""
+    rows = []
+    for strategy in STRATEGIES:
+        for concurrency, g in data[data["strategy"] == strategy].groupby("concurrency"):
+            ok_p95 = g["ok_p95_ms"].dropna()
+            rows.append(
+                {
+                    "strateji": strategy,
+                    "N": concurrency,
+                    "kosu": len(g),
+                    "ok_ort_ms_medyan": round(g["ok_mean_ms"].median(), 1),
+                    "ok_p95_ort": round(ok_p95.mean(), 1),
+                    "ok_p95_medyan": round(ok_p95.median(), 1),
+                    "ok_p95_IQR": iqr_text(ok_p95) if len(ok_p95) else "-",
+                    "ok_per_s_ort": round(g["ok_per_s"].mean(), 1),
+                    "ok_per_s_medyan": round(g["ok_per_s"].median(), 1),
+                    "ok_per_s_IQR": iqr_text(g["ok_per_s"]),
+                    "kosu_suresi_medyan_ms": round(g["duration_ms"].median(), 0),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def compare(data: pd.DataFrame, metric: str, unit: str = "ms") -> None:
     for concurrency, group in data.groupby("concurrency"):
-        samples = {s: group[group["strategy"] == s][metric].to_numpy() for s in STRATEGIES}
+        samples = {s: group[group["strategy"] == s][metric].dropna().to_numpy() for s in STRATEGIES}
         samples = {s: v for s, v in samples.items() if len(v) >= 2}
         if len(samples) < 2:
             print(f"  N={concurrency}: yeterli koşu yok")
@@ -113,7 +147,7 @@ def compare(data: pd.DataFrame, metric: str) -> None:
             delta = cliffs_delta(samples[a], samples[b])
             print(
                 f"      {a} – {b}: Dunn z={z:+.2f} p_Holm={p_holm:.2g} · Cliff's δ={delta:+.2f}"
-                f" (medyan {np.median(samples[a]):.0f} / {np.median(samples[b]):.0f} ms)"
+                f" (medyan {np.median(samples[a]):.0f} / {np.median(samples[b]):.0f} {unit})"
             )
 
 
@@ -124,6 +158,8 @@ def warmup(data: pd.DataFrame) -> None:
         for concurrency, g in data[data["strategy"] == strategy].groupby("concurrency"):
             g = g.sort_values("repetition")
             rest = g[g["repetition"] > 1]["p95_ms"]
+            if rest.empty:
+                continue
             q1, q3 = np.percentile(rest, [25, 75])
             fence = q3 + 1.5 * (q3 - q1)
             first = g["p95_ms"].iloc[0]
@@ -137,22 +173,44 @@ def warmup(data: pd.DataFrame) -> None:
 
 def main(path: Path) -> None:
     data = pd.read_csv(path)
+    has_ok = {"ok_mean_ms", "ok_p95_ms", "ok_per_s", "duration_ms"} <= set(data.columns)
 
-    print(
-        "Not: p95_ms, koşudaki N isteğin p95 süresidir. Bu CSV, sıralı listede round(0,95·N)'inci değeri\n"
-        "alan eski formülle üretildi: N=10'da bu değer koşunun en yavaş isteğine (maksimum) eşittir;\n"
-        "N=50'de 48./50, N=100'de 95./100 değerdir. deney1.py artık doğrusal enterpolasyonlu yüzdelik\n"
-        "(numpy.percentile, linear) kullanır. Mevcut koşular yeniden hesaplanamaz (istek düzeyinde süre\n"
-        "saklanmadı); bu yüzden p95 yanında koşu ortalama süresi (mean_ms) de test edilmiştir."
-    )
+    if "warmup" in data.columns:
+        warm = data[data["warmup"] == 1]
+        data = data[data["warmup"] != 1].copy()
+        seeds = ", ".join(str(s) for s in sorted(data["seed"].dropna().unique().astype(int)))
+        print(f"Tohum: {seeds}. Isınma koşuları analizden çıkarıldı ({len(warm)} koşu).")
+        order = (
+            data.groupby(["condition_order", "strategy", "concurrency"])
+            .size()
+            .reset_index()[["condition_order", "strategy", "concurrency"]]
+        )
+        print("Koşul sırası: " + ", ".join(f"{r.strategy}/N={r.concurrency}" for r in order.itertuples()))
+        if not warm.empty:
+            print("Isınma ve ölçülen koşuların p95 medyanı (ms):")
+            both = pd.concat(
+                [
+                    warm.groupby(["strategy", "concurrency"])["p95_ms"].median().rename("isinma"),
+                    data.groupby(["strategy", "concurrency"])["p95_ms"].median().rename("olculen"),
+                ],
+                axis=1,
+            )
+            print(both.round(0).to_string())
+    else:
+        print(
+            "Not: p95_ms, koşudaki N isteğin p95 süresidir. Bu CSV, sıralı listede round(0,95·N)'inci değeri\n"
+            "alan eski formülle üretildi: N=10'da bu değer koşunun en yavaş isteğine (maksimum) eşittir;\n"
+            "N=50'de 48./50, N=100'de 95./100 değerdir. deney1.py artık doğrusal enterpolasyonlu yüzdelik\n"
+            "(numpy.percentile, linear) kullanır. Mevcut koşular yeniden hesaplanamaz (istek düzeyinde süre\n"
+            "saklanmadı); bu yüzden p95 yanında koşu ortalama süresi (mean_ms) de test edilmiştir."
+        )
 
     print("\nÖzet (koşu düzeyinde; süreler ms; IQR = 1.–3. çeyrek):")
     print(summary(data).to_string(index=False))
 
-    if {"ok_mean_ms", "ok_p95_ms", "ok_per_s"} <= set(data.columns):
-        print("\nYalnızca başarılı onaylar (koşu medyanı):")
-        ok = data.groupby(["strategy", "concurrency"])[["ok_mean_ms", "ok_p95_ms", "ok_per_s"]].median()
-        print(ok.round(1).to_string())
+    if has_ok:
+        print("\nYalnızca başarılı onaylar (süreler ms; ok_per_s = başarılı onay / koşu süresi):")
+        print(ok_summary(data).to_string(index=False))
     else:
         print(
             "\nYalnızca başarılı onayların süresi ve saniyede başarılı onay sayısı bu CSV'den hesaplanamaz:\n"
@@ -164,6 +222,10 @@ def main(path: Path) -> None:
     for metric, label in METRICS.items():
         print(f"\nStratejiler arası {label} karşılaştırması (her N ayrı; tüm koşular):")
         compare(data, metric)
+    if has_ok:
+        for metric, label in OK_METRICS.items():
+            print(f"\nStratejiler arası {label} karşılaştırması (her N ayrı; onay olmayan koşular hariç):")
+            compare(data, metric, "onay/s" if metric == "ok_per_s" else "ms")
 
     warmup(data)
 

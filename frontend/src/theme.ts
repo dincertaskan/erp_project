@@ -1,4 +1,4 @@
-import type { ThemeConfig } from 'antd';
+import { theme as antdTheme, type ThemeConfig } from 'antd';
 
 export const colors = {
   primary: '#2563EB',
@@ -96,5 +96,58 @@ export const theme: ThemeConfig = {
       itemSelectedColor: colors.primary,
     },
     Modal: { borderRadiusLG: 16 },
+  },
+};
+export const darkTheme: ThemeConfig = {
+  ...theme,
+  algorithm: antdTheme.darkAlgorithm,
+  token: {
+    ...theme.token,
+    colorPrimary: '#93C5FD',
+    colorPrimaryHover: '#BFDBFE',
+    colorPrimaryActive: '#60A5FA',
+    colorTextLightSolid: '#0F172A',
+    colorTextTertiary: '#94A3B8',
+    colorTextQuaternary: '#94A3B8',
+    colorTextPlaceholder: '#94A3B8',
+    colorError: '#FCA5A5',
+    colorSuccess: '#6EE7B7',
+    colorWarning: '#FCD34D',
+    colorLink: '#93C5FD',
+    colorText: '#F1F5F9',
+    colorTextSecondary: '#CBD5E1',
+    colorTextDescription: '#94A3B8',
+    colorBgLayout: '#0F172A',
+    colorBgContainer: '#1E293B',
+    colorBgElevated: '#1E293B',
+    colorBorder: '#475569',
+    colorBorderSecondary: '#334155',
+  },
+  components: {
+    ...theme.components,
+    Typography: {
+      colorSuccess: '#6EE7B7',
+      colorWarning: '#FCD34D',
+    },
+    Table: {
+      headerBg: '#253449',
+      headerColor: '#CBD5E1',
+      rowHoverBg: '#334155',
+      rowSelectedBg: '#1E3A5F',
+      borderColor: '#334155',
+    },
+    Layout: {
+      headerBg: '#1E293B',
+      bodyBg: '#0F172A',
+      siderBg: '#0F172A',
+    },
+    Card: {
+      borderRadiusLG: 12,
+      colorBorderSecondary: '#334155',
+    },
+    Menu: {
+      itemSelectedBg: '#1E3A5F',
+      itemSelectedColor: '#93C5FD',
+    },
   },
 };

@@ -6,8 +6,13 @@ Kullanım: python analyze_deney2.py [results/deney2.csv]
 ortak bir koşul taşımaz); bu yüzden bağımsız iki örneklem için iki yönlü Mann-Whitney U testi kullanılır.
 Etki büyüklüğü Cliff's δ'dır (rank-biserial korelasyona eşittir); pozitif değer indekssiz sürelerin genelde daha
 uzun olduğunu gösterir. Hızlanma = indekssiz medyan / indeksli medyan; %95 güven aralığı her koşul içinde
-ayrı yeniden örnekleme (bootstrap, 10.000 tekrar, yüzdelik yöntemi) ile hesaplanır. p değerleri 9 sorgu için
-Holm yöntemiyle de düzeltilir.
+ayrı yeniden örnekleme (bootstrap, 10.000 tekrar, yüzdelik yöntemi) ile hesaplanır. p değerleri tüm sorgular
+(uç noktalar) için Holm yöntemiyle de düzeltilir.
+
+Uç nokta sorgularıyla üretilen CSV'de (`statement` sütunu var, app.benchmarks.indexes --queries uc-nokta) bir
+uç nokta birden fazla sorgu çalıştırır; her tekrarda uç noktanın sorgularının süreleri toplanır ve uç nokta
+başına tek değer olarak test edilir (isteğin veritabanında geçirdiği süre). Ardından sorgu bazında medyanlar
+ayrıca listelenir. Eski CSV'ler (statement sütunu yok) eskisi gibi sorgu başına çözümlenir.
 """
 
 import sys
@@ -40,8 +45,15 @@ def ratio_ci(plain: np.ndarray, indexed: np.ndarray) -> tuple[float, float]:
 
 
 def main(path: Path) -> None:
-    data = pd.read_csv(path)
-    data["total_ms"] = data["execution_ms"] + data["planning_ms"]
+    raw = pd.read_csv(path)
+    raw["total_ms"] = raw["execution_ms"] + raw["planning_ms"]
+    by_statement = "statement" in raw.columns
+    if by_statement:
+        data = raw.groupby(["condition", "query", "repetition"], as_index=False, sort=False)[
+            ["total_ms", "shared_read"]
+        ].sum()
+    else:
+        data = raw
 
     rows = []
     for query, group in data.groupby("query"):
@@ -67,10 +79,21 @@ def main(path: Path) -> None:
     table["p_Holm"] = holm(table["mannwhitney_p"].tolist())
     for column in ("mannwhitney_p", "p_Holm"):
         table[column] = table[column].map(lambda p: f"{p:.2g}")
+    if by_statement:
+        print(f"Uç nokta başına toplam süre (sorgu sayısı parantez içinde; {len(table)} uç nokta, Holm düzeltmesi):")
+        statements = raw.groupby("query", sort=False)["statement"].nunique()
+        table["sorgu"] = table["sorgu"].map(lambda q: f"{q} ({statements[q]})")
     print(table.to_string(index=False))
+    if by_statement:
+        detail = raw.pivot_table(
+            index=["query", "statement"], columns="condition", values="total_ms", aggfunc="median", sort=False
+        )
+        detail["hizlanma_kat"] = detail["indekssiz"] / detail["indeksli"]
+        print("\nSorgu bazında medyan süreler (ms); sorgu metinleri deney2-sorgular.sql dosyasında:")
+        print(detail.round(3).to_string())
     print(
         "\nNot: yalnızca sıcak önbellek ölçüldü (tüm ölçümlerde shared_read = "
-        f"{int(data['shared_read'].max())}); süre = planlama + yürütme (EXPLAIN ANALYZE), uçtan uca HTTP süresi değil."
+        f"{int(raw['shared_read'].max())}); süre = planlama + yürütme (EXPLAIN ANALYZE), uçtan uca HTTP süresi değil."
     )
 
 
