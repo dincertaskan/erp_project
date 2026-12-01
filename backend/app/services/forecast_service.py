@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import logging
 from datetime import UTC, date, datetime, timedelta
@@ -64,10 +64,7 @@ class ForecastService:
 
         saved = 0
         for cat in categories:
-            history = [
-                weekly_counts.get((cat.id, current_week - timedelta(weeks=i)), 0.0)
-                for i in range(1, 9)
-            ]
+            history = [weekly_counts.get((cat.id, current_week - timedelta(weeks=i)), 0.0) for i in range(1, 9)]
             recent_4 = history[:4]
             avg_demand = sum(recent_4) / len(recent_4) if recent_4 else 0.0
             base_q50 = round(max(0.0, avg_demand), 2)

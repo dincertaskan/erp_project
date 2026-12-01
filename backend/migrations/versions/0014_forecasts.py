@@ -1,4 +1,4 @@
-﻿"""forecasts table
+"""forecasts table
 
 Haftalik talep tahminleri tablosu (PBI-45).
 

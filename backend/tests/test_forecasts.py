@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from datetime import date
 
 from sqlalchemy import create_engine
@@ -49,8 +49,6 @@ class ForecastServiceTest(unittest.TestCase):
             self.assertGreaterEqual(row.q90, row.q50)
 
 
-
-
 class ForecastApiTest(unittest.TestCase):
     def setUp(self):
         from types import SimpleNamespace
@@ -62,6 +60,7 @@ class ForecastApiTest(unittest.TestCase):
         from app.core.deps import get_current_user
         from app.main import app
         from app.models.user import UserRole
+
         self.engine = create_engine(
             "sqlite:///:memory:",
             connect_args={"check_same_thread": False},
