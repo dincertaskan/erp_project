@@ -8,7 +8,6 @@ from sqlalchemy import (
     Index,
     Integer,
     Numeric,
-    Sequence,
     String,
     Text,
     UniqueConstraint,
@@ -21,8 +20,19 @@ from app.models.catalog import Product
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource, pg_enum
 from app.models.user import Customer, User
 
-# Sipariş kodundaki sıra numarası (SIP-2026-000123); eşzamanlı oluşturmalarda çakışmaz.
-ORDER_CODE_SEQUENCE = Sequence("order_code_seq", metadata=Base.metadata)
+
+class OrderCodeCounter(Base):
+    """Sipariş kodundaki yıl bazlı sıra (SIP-2026-000123): her yıl 000001'den başlar (PBI-10).
+
+    Yıl başına bir satır; sayaç siparişle aynı işlemde artırılır, satır kilidi commit'e kadar tutulduğu için
+    eşzamanlı siparişler aynı numarayı alamaz ve geri alınan sipariş numara tüketmez.
+    """
+
+    __tablename__ = "order_code_counters"
+    __table_args__ = (CheckConstraint("last_value > 0", name="last_value_positive"),)
+
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    last_value: Mapped[int] = mapped_column(Integer)
 
 
 class Order(TimestampMixin, Base):

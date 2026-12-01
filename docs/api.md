@@ -91,6 +91,8 @@ Tüm hatalar aynı gövdeyle döner:
 
 Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Stok, sipariş onaylanırken düşülür. Olist'ten aktarılan siparişler salt okunurdur.
 
+**Sipariş kodu** (karar, PBI-10): `SIP-YYYY-NNNNNN`. `YYYY` siparişin oluşturulduğu yıldır (İstanbul saati; 31 Aralık 23:59'da verilen sipariş eski yıla, 1 Ocak 00:00'da verilen yeni yıla yazılır). `NNNNNN` o yıl içindeki sıradır ve **her yıl `000001`'den yeniden başlar**; kod yıl ile birlikte benzersizdir (`SIP-2026-000001` ile `SIP-2027-000001` farklı siparişlerdir). Sayaç `order_code_counters` tablosunda yıl başına bir satırdır ve siparişle aynı işlemde artırılır: eşzamanlı siparişler aynı numarayı alamaz, hata veren sipariş oluşturma numara tüketmez. Bir yılda 999.999'u aşan sıra 7 haneye uzar. Olist'ten aktarılan siparişler kendi `OL-` önekli kodlarını taşır ve bu sayaca dahil değildir.
+
 İş kuyrukları yalnızca uygulamada oluşturulan siparişleri (`source=app`) kapsar: depo personelinin sipariş listesi, durum sayıları ve detay erişimi ile dashboard'daki onay bekleyen sayısı Olist siparişlerini içermez; yönetici listesi ve sayıları tüm siparişleri gösterir.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
