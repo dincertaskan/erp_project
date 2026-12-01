@@ -1,6 +1,7 @@
 from app.models.audit import AuditEvent, AuditLog
 from app.models.catalog import Category, Product
 from app.models.demand import DemandRequest
+from app.models.forecast import Forecast
 from app.models.enums import (
     OrderStatus,
     PaymentMethod,
@@ -20,6 +21,7 @@ __all__ = [
     "Category",
     "Customer",
     "DemandRequest",
+    "Forecast",
     "LoginAttempt",
     "Order",
     "OrderItem",
