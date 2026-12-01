@@ -1,7 +1,6 @@
 from app.models.audit import AuditEvent, AuditLog
 from app.models.catalog import Category, Product
 from app.models.demand import DemandRequest
-from app.models.forecast import Forecast
 from app.models.enums import (
     OrderStatus,
     PaymentMethod,
@@ -10,6 +9,7 @@ from app.models.enums import (
     StockMovementType,
     UserRole,
 )
+from app.models.forecast import Forecast
 from app.models.inventory import StockMovement
 from app.models.order import Order, OrderItem, OrderStatusHistory
 from app.models.stock_count import StockCount, StockCountLine
