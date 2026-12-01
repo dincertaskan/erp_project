@@ -6,9 +6,9 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, App, Popconfirm, Tooltip } from 'antd';
+import { Alert, Popconfirm, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { Page, User } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
 import { ActiveTag, RoleTag } from '@/components/StatusTag';
@@ -16,6 +16,7 @@ import { formatDate, formatDateTime } from '@/utils/format';
 import { roleLabels, type UserRole } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
 import { ActionLink } from '@/components/ActionLink';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface UserFilters {
@@ -34,19 +35,26 @@ const disabledActionStyle = { color: 'var(--c-text-subtle)', cursor: 'not-allowe
 export function UsersPage() {
   usePageTitle('Kullanıcılar');
   const { user: me } = useAuth();
-  const { message } = App.useApp();
   const actionRef = useRef<ActionType>(null);
   const [roleTarget, setRoleTarget] = useState<User | null>(null);
 
-  const setStatus = async (user: User, isActive: boolean) => {
-    try {
-      await api.patch(`/users/${user.id}/status`, { is_active: isActive });
-      message.success(isActive ? 'Hesap aktifleştirildi.' : 'Hesap pasife alındı; kullanıcı giriş yapamaz.');
+  const statusChange = useApiMutation({
+    mutationFn: ({ user, isActive }: { user: User; isActive: boolean }) =>
+      api.patch(`/users/${user.id}/status`, { is_active: isActive }),
+    successMessage: (_, { isActive }) =>
+      isActive ? 'Hesap aktifleştirildi.' : 'Hesap pasife alındı; kullanıcı giriş yapamaz.',
+    onSuccess: () => actionRef.current?.reload(),
+  });
+  const setStatus = (user: User, isActive: boolean) => statusChange.run({ user, isActive });
+
+  const roleChange = useApiMutation({
+    mutationFn: ({ user, role }: { user: User; role: UserRole }) => api.patch(`/users/${user.id}/role`, { role }),
+    successMessage: 'Rol güncellendi.',
+    onSuccess: () => {
+      setRoleTarget(null);
       actionRef.current?.reload();
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+    },
+  });
 
   const columns: ProColumns<User>[] = [
     { title: 'Arama', dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: 'Ad veya e-posta' } },
@@ -168,19 +176,7 @@ export function UsersPage() {
         modalProps={{ destroyOnHidden: true, onCancel: () => setRoleTarget(null) }}
         submitter={{ searchConfig: { submitText: 'Kaydet', resetText: 'Vazgeç' } }}
         initialValues={{ role: roleTarget?.role }}
-        onFinish={async ({ role }) => {
-          if (!roleTarget) return false;
-          try {
-            await api.patch(`/users/${roleTarget.id}/role`, { role });
-            message.success('Rol güncellendi.');
-            setRoleTarget(null);
-            actionRef.current?.reload();
-            return true;
-          } catch (err) {
-            message.error(errorMessage(err));
-            return false;
-          }
-        }}
+        onFinish={async ({ role }) => (roleTarget ? roleChange.run({ user: roleTarget, role }) : false)}
       >
         <ProFormRadio.Group
           name="role"

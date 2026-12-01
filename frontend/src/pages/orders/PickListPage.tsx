@@ -1,10 +1,11 @@
 import { ArrowLeftOutlined, PrinterOutlined, SendOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Result, Space, Spin, Typography } from 'antd';
+import { Alert, Button, Result, Space, Spin, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, errorMessage } from '@/api/client';
 import { MAX_BULK_ORDERS, parseOrderIds, type BulkShipment, type BulkShipResult, type PickList } from '@/api/orders';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { BulkShipModal } from './BulkShipModal';
@@ -18,7 +19,6 @@ const BACK_PATH = '/orders?status=preparing';
  */
 export function PickListPage() {
   usePageTitle('Toplama Listesi');
-  const { message } = App.useApp();
   const [shipping, setShipping] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -33,16 +33,18 @@ export function PickListPage() {
     retry: false,
   });
 
-  const ship = async (shipments: BulkShipment[]) => {
-    try {
-      const { data } = await api.post<BulkShipResult>('/orders/bulk-ship', { order_ids: ids, shipments });
-      message.success(`${formatNumber(data.shipped.length)} sipariş kargoya verildi.`);
+  // Hata bildirim olarak gösterilir; pencere açık kalsın diye çağırana da iletilir (mutateAsync).
+  const bulkShip = useApiMutation({
+    mutationFn: async (shipments: BulkShipment[]) =>
+      (await api.post<BulkShipResult>('/orders/bulk-ship', { order_ids: ids, shipments })).data,
+    successMessage: (data) => `${formatNumber(data.shipped.length)} sipariş kargoya verildi.`,
+    onSuccess: () => {
       navigate('/orders?status=shipped');
       void queryClient.invalidateQueries({ queryKey: ['orders'] });
-    } catch (err) {
-      message.error(errorMessage(err));
-      throw err;
-    }
+    },
+  });
+  const ship = async (shipments: BulkShipment[]) => {
+    await bulkShip.mutateAsync(shipments);
   };
 
   const back = (
