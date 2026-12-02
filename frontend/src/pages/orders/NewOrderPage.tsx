@@ -29,6 +29,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { applyServerErrors } from '@/utils/forms';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { paymentMethodLabels, type PaymentMethod } from '@/utils/labels';
+import { queryKeys } from '@/api/queryKeys';
 
 interface Line {
   product: Product;
@@ -56,7 +57,7 @@ function useRemoteOptions<T>(key: string, load: (search: string) => Promise<T[]>
   const [active, setActive] = useState(false);
   const debouncedTerm = useDebouncedValue(term, 300);
   const query = useQuery({
-    queryKey: ['new-order', key, debouncedTerm],
+    queryKey: queryKeys.newOrder.search(key, debouncedTerm),
     queryFn: () => load(debouncedTerm),
     enabled: active,
     placeholderData: (previous) => previous,
@@ -104,7 +105,7 @@ export function NewOrderPage() {
 
   // Müşteri detayından "Bu müşteri adına sipariş oluştur" ile gelindiyse müşteri seçili açılır.
   const { data: presetCustomer } = useQuery({
-    queryKey: ['customers', String(presetId)],
+    queryKey: queryKeys.customers.detail(String(presetId)),
     queryFn: async () => (await api.get<CustomerDetail>(`/customers/${presetId}`)).data,
     enabled: Boolean(presetId),
   });

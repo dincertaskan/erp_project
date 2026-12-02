@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Popconfirm } from 'antd';
+import { App, Button } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toSortParam, useCategories } from '@/api/catalog';
@@ -19,6 +19,7 @@ import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
 import { ActionLink } from '@/components/ActionLink';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { StatusToggle } from '@/components/StatusToggle';
 
 interface ProductFilters {
   keyword?: string;
@@ -191,23 +192,14 @@ export function ProductsPage() {
               <ActionLink key="edit" onClick={() => openModal(row)}>
                 Düzenle
               </ActionLink>,
-              row.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title={DEACTIVATE_PRODUCT_TITLE}
-                  description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(row, false)}
-                >
-                  <ActionLink danger>Pasife Al</ActionLink>
-                </Popconfirm>
-              ) : (
-                <ActionLink key="status" onClick={() => setStatus(row, true)}>
-                  Aktifleştir
-                </ActionLink>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={row.is_active}
+                title={DEACTIVATE_PRODUCT_TITLE}
+                description={DEACTIVATE_PRODUCT_DESCRIPTION}
+                onChange={(active) => setStatus(row, active)}
+                variant="link"
+              />,
             ]
           : []),
       ],

@@ -28,6 +28,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
 import { paymentMethodLabels, type PaymentMethod } from '@/utils/labels';
 import { ProductImage } from './ShopProductCard';
+import { queryKeys } from '@/api/queryKeys';
 
 interface CheckoutForm {
   payment_method: PaymentMethod;
@@ -55,7 +56,7 @@ export function CartPage() {
   const awaitingValidation = itemsKey !== validatedKey;
 
   const validation = useQuery({
-    queryKey: ['cart', 'validate', validatedKey],
+    queryKey: queryKeys.cart.validate(validatedKey),
     queryFn: async () =>
       (await api.post<CartValidation>('/me/cart/validate', { items: JSON.parse(validatedKey) as typeof items })).data,
     enabled: lines.length > 0 && validatedKey !== '[]',

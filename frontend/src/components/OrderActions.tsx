@@ -15,6 +15,7 @@ import {
 import { invalidateStock } from '@/api/stock';
 import { formatNumber } from '@/utils/format';
 import { ShipmentModal } from './ShipmentModal';
+import { queryKeys } from '@/api/queryKeys';
 
 const isShortageList = (value: unknown): value is Shortage[] =>
   Array.isArray(value) &&
@@ -52,7 +53,7 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
   const done = (action: OrderAction, data: OrderDetail) => {
     message.success(`${order.order_code}: ${orderActionDoneMessages[action]}`);
     if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
-    void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     onDone?.(data);
   };
 

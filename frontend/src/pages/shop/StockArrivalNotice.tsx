@@ -3,19 +3,20 @@ import { Alert, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { MyDemandRequest } from '@/api/shop';
+import { queryKeys } from '@/api/queryKeys';
 
 /** Beklenen ürün stoğa girdiğinde gösterilen bildirim. Kapatılınca bir daha gösterilmez. */
 export function StockArrivalNotice() {
   const queryClient = useQueryClient();
   const { data } = useQuery({
-    queryKey: ['me', 'demand-requests'],
+    queryKey: queryKeys.me.demandRequests,
     queryFn: async () => (await api.get<MyDemandRequest[]>('/me/demand-requests')).data,
   });
   const arrived = (data ?? []).filter((request) => request.notified_at !== null);
   if (arrived.length === 0) return null;
 
   const dismiss = async () => {
-    queryClient.setQueryData<MyDemandRequest[]>(['me', 'demand-requests'], (old) =>
+    queryClient.setQueryData<MyDemandRequest[]>(queryKeys.me.demandRequests, (old) =>
       old?.filter((request) => request.notified_at === null),
     );
     try {
@@ -23,7 +24,7 @@ export function StockArrivalNotice() {
     } catch {
       // Kaydedilemezse bildirim yeniden yüklenince tekrar görünür.
     } finally {
-      void queryClient.invalidateQueries({ queryKey: ['me', 'demand-requests'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests });
     }
   };
 

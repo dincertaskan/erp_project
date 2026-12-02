@@ -1,14 +1,13 @@
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Col, Descriptions, Popconfirm, Result, Row, Space, Statistic, Typography } from 'antd';
+import { App, Button, Card, Col, Descriptions, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, errorMessage } from '@/api/client';
+import { api, errorMessage } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
 import type { Page, ProductDetail, StockMovement } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
-import { FullPageSpinner } from '@/auth/guards';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
 import { StockMovementModal } from '@/components/StockMovementModal';
@@ -19,6 +18,9 @@ import { movementTypeLabels } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { DetailState } from '@/components/DetailState';
+import { StatusToggle } from '@/components/StatusToggle';
+import { queryKeys } from '@/api/queryKeys';
 
 interface MovementFilters {
   movement_type?: string;
@@ -45,7 +47,7 @@ export function ProductDetailPage() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
-  const queryKey = ['products', id];
+  const queryKey = queryKeys.products.detail(id);
 
   const {
     data: product,
@@ -58,14 +60,14 @@ export function ProductDetailPage() {
 
   usePageTitle(product?.name ?? 'Ürün Detayı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !product) {
-    const notFound = error instanceof ApiError && error.status === 404;
+  if (isPending || error || !product) {
     return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Ürün bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/products')}>Ürünlere Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Ürün bulunamadı"
+        backLabel="Ürünlere Dön"
+        onBack={() => navigate('/products')}
       />
     );
   }
@@ -144,23 +146,13 @@ export function ProductDetailPage() {
               <Button key="edit" onClick={() => setEditOpen(true)}>
                 Düzenle
               </Button>,
-              product.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title={DEACTIVATE_PRODUCT_TITLE}
-                  description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(false)}
-                >
-                  <Button danger>Pasife Al</Button>
-                </Popconfirm>
-              ) : (
-                <Button key="status" onClick={() => setStatus(true)}>
-                  Aktifleştir
-                </Button>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={product.is_active}
+                title={DEACTIVATE_PRODUCT_TITLE}
+                description={DEACTIVATE_PRODUCT_DESCRIPTION}
+                onChange={setStatus}
+              />,
             ]
           : []),
       ]}

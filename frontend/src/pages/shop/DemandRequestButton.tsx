@@ -4,6 +4,7 @@ import { App, Button, InputNumber, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { api, errorMessage } from '@/api/client';
 import type { CatalogProductDetail, DemandRequest } from '@/api/shop';
+import { queryKeys } from '@/api/queryKeys';
 
 /** Stokta olmayan ürün için "Stoğa gelince haber ver" (PBI-54). Müşteri başına ürün başına tek açık talep. */
 export function DemandRequestButton({ product }: { product: Pick<CatalogProductDetail, 'id' | 'demand_request'> }) {
@@ -13,8 +14,8 @@ export function DemandRequestButton({ product }: { product: Pick<CatalogProductD
   const request = product.demand_request;
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['catalog', 'product'] });
-    void queryClient.invalidateQueries({ queryKey: ['me', 'demand-requests'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.productPrefix });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests });
   };
 
   const save = useMutation({

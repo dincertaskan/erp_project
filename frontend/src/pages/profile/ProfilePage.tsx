@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { CurrentUser } from '@/api/types';
-import { ME_QUERY_KEY } from '@/auth/context';
 import { useAuth } from '@/auth/useAuth';
 import { RoleTag } from '@/components/StatusTag';
 import { colors } from '@/theme';
@@ -13,6 +12,7 @@ import { applyServerErrors } from '@/utils/forms';
 import { fullNameMaxRule } from '@/utils/limits';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { queryKeys } from '@/api/queryKeys';
 
 interface ProfileForm {
   full_name: string;
@@ -51,7 +51,7 @@ export function ProfilePage() {
       : { full_name: values.full_name };
     try {
       const { data } = await api.patch<CurrentUser>('/auth/me', payload);
-      queryClient.setQueryData(ME_QUERY_KEY, data);
+      queryClient.setQueryData(queryKeys.auth.me, data);
       message.success('Bilgileriniz kaydedildi.');
     } catch (err) {
       setError(applyServerErrors(form, err));

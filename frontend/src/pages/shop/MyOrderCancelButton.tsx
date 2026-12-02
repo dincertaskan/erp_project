@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { App, Button } from 'antd';
 import { ApiError, api, errorMessage } from '@/api/client';
 import type { MyOrderDetail, MyOrderSummary } from '@/api/shop';
+import { queryKeys } from '@/api/queryKeys';
 
 /** Yalnızca onay bekleyen sipariş iptal edilebilir; sunucu da kontrol eder (409). */
 export function MyOrderCancelButton({
@@ -26,12 +27,12 @@ export function MyOrderCancelButton({
         try {
           const { data } = await api.post<MyOrderDetail>(`/me/orders/${order.id}/cancel`);
           message.success('Siparişiniz iptal edildi.');
-          void queryClient.invalidateQueries({ queryKey: ['me', 'orders'] });
+          void queryClient.invalidateQueries({ queryKey: queryKeys.me.orders.all });
           onCancelled?.(data);
         } catch (err) {
           message.error(errorMessage(err));
           if (err instanceof ApiError && err.status === 409) {
-            void queryClient.invalidateQueries({ queryKey: ['me', 'orders'] });
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me.orders.all });
           }
         }
       },
