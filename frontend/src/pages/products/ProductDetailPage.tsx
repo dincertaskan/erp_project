@@ -1,10 +1,13 @@
+import { queryKeys } from '@/api/queryKeys';
+import { DetailState } from '@/components/DetailState';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Col, Descriptions, Row, Space, Statistic, Typography } from 'antd';
+import { Button, Card, Col, Descriptions, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
 import type { Page, ProductDetail, StockMovement } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
@@ -17,10 +20,8 @@ import { formatCurrency, formatDateTime, formatNumber, formatPercent } from '@/u
 import { movementTypeLabels } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { DetailState } from '@/components/DetailState';
-import { StatusToggle } from '@/components/StatusToggle';
-import { queryKeys } from '@/api/queryKeys';
 
 interface MovementFilters {
   movement_type?: string;
@@ -43,7 +44,6 @@ export function ProductDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
@@ -56,6 +56,13 @@ export function ProductDetailPage() {
   } = useQuery({
     queryKey,
     queryFn: async () => (await api.get<ProductDetail>(`/products/${id}`)).data,
+  });
+
+  const statusChange = useApiMutation({
+    mutationFn: (isActive: boolean) => api.patch(`/products/${id}/status`, { is_active: isActive }),
+    successMessage: (_, isActive) => (isActive ? 'Ürün aktifleştirildi.' : 'Ürün pasife alındı.'),
+    // Ürün detayı da ['products'] altında olduğu için birlikte yenilenir.
+    onSuccess: () => invalidateStock(queryClient),
   });
 
   usePageTitle(product?.name ?? 'Ürün Detayı');
@@ -74,16 +81,7 @@ export function ProductDetailPage() {
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey });
 
-  const setStatus = async (isActive: boolean) => {
-    try {
-      await api.patch(`/products/${product.id}/status`, { is_active: isActive });
-      message.success(isActive ? 'Ürün aktifleştirildi.' : 'Ürün pasife alındı.');
-      // Ürün detayı da ['products'] altında olduğu için birlikte yenilenir.
-      invalidateStock(queryClient);
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+  const setStatus = statusChange.run;
 
   const columns: ProColumns<StockMovement>[] = [
     {
@@ -151,7 +149,9 @@ export function ProductDetailPage() {
                 isActive={product.is_active}
                 title={DEACTIVATE_PRODUCT_TITLE}
                 description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                onChange={setStatus}
+                onChange={async (active) => {
+                  await setStatus(active);
+                }}
               />,
             ]
           : []),

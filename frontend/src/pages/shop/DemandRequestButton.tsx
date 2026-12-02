@@ -1,14 +1,14 @@
-import { BellOutlined, CheckCircleOutlined } from '@ant-design/icons';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { App, Button, InputNumber, Space, Typography } from 'antd';
-import { useState } from 'react';
-import { api, errorMessage } from '@/api/client';
-import type { CatalogProductDetail, DemandRequest } from '@/api/shop';
 import { queryKeys } from '@/api/queryKeys';
+import { BellOutlined, CheckCircleOutlined } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, InputNumber, Space, Typography } from 'antd';
+import { useState } from 'react';
+import { api } from '@/api/client';
+import type { CatalogProductDetail, DemandRequest } from '@/api/shop';
+import { useApiMutation } from '@/hooks/useApiMutation';
 
 /** Stokta olmayan ürün için "Stoğa gelince haber ver" (PBI-54). Müşteri başına ürün başına tek açık talep. */
 export function DemandRequestButton({ product }: { product: Pick<CatalogProductDetail, 'id' | 'demand_request'> }) {
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState<number | null>(null);
   const request = product.demand_request;
@@ -18,27 +18,18 @@ export function DemandRequestButton({ product }: { product: Pick<CatalogProductD
     void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests });
   };
 
-  const save = useMutation({
+  const save = useApiMutation({
     mutationFn: async () =>
       (await api.post<DemandRequest>(`/catalog/products/${product.id}/demand`, { quantity: quantity ?? 1 })).data,
-    onSuccess: () => {
-      message.success('Talebiniz alındı. Ürün stoğa girince size haber vereceğiz.');
-      setQuantity(null);
-      refresh();
-    },
-    onError: (err) => {
-      message.error(errorMessage(err));
-      refresh();
-    },
+    successMessage: 'Talebiniz alındı. Ürün stoğa girince size haber vereceğiz.',
+    onSuccess: () => setQuantity(null),
+    onSettled: refresh,
   });
 
-  const withdraw = useMutation({
+  const withdraw = useApiMutation({
     mutationFn: async () => api.delete(`/catalog/products/${product.id}/demand`),
-    onSuccess: () => {
-      message.success('Talebiniz geri alındı.');
-      refresh();
-    },
-    onError: (err) => message.error(errorMessage(err)),
+    successMessage: 'Talebiniz geri alındı.',
+    onSuccess: refresh,
   });
 
   if (request) {

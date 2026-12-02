@@ -1,23 +1,24 @@
+import { queryKeys } from '@/api/queryKeys';
+import { OrderTimeline } from '@/components/OrderTimeline';
+import { DetailState } from '@/components/DetailState';
+import { PageContainer } from '@ant-design/pro-components';
+import { EditOutlined } from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { OrderDetail, OrderItem, ShipmentInput } from '@/api/orders';
 import { useAuth } from '@/auth/useAuth';
-import { DetailState } from '@/components/DetailState';
 import { OrderActions } from '@/components/OrderActions';
 import { ProductThumb } from '@/components/ProductThumb';
 import { ShipmentInfo } from '@/components/ShipmentInfo';
 import { ShipmentModal } from '@/components/ShipmentModal';
 import { MovementQuantity, MovementTypeTag, OrderStatusTag } from '@/components/StatusTag';
-import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { paymentMethodLabels } from '@/utils/labels';
-import { EditOutlined } from '@ant-design/icons';
-import { PageContainer } from '@ant-design/pro-components';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { OrderTimeline } from '@/components/OrderTimeline';
-import { queryKeys } from '@/api/queryKeys';
+import { useApiMutation } from '@/hooks/useApiMutation';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /** E-20 Sipariş Detayı */
 export function OrderDetailPage() {
@@ -27,7 +28,6 @@ export function OrderDetailPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
-  const { message } = App.useApp();
   const queryKey = queryKeys.orders.detail(id);
   const [editingShipment, setEditingShipment] = useState(false);
 
@@ -38,6 +38,18 @@ export function OrderDetailPage() {
   } = useQuery({
     queryKey,
     queryFn: async () => (await api.get<OrderDetail>(`/orders/${id}`)).data,
+  });
+
+  // Hata kargo penceresinde gösterilir; bu yüzden mutateAsync ile çağırana iletilir.
+  const shipmentUpdate = useApiMutation({
+    mutationFn: async (shipment: ShipmentInput) =>
+      (await api.put<OrderDetail>(`/orders/${id}/shipment`, shipment)).data,
+    successMessage: (data) => `${data.order_code}: Kargo bilgisi güncellendi.`,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKey, data);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+    },
+    onError: () => true,
   });
 
   usePageTitle(order ? `Sipariş ${order.order_code}` : 'Sipariş Detayı');
@@ -61,10 +73,7 @@ export function OrderDetailPage() {
   const canEditShipment = order.status === 'shipped' && order.source === 'app';
 
   const saveShipment = async (shipment: ShipmentInput) => {
-    const { data } = await api.put<OrderDetail>(`/orders/${order.id}/shipment`, shipment);
-    queryClient.setQueryData(queryKey, data);
-    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
-    message.success(`${order.order_code}: Kargo bilgisi güncellendi.`);
+    await shipmentUpdate.mutateAsync(shipment);
   };
   const shortageById = new Map(order.shortages.map((s) => [s.product_id, s]));
 

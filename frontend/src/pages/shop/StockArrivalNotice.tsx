@@ -1,9 +1,10 @@
+import { queryKeys } from '@/api/queryKeys';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Space } from 'antd';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { MyDemandRequest } from '@/api/shop';
-import { queryKeys } from '@/api/queryKeys';
+import { useApiMutation } from '@/hooks/useApiMutation';
 
 /** Beklenen ürün stoğa girdiğinde gösterilen bildirim. Kapatılınca bir daha gösterilmez. */
 export function StockArrivalNotice() {
@@ -12,20 +13,20 @@ export function StockArrivalNotice() {
     queryKey: queryKeys.me.demandRequests,
     queryFn: async () => (await api.get<MyDemandRequest[]>('/me/demand-requests')).data,
   });
+  const markSeen = useApiMutation({
+    mutationFn: () => api.post('/me/demand-requests/seen'),
+    // Kaydedilemezse hata gösterilmez; bildirim yeniden yüklenince tekrar görünür.
+    onError: () => true,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests }),
+  });
   const arrived = (data ?? []).filter((request) => request.notified_at !== null);
   if (arrived.length === 0) return null;
 
-  const dismiss = async () => {
+  const dismiss = () => {
     queryClient.setQueryData<MyDemandRequest[]>(queryKeys.me.demandRequests, (old) =>
       old?.filter((request) => request.notified_at === null),
     );
-    try {
-      await api.post('/me/demand-requests/seen');
-    } catch {
-      // Kaydedilemezse bildirim yeniden yüklenince tekrar görünür.
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests });
-    }
+    markSeen.mutate();
   };
 
   return (
@@ -33,7 +34,7 @@ export function StockArrivalNotice() {
       type="success"
       showIcon
       closable
-      onClose={() => void dismiss()}
+      onClose={dismiss}
       message={`Beklediğiniz ${arrived.length} ürün stoğa girdi`}
       description={
         <Space wrap size={[16, 4]}>

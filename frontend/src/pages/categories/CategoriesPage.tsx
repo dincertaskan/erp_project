@@ -1,3 +1,5 @@
+import { queryKeys } from '@/api/queryKeys';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   ModalForm,
@@ -9,19 +11,17 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, ColorPicker, Form, Space, Typography } from 'antd';
+import { Button, ColorPicker, Form, Space, Typography } from 'antd';
 import type { FormInstance } from 'antd';
 import { useRef, useState } from 'react';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { Category } from '@/api/types';
 import { ColorDot } from '@/components/CategoryTag';
 import { ActiveTag } from '@/components/StatusTag';
-import { applyServerErrors } from '@/utils/forms';
 import { formatDate, formatNumber } from '@/utils/format';
 import { ActionLink } from '@/components/ActionLink';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { StatusToggle } from '@/components/StatusToggle';
-import { queryKeys } from '@/api/queryKeys';
 
 interface CategoryForm {
   name: string;
@@ -34,7 +34,6 @@ const DEFAULT_COLOR = '#2563EB';
 /** E-14 Kategoriler (yalnızca yönetici). Kategoriler silinmez, pasife alınır. */
 export function CategoriesPage() {
   usePageTitle('Kategoriler');
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType>(null);
   const formRef = useRef<FormInstance<CategoryForm>>(null);
@@ -51,29 +50,21 @@ export function CategoriesPage() {
     setModalOpen(true);
   };
 
-  const setStatus = async (category: Category, isActive: boolean) => {
-    try {
-      await api.patch(`/categories/${category.id}/status`, { is_active: isActive });
-      message.success(isActive ? 'Kategori aktifleştirildi.' : 'Kategori pasife alındı.');
-      refresh();
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+  const statusChange = useApiMutation({
+    mutationFn: ({ category, isActive }: { category: Category; isActive: boolean }) =>
+      api.patch(`/categories/${category.id}/status`, { is_active: isActive }),
+    successMessage: (_, { isActive }) => (isActive ? 'Kategori aktifleştirildi.' : 'Kategori pasife alındı.'),
+    onSuccess: refresh,
+  });
+  const setStatus = (category: Category, isActive: boolean) => statusChange.run({ category, isActive });
 
-  const onFinish = async (values: CategoryForm) => {
-    try {
-      if (editing) await api.put(`/categories/${editing.id}`, values);
-      else await api.post('/categories', values);
-      message.success('Kategori kaydedildi.');
-      refresh();
-      return true;
-    } catch (err) {
-      const general = formRef.current ? applyServerErrors(formRef.current, err) : errorMessage(err);
-      if (general) message.error(general);
-      return false;
-    }
-  };
+  const save = useApiMutation({
+    mutationFn: (values: CategoryForm) =>
+      editing ? api.put(`/categories/${editing.id}`, values) : api.post('/categories', values),
+    successMessage: 'Kategori kaydedildi.',
+    onSuccess: refresh,
+    form: formRef,
+  });
 
   const columns: ProColumns<Category>[] = [
     {
@@ -110,7 +101,9 @@ export function CategoriesPage() {
               ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
               : 'Pasif kategoriye yeni ürün eklenemez.'
           }
-          onChange={(active) => setStatus(row, active)}
+          onChange={async (active) => {
+            await setStatus(row, active);
+          }}
           variant="link"
         />,
       ],
@@ -149,7 +142,7 @@ export function CategoriesPage() {
         submitter={{ searchConfig: { submitText: 'Kaydet', resetText: 'Vazgeç' } }}
         initialValues={editing ?? { name: '', color: DEFAULT_COLOR, is_active: true }}
         onOpenChange={setModalOpen}
-        onFinish={onFinish}
+        onFinish={save.run}
       >
         <ProFormText
           name="name"

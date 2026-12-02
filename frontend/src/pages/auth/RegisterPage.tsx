@@ -3,11 +3,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { PasswordStrength } from '@/components/PasswordStrength';
-import { applyServerErrors } from '@/utils/forms';
 import { fullNameMaxRule } from '@/utils/limits';
 import { confirmRules, passwordRules } from '@/utils/password';
 import { AuthLayout } from './AuthLayout';
 import type { LoginLocationState } from './loginState';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface RegisterForm {
@@ -27,25 +27,27 @@ export function RegisterPage() {
   const [form] = Form.useForm<RegisterForm>();
   const password = Form.useWatch('password', form);
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  const onFinish = async ({ full_name, email, phone, invite_code, password }: RegisterForm) => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      await api.post('/auth/register', {
+  const register = useApiMutation({
+    mutationFn: ({ full_name, email, phone, invite_code, password }: RegisterForm) =>
+      api.post('/auth/register', {
         full_name,
         email,
         password,
         phone: phone || null,
         invite_code: invite_code.trim() || null,
-      });
+      }),
+    onSuccess: (_, { email }) => {
       const state: LoginLocationState = { registeredEmail: email.trim().toLowerCase() };
       navigate('/login', { state });
-    } catch (err) {
-      setError(applyServerErrors(form, err));
-      setSubmitting(false);
-    }
+    },
+    form,
+    showError: setError,
+  });
+
+  const onFinish = (values: RegisterForm) => {
+    setError(null);
+    register.mutate(values);
   };
 
   return (
@@ -121,7 +123,7 @@ export function RegisterPage() {
         >
           <Checkbox>Demo sistem olduğunu biliyorum, gerçek kişisel veri girmeyeceğim.</Checkbox>
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={submitting}>
+        <Button type="primary" htmlType="submit" block loading={register.isPending || register.isSuccess}>
           Hesap Oluştur
         </Button>
       </Form>
