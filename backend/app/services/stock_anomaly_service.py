@@ -1,8 +1,9 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
+from app.core import clock
+from app.core.errors import AppError
 from app.domain.stock_anomaly import (
     OUTGOING_MOVEMENT_TYPES,
     AnomalyConfig,
@@ -10,16 +11,21 @@ from app.domain.stock_anomaly import (
     run_synthetic_benchmark,
     score_movements,
 )
-from app.models import StockMovement
+from app.repositories.stock_repository import StockRepository
 from app.schemas.common import Page, PageParams
 from app.schemas.stock import ProductRef
 from app.schemas.stock_anomaly import AnomalyBenchmarkReportOut, CategoryRecallOut, StockAnomalyItem
+
+# Tarih verilmezse son 30 gün taranır; aralık en fazla bir yıl olabilir (tüm tablo belleğe alınmaz).
+DEFAULT_RANGE = timedelta(days=30)
+MAX_RANGE = timedelta(days=366)
 
 
 class StockAnomalyService:
     def __init__(self, db: Session, config: AnomalyConfig | None = None):
         self.db = db
         self.config = config or AnomalyConfig()
+        self.stock = StockRepository(db)
 
     def list_anomalies(
         self,
@@ -31,50 +37,52 @@ class StockAnomalyService:
         min_score: float = 0.0,
         only_anomalies: bool = True,
     ) -> Page[StockAnomalyItem]:
-        stmt = (
-            select(StockMovement)
-            .options(joinedload(StockMovement.product), joinedload(StockMovement.user))
-            .where(StockMovement.movement_type.in_(OUTGOING_MOVEMENT_TYPES))
-            .order_by(StockMovement.created_at.desc(), StockMovement.id.desc())
-        )
-        if product_id is not None:
-            stmt = stmt.where(StockMovement.product_id == product_id)
+        date_to = date_to or clock.now()
+        date_from = date_from or date_to - DEFAULT_RANGE
+        if date_from > date_to:
+            raise AppError("Başlangıç tarihi bitiş tarihinden sonra olamaz.", code="INVALID_RANGE")
+        if date_to - date_from > MAX_RANGE:
+            raise AppError("Anomali taraması en fazla 1 yıllık aralıkta yapılabilir.", code="INVALID_RANGE")
 
-        movements = list(self.db.scalars(stmt).all())
+        rows = self.stock.outgoing_samples(
+            list(OUTGOING_MOVEMENT_TYPES),
+            date_from=date_from,
+            date_to=date_to,
+            history_per_product=self.config.history_window,
+            product_id=product_id,
+        )
         samples = [
             MovementSample(
-                id=m.id,
-                product_id=m.product_id,
-                movement_type=m.movement_type,
-                quantity=m.quantity,
-                previous_stock=m.previous_stock,
-                created_at=m.created_at,
+                id=r.id,
+                product_id=r.product_id,
+                movement_type=r.movement_type,
+                quantity=r.quantity,
+                previous_stock=r.previous_stock,
+                created_at=r.created_at,
             )
-            for m in movements
+            for r in rows
         ]
         scores = score_movements(samples, config=self.config)
 
-        items: list[StockAnomalyItem] = []
-        for movement in movements:
-            if date_from is not None and movement.created_at < date_from:
-                continue
-            if date_to is not None and movement.created_at > date_to:
-                continue
+        # Aralıktan önceki hareketler yalnızca taban çizgisidir, listelenmez.
+        candidates = [
+            (scores[s.id], s.created_at)
+            for s in samples
+            if date_from <= s.created_at <= date_to
+            and (scores[s.id].is_anomaly or not only_anomalies)
+            and scores[s.id].score >= min_score
+        ]
+        candidates.sort(key=lambda c: (c[0].score, c[1], c[0].movement_id), reverse=True)
+        page_results = [result for result, _ in candidates[page.offset : page.offset + page.page_size]]
+        movements = self.stock.movements_by_ids([r.movement_id for r in page_results])
 
-            result = scores[movement.id]
-            if only_anomalies and not result.is_anomaly:
-                continue
-            if result.score < min_score:
-                continue
-
+        items = []
+        for result in page_results:
+            movement = movements[result.movement_id]
             items.append(
                 StockAnomalyItem(
                     movement_id=movement.id,
-                    product=ProductRef(
-                        id=movement.product.id,
-                        sku=movement.product.sku,
-                        name=movement.product.name,
-                    ),
+                    product=ProductRef(id=movement.product.id, sku=movement.product.sku, name=movement.product.name),
                     user_id=movement.user_id,
                     user_name=movement.user.full_name,
                     movement_type=movement.movement_type,
@@ -92,13 +100,10 @@ class StockAnomalyService:
                     reasons=list(result.reasons),
                 )
             )
-
-        items.sort(key=lambda item: (item.score, item.created_at, item.movement_id), reverse=True)
-        total = len(items)
-        page_items = items[page.offset : page.offset + page.page_size]
-        return Page(items=page_items, total=total, page=page.page, page_size=page.page_size)
+        return Page(items=items, total=len(candidates), page=page.page, page_size=page.page_size)
 
     def benchmark_report(self, seed: int = 42) -> AnomalyBenchmarkReportOut:
+        # Yalnızca bellekteki sentetik veriyle çalışır; veritabanına okuma/yazma yapmaz.
         report = run_synthetic_benchmark(seed=seed, config=self.config)
         return AnomalyBenchmarkReportOut(
             total_movements=report.total_movements,

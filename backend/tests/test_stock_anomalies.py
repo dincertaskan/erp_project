@@ -137,7 +137,8 @@ def test_anomalies_endpoint_detects_quantity_and_off_hours(client, db, admin, wa
     db.add_all([huge_movement, night_movement])
     db.flush()
 
-    resp = client.get(f"/stock/anomalies?product_id={product.id}", headers=auth_headers(admin))
+    window = "from=2026-11-01T00:00:00&to=2026-11-30T23:59:59"
+    resp = client.get(f"/stock/anomalies?product_id={product.id}&{window}", headers=auth_headers(admin))
     assert resp.status_code == 200
     body = resp.json()
     assert body["total"] == 2
@@ -151,7 +152,7 @@ def test_anomalies_endpoint_detects_quantity_and_off_hours(client, db, admin, wa
 
     # only_anomalies=false ile tum hareketlerin skoru doner
     all_resp = client.get(
-        f"/stock/anomalies?product_id={product.id}&only_anomalies=false",
+        f"/stock/anomalies?product_id={product.id}&only_anomalies=false&{window}",
         headers=auth_headers(admin),
     )
     assert all_resp.status_code == 200
@@ -229,3 +230,78 @@ def test_movement_is_not_part_of_its_own_baseline():
     assert scores[1].z_score is None
     assert scores[1].quantity_score == 0.0
 
+
+def test_anomalies_endpoint_uses_history_before_range_as_baseline(client, db, admin, warehouse, make_product):
+    product = make_product(stock=500, min_stock=5)
+    base = datetime(2026, 10, 1, 12, 0)
+
+    def add(quantity: int, moment: datetime) -> StockMovement:
+        movement = StockMovement(
+            product_id=product.id,
+            user_id=warehouse.id,
+            movement_type=StockMovementType.OUT,
+            quantity=quantity,
+            previous_stock=500,
+            new_stock=500 - quantity,
+            created_at=as_business_time(moment),
+        )
+        db.add(movement)
+        return movement
+
+    for i in range(8):
+        add(3 + i % 3, base + timedelta(days=i))
+    big = add(90, datetime(2026, 11, 10, 12, 0))
+    db.flush()
+
+    resp = client.get(
+        f"/stock/anomalies?product_id={product.id}&from=2026-11-01T00:00:00&to=2026-11-30T23:59:59&only_anomalies=false",
+        headers=auth_headers(admin),
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    # Ekim hareketleri listelenmez ama taban çizgisi olarak kullanılır
+    assert [item["movement_id"] for item in body["items"]] == [big.id]
+    assert "unexpected_quantity" in body["items"][0]["reasons"]
+
+
+def test_anomalies_endpoint_paginates_by_score(client, db, admin, warehouse, make_product):
+    product = make_product(stock=500, min_stock=5)
+    for hour in (1, 3, 21, 23):
+        db.add(
+            StockMovement(
+                product_id=product.id,
+                user_id=warehouse.id,
+                movement_type=StockMovementType.OUT,
+                quantity=2,
+                previous_stock=500,
+                new_stock=498,
+                created_at=as_business_time(datetime(2026, 11, 5, hour, 0)),
+            )
+        )
+    db.flush()
+
+    window = "from=2026-11-01T00:00:00&to=2026-11-30T23:59:59"
+    first = client.get(
+        f"/stock/anomalies?product_id={product.id}&{window}&page_size=2", headers=auth_headers(admin)
+    ).json()
+    second = client.get(
+        f"/stock/anomalies?product_id={product.id}&{window}&page_size=2&page=2", headers=auth_headers(admin)
+    ).json()
+    assert first["total"] == second["total"] == 4
+    scores = [item["score"] for item in first["items"] + second["items"]]
+    assert scores == sorted(scores, reverse=True)
+    assert len({item["movement_id"] for item in first["items"] + second["items"]}) == 4
+
+
+def test_anomalies_endpoint_validates_range(client, admin):
+    reversed_range = client.get(
+        "/stock/anomalies?from=2026-11-30T00:00:00&to=2026-11-01T00:00:00", headers=auth_headers(admin)
+    )
+    assert reversed_range.status_code == 400
+    assert reversed_range.json()["code"] == "INVALID_RANGE"
+
+    too_long = client.get(
+        "/stock/anomalies?from=2024-01-01T00:00:00&to=2026-01-01T00:00:00", headers=auth_headers(admin)
+    )
+    assert too_long.status_code == 400
+    assert too_long.json()["code"] == "INVALID_RANGE"
