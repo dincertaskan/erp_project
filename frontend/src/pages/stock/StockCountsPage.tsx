@@ -1,12 +1,13 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
-import { App, Button, Input, Modal, Typography } from 'antd';
+import { Button, Input, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { StockCountDetail, StockCountListItem } from '@/api/stockCounts';
 import type { Page } from '@/api/types';
 import { StockCountStatusTag } from '@/components/StatusTag';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { stockCountStatusLabels, type StockCountStatus } from '@/utils/labels';
@@ -21,22 +22,15 @@ interface CountFilters {
 /** Stok Sayımı: sayım oturumları. Açık sayımlar önce gelir. */
 export function StockCountsPage() {
   usePageTitle('Stok Sayımı');
-  const { message } = App.useApp();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
   const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
 
-  const create = async () => {
-    setSaving(true);
-    try {
-      const { data } = await api.post<StockCountDetail>('/stock/counts', { note: note.trim() || null });
-      navigate(`/stock/counts/${data.id}`);
-    } catch (err) {
-      message.error(errorMessage(err));
-      setSaving(false);
-    }
-  };
+  const countCreate = useApiMutation({
+    mutationFn: async () => (await api.post<StockCountDetail>('/stock/counts', { note: note.trim() || null })).data,
+    onSuccess: (data) => navigate(`/stock/counts/${data.id}`),
+  });
+  const create = () => countCreate.mutate();
 
   const columns: ProColumns<StockCountListItem>[] = [
     {
@@ -145,7 +139,7 @@ export function StockCountsPage() {
         open={creating}
         okText="Sayımı Başlat"
         cancelText="Vazgeç"
-        confirmLoading={saving}
+        confirmLoading={countCreate.isPending || countCreate.isSuccess}
         onOk={create}
         onCancel={() => setCreating(false)}
         destroyOnHidden

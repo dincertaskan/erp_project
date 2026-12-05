@@ -2,13 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import type { SortOrder } from 'antd/es/table/interface';
 import { api } from './client';
 import type { Category } from './types';
-
-export const CATEGORIES_KEY = ['categories'] as const;
+import { queryKeys } from './queryKeys';
 
 /** Kategoriler az olduğu için tamamı tek istekte alınır */
 export function useCategories(options: { activeOnly?: boolean } = {}) {
   return useQuery({
-    queryKey: [...CATEGORIES_KEY, options.activeOnly ? 'active' : 'all'],
+    queryKey: queryKeys.categories.list(!!options.activeOnly),
     queryFn: async () =>
       (await api.get<Category[]>('/categories', { params: options.activeOnly ? { is_active: true } : {} })).data,
     staleTime: 60 * 1000,
