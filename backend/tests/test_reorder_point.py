@@ -73,6 +73,12 @@ def test_quantile_rejects_short_history_and_bad_lead_time():
         lead_time_demand_quantile([1, 2], 0, 0.9)
 
 
+@pytest.mark.parametrize("level", [0, 1, -0.1, 1.5])
+def test_quantile_rejects_level_outside_unit_interval(level):
+    with pytest.raises(ValueError):
+        lead_time_demand_quantile([1, 2, 3], 1, level)
+
+
 # --- Hesaplama ---
 
 
