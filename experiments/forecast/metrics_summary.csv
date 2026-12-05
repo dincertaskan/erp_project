@@ -1,0 +1,5 @@
+Model,MAE,sMAPE (%),Pinball q10,Pinball q50,Pinball q90,Ortalama Pinball
+Chronos-2 (Zero-Shot),6.529,83.98,1.3352,3.2645,1.7014,2.1004
+Hareketli Ortalama (4H),6.6809,59.04,1.6048,3.3405,1.808,2.2511
+LightGBM (Kantil),6.6782,83.41,1.3969,3.3391,2.0179,2.2513
+Geçen Haftanın Aynısı,7.8029,61.16,1.6814,3.9015,2.3004,2.6278
