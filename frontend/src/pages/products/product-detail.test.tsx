@@ -41,6 +41,8 @@ const mouse: ProductDetail = {
   cost_price: '350.00',
   stock: 3,
   min_stock: 10,
+  reorder_point: null,
+  critical_threshold: 10,
   stock_status: 'critical',
   image_url: null,
   is_active: true,
@@ -103,6 +105,26 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('Son 30 Günde Satılan')).toBeInTheDocument();
     expect(screen.getByText('1.250')).toBeInTheDocument();
     expect(document.title).toBe('Kablosuz Mouse · Akıllı ERP');
+  });
+
+  it('labels the stock by the dynamic threshold and shows it next to the minimum', async () => {
+    signIn('admin');
+    // min_stock 10'un altında ama satış geçmişine göre eşik 2: ürün kritik değil.
+    mockGet({ ...mouse, reorder_point: 2, critical_threshold: 2, stock_status: 'sufficient' });
+    renderPage();
+
+    expect(await screen.findByText('Satış geçmişine göre kritik eşik: 2')).toBeInTheDocument();
+    expect(screen.getByText('Yeterli')).toBeInTheDocument();
+    expect(screen.queryByText('Kritik')).not.toBeInTheDocument();
+  });
+
+  it('hides the dynamic threshold note when the threshold is the minimum', async () => {
+    signIn('admin');
+    mockGet(mouse);
+    renderPage();
+
+    expect(await screen.findByText('Sessiz tıklama')).toBeInTheDocument();
+    expect(screen.queryByText(/Satış geçmişine göre kritik eşik/)).not.toBeInTheDocument();
   });
 
   it('shows the pending back-in-stock requests with the requested quantity', async () => {

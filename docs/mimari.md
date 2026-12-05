@@ -138,6 +138,8 @@ sequenceDiagram
 Ayrıntılar:
 
 - **Sipariş kilidi:** `OrderRepository.lock` sipariş satırını `FOR UPDATE` ile kilitler; aynı siparişe gelen eşzamanlı istekler (ör. iki kez onay) sırayla çalışır. İkinci istek siparişi artık Hazırlanıyor durumunda bulur ve 409 `INVALID_TRANSITION` alır.
+- **Dinamik yeniden sipariş noktası (PBI-47):** `python -m app.reorder_points` her aktif ürün için tedarik süresi (`REORDER_LEAD_TIME_DAYS`, varsayılan 7 gün) boyunca beklenen talebin üst kantilini (`REORDER_SERVICE_LEVEL`, varsayılan 0,95) son `REORDER_HISTORY_DAYS` günün satışından hesaplar ve `products.reorder_point` sütununa yazar. Satış, ciro kuralıyla aynı siparişlerden ve sipariş gününe göre sayılır; geçmiş ürünün ilk satışından başlar, tedarik süresinin iki katından kısaysa eşik boş kalır. `DYNAMIC_REORDER_POINT=true` iken kritik stok tanımı (`stock_repository.critical_threshold`) `coalesce(reorder_point, min_stock)` kullanır; kapalıyken eski davranış (`min_stock`) sürer. Komut satış verisi değiştikçe (ör. her gece) yeniden çalıştırılmalıdır.
+- **Birlikte alınan ürünler (PBI-55):** `python -m app.associations` iptal edilmemiş siparişleri sepet sayıp ürün ve kategori çiftlerini veritabanında sayar (`AssociationRepository.basket_counts`), support / confidence / lift ile kuralları çıkarır (`app/domain/associations.py`) ve `product_associations`, `category_associations` tablolarını tek işlemde baştan yazar. Ürün sayfasının `GET /catalog/products/{id}/also-bought` ucu (`CatalogService.also_bought`) önce ürün kurallarını, sonra birlikte alınan kategorilerin en çok satan ürünlerini, en son aynı kategori listesini kullanır; görünürlük ve stok her istekte yeniden süzülür.
 - **Stok kilidi:** `STOCK_STRATEGY=pessimistic` (varsayılan) ürün satırlarını kimlik sırasıyla kilitler; böylece çok ürünlü siparişler birbirini kilitlemez. `optimistic` modda kilit alınmaz, güncelleme `version` sütunuyla yapılır; araya başka bir yazma girerse commit `StockConflictError` verir ve işlem baştan (en fazla 3 kez) denenir. Denemeler tükenirse 409 `STOCK_CONFLICT` döner. `none` yalnızca deney referansıdır, üretimde kullanılmaz.
 - **Yazılanlar:** her kalem için ürün stoğu düşülür ve `stock_movements` tablosuna `order_out` hareketi (önceki ve yeni stokla) eklenir; siparişin durumu Hazırlanıyor olur, `approved_at` doldurulur ve `order_status_history` tablosuna bir satır eklenir. Hepsi tek commit'tedir.
 - **İşlem geçmişi:** onay `audit_logs` tablosuna yazılmaz; aynı akıştaki sipariş iptali yazılır (iptal Hazırlanıyor durumundaki siparişte stoğu `cancel_return` hareketiyle geri ekler).
@@ -195,6 +197,7 @@ erDiagram
         decimal cost_price
         int stock
         int min_stock
+        int reorder_point
         int version
         enum source "app, olist"
     }

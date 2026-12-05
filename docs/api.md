@@ -69,7 +69,7 @@ Tüm hatalar aynı gövdeyle döner:
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
-| GET | `/products` | Personel | Ürün listesi (sayfalı; `search`, `category_id`, `stock_status`, `is_active`, `sort`). `stock_status`: `out_of_stock` (stok = 0), `critical` (0 < stok < minimum), `sufficient` (stok ≥ minimum). Depo personeli yanıtında `cost_price` yoktur | `INVALID_SORT` (400) |
+| GET | `/products` | Personel | Ürün listesi (sayfalı; `search`, `category_id`, `stock_status`, `is_active`, `sort`). `stock_status`: `out_of_stock` (stok = 0), `critical` (0 < stok < eşik), `sufficient` (stok ≥ eşik); eşik ürünün `critical_threshold` alanıdır (bkz. `/stock/critical`). Depo personeli yanıtında `cost_price` yoktur | `INVALID_SORT` (400) |
 | POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir ve stok geçmişine "Başlangıç stoğu" açıklamalı giriş hareketi olarak yazılır) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
 | GET | `/products/next-sku` | Yönetici | Seçilen kategori için SKU önerir | |
 | GET | `/products/{product_id}` | Personel | Ürün detayı | `NOT_FOUND` (404) |
@@ -83,11 +83,15 @@ Tüm hatalar aynı gövdeyle döner:
 |---|---|---|---|---|
 | POST | `/stock/movements` | Personel | Elle stok girişi ya da çıkışı; işlemi yapan oturumdan alınır | `INSUFFICIENT_STOCK` (409), `STOCK_CONFLICT` (409), `PRODUCT_INACTIVE` (400) |
 | GET | `/stock/movements` | Personel | Stok hareketleri (sayfalı; `from`, `to`, `product_id`, `type`, `user_id`, `order_code`) | |
-| GET | `/stock/critical` | Personel | Kritik stoktaki (0 < stok < minimum) aktif ürünler, en kritik olan önce (sayfalı). Stoğu 0 olanlar dahil değildir | |
+| GET | `/stock/critical` | Personel | Kritik stoktaki (0 < stok < eşik) aktif ürünler, en kritik olan önce (sayfalı). Stoğu 0 olanlar dahil değildir. Eşik ürünün `critical_threshold` alanıdır: `DYNAMIC_REORDER_POINT=true` iken satış geçmişinden hesaplanan `reorder_point`, değilse ya da hesaplanmamışsa `min_stock` | |
 | GET | `/stock/critical/count` | Personel | Kritik stoktaki aktif ürün sayısı (`/stock/critical` ile aynı tanım) | |
 | GET | `/stock/summary` | Personel | Stok özeti (aktif ürün, kritik stok, bugünkü hareket) | |
+| GET | `/stock/anomalies` | Yönetici | Şüpheli stok çıkışları, skoru yüksek olan önce (sayfalı; `from`, `to`, `product_id`, `min_score`, `only_anomalies`). Tarih verilmezse son 30 gün taranır; aralık en fazla 1 yıl | `INVALID_RANGE` (400) |
+| GET | `/stock/anomalies/benchmark` | Yönetici | Yapay hata eklenmiş sentetik veride yakalama raporu (`seed`); veritabanını kullanmaz | |
 
 Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği).
+
+Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`) verilir; sayım farkları `count_out` hareketi olarak girer. Miktar sinyali, aynı ürünün o hareketten önceki en fazla 60 çıkışına göre hesaplanan robust z-skorudur (medyan/MAD); hareketin kendisi ve sonraki hareketler taban çizgisine girmez, ürünün 5'ten az önceki çıkışı varsa miktar sinyali üretilmez. En az 10 adetlik elle ya da sayım çıkışı önceki stoğun %70'ini ya da fazlasını götürüyorsa `high_stock_depletion` sayılır (sipariş çıkışında ayrıca z ≥ 2 gerekir). Saat sinyali İstanbul saatine göredir: 08:00–20:00 dışı `off_hours`, sipariş çıkışında daha düşük ağırlıklıdır. İki sinyal `1 − (1 − miktar)(1 − saat)` ile birleşir; skor ≥ 0,5 anomali sayılır. Yanıtta `score`, `quantity_score`, `time_score`, `z_score`, `local_hour` ve nedenler (`reasons`) döner.
 
 ### Stok sayımı
 
@@ -172,6 +176,7 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | GET | `/catalog/categories` | Müşteri | İçinde satışta ürün bulunan aktif kategoriler | |
 | GET | `/catalog/products` | Müşteri | Katalog (sayfalı; `search`, `category_id`, `min_price`, `max_price`, `in_stock`, `sort`); maliyet dönmez | |
 | GET | `/catalog/products/{product_id}` | Müşteri | Ürün detayı | `PRODUCT_UNAVAILABLE` (404) |
+| GET | `/catalog/products/{product_id}/also-bought` | Müşteri | "Bunu alanlar bunları da aldı": en fazla `limit` (1–12, varsayılan 4) görünür ve stokta ürün; her biri `reason` ile (`birlikte_alinan`: ürün düzeyi birliktelik kuralı, `kategori`: birlikte alınan kategori ya da aynı kategori). Sıra: kurallar (confidence, lift) → birlikte alınan kategorilerin en çok satanları → aynı kategori | `PRODUCT_UNAVAILABLE` (404) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |

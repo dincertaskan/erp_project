@@ -55,6 +55,8 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 - "Sıralama" listesi: "Önerilen", "En yeni", "Fiyat (artan)", "Fiyat (azalan)", "Ada göre".
 - Ürün kartında stok durumu "Stokta", "Son 3 ürün" gibi az kalan adet ya da "Stokta Yok" olarak yazılır. Stokta olmayan ürün sepete eklenemez; ürün detayında buton "Stokta Yok" olur. Sepetteki adet mevcut stoğa ulaştıysa kart butonu "Stok Sınırında" olarak görünür.
 
+- Ürün detayında "Bunu alanlar bunları da aldı" bölümü, bu ürünü alan müşterilerin sık birlikte aldığı ürünleri gösterir ("Sık birlikte alınıyor"). Yeterli sipariş verisi olmayan ürünlerde öneriler benzer kategorilerden gelir ("Benzer kategoriden"). Yalnızca stokta olan ürünler önerilir; burada gösterilen ürünler altındaki "Aynı kategoriden ürünler" listesinde tekrar edilmez.
+
 ![Ürün kataloğu](images/10-musteri-katalog.jpg)
 
 ![Ürün detayı](images/11-musteri-urun-detayi.jpg)
@@ -113,6 +115,8 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 | Stokta Yok | Stok 0 |
 | Kritik | Stok 0'dan büyük ama minimum stok seviyesinin altında (0 < stok < minimum) |
 | Yeterli | Stok, minimum stok seviyesine eşit ya da üstünde |
+
+Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış geçmişinden hesaplanan kritik eşik kullanılır; eşiği hesaplanmamış ürünlerde minimum stok geçerlidir. Bu durumda ürün detayında "Minimum Stok" kartının altında "Satış geçmişine göre kritik eşik" görünür; "Kritik Stok" sayfasındaki "Kritik Eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir.
 
 "Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfası ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Stokta olmayan ürünler kritik sayılmaz; bunları "Ürünler" sayfasında "Stok durumu" filtresinden "Stokta Yok" seçerek görün.
 

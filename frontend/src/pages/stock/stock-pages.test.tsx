@@ -37,6 +37,8 @@ const mouse: Product = {
   sale_price: '349.90',
   stock: 12,
   min_stock: 10,
+  reorder_point: null,
+  critical_threshold: 10,
   stock_status: 'sufficient',
   image_url: null,
   is_active: true,

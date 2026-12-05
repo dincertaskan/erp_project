@@ -8,13 +8,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models import Category, Product, StockMovement, StockMovementType
 from app.repositories.search import contains_pattern, escape_like
-from app.repositories.stock_repository import CRITICAL, OUT_OF_STOCK, SUFFICIENT
+from app.repositories.stock_repository import critical, out_of_stock, sufficient
 from app.schemas.catalog import ProductSort, StockStatus
 
 STOCK_STATUS_FILTERS = {
-    StockStatus.OUT_OF_STOCK: OUT_OF_STOCK,
-    StockStatus.CRITICAL: CRITICAL,
-    StockStatus.SUFFICIENT: SUFFICIENT,
+    StockStatus.OUT_OF_STOCK: out_of_stock,
+    StockStatus.CRITICAL: critical,
+    StockStatus.SUFFICIENT: sufficient,
 }
 
 
@@ -84,7 +84,7 @@ class ProductRepository:
         if is_active is not None:
             query = query.where(Product.is_active.is_(is_active))
         if stock_status is not None:
-            query = query.where(STOCK_STATUS_FILTERS[stock_status])
+            query = query.where(STOCK_STATUS_FILTERS[stock_status]())
 
         total = self.db.scalar(select(func.count()).select_from(query.subquery()))
         column = getattr(Product, sort.value)

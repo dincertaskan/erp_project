@@ -95,7 +95,7 @@ export function StockPage() {
       title: 'Durum',
       key: 'status',
       width: 110,
-      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'Son Hareket',
