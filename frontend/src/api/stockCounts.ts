@@ -35,5 +35,3 @@ export interface StockCountListItem {
 export interface StockCountDetail extends StockCountListItem {
   lines: StockCountLine[];
 }
-
-export const stockCountKey = (id: number | string) => ['stock-counts', String(id)] as const;

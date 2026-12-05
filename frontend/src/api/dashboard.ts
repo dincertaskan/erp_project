@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
+import { queryKeys } from './queryKeys';
 
 export type Period = 'today' | 'week' | 'month';
 export type Granularity = 'day' | 'month';
@@ -29,25 +30,23 @@ export interface TopProduct {
   revenue: string;
 }
 
-export const DASHBOARD_KEY = ['dashboard'] as const;
-
 export function useDashboardSummary() {
   return useQuery({
-    queryKey: [...DASHBOARD_KEY, 'summary'],
+    queryKey: queryKeys.dashboard.summary(),
     queryFn: async () => (await api.get<DashboardSummary>('/dashboard/summary')).data,
   });
 }
 
 export function useSalesTrend(granularity: Granularity) {
   return useQuery({
-    queryKey: [...DASHBOARD_KEY, 'trend', granularity],
+    queryKey: queryKeys.dashboard.trend(granularity),
     queryFn: async () => (await api.get<TrendPoint[]>('/dashboard/sales-trend', { params: { granularity } })).data,
   });
 }
 
 export function useTopProducts(period: Period) {
   return useQuery({
-    queryKey: [...DASHBOARD_KEY, 'top', period],
+    queryKey: queryKeys.dashboard.top(period),
     queryFn: async () =>
       (await api.get<TopProduct[]>('/dashboard/top-products', { params: { period, limit: 5 } })).data,
   });

@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { PlusOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Card, Form, Select } from 'antd';
@@ -24,7 +25,7 @@ export function CustomerSection({ extraCustomers, onNewCustomer }: CustomerSecti
 
   // Müşteri detayından "Bu müşteri adına sipariş oluştur" ile gelindiyse müşteri seçili açılır.
   const { data: presetCustomer } = useQuery({
-    queryKey: ['customers', String(presetId)],
+    queryKey: queryKeys.customers.detail(String(presetId)),
     queryFn: async () => (await api.get<CustomerDetail>(`/customers/${presetId}`)).data,
     enabled: Boolean(presetId),
   });

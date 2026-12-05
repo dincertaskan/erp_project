@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Space } from 'antd';
 import { Link } from 'react-router-dom';
@@ -9,20 +10,20 @@ import { useApiMutation } from '@/hooks/useApiMutation';
 export function StockArrivalNotice() {
   const queryClient = useQueryClient();
   const { data } = useQuery({
-    queryKey: ['me', 'demand-requests'],
+    queryKey: queryKeys.me.demandRequests,
     queryFn: async () => (await api.get<MyDemandRequest[]>('/me/demand-requests')).data,
   });
   const markSeen = useApiMutation({
     mutationFn: () => api.post('/me/demand-requests/seen'),
     // Kaydedilemezse hata gösterilmez; bildirim yeniden yüklenince tekrar görünür.
     onError: () => true,
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['me', 'demand-requests'] }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests }),
   });
   const arrived = (data ?? []).filter((request) => request.notified_at !== null);
   if (arrived.length === 0) return null;
 
   const dismiss = () => {
-    queryClient.setQueryData<MyDemandRequest[]>(['me', 'demand-requests'], (old) =>
+    queryClient.setQueryData<MyDemandRequest[]>(queryKeys.me.demandRequests, (old) =>
       old?.filter((request) => request.notified_at === null),
     );
     markSeen.mutate();

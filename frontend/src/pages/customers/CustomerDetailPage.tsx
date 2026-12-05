@@ -1,26 +1,15 @@
+import { queryKeys } from '@/api/queryKeys';
+import { DetailState } from '@/components/DetailState';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Modal,
-  Popconfirm,
-  Result,
-  Row,
-  Space,
-  Statistic,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Modal, Popconfirm, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { CustomerDetail, CustomerInvite, CustomerOrder } from '@/api/customers';
 import type { Page } from '@/api/types';
-import { FullPageSpinner } from '@/auth/guards';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { ActiveTag, OrderStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
@@ -43,7 +32,7 @@ export function CustomerDetailPage() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [invite, setInvite] = useState<CustomerInvite | null>(null);
-  const queryKey = ['customers', id];
+  const queryKey = queryKeys.customers.detail(id);
 
   const {
     data: customer,
@@ -74,14 +63,14 @@ export function CustomerDetailPage() {
 
   usePageTitle(customer?.full_name ?? 'Müşteri Detayı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !customer) {
-    const notFound = error instanceof ApiError && error.status === 404;
+  if (isPending || error || !customer) {
     return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Müşteri bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/customers')}>Müşterilere Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Müşteri bulunamadı"
+        backLabel="Müşterilere Dön"
+        onBack={() => navigate('/customers')}
       />
     );
   }
@@ -174,23 +163,15 @@ export function CustomerDetailPage() {
               <Button key="edit" onClick={() => setEditOpen(true)}>
                 Düzenle
               </Button>,
-              customer.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title="Müşteri pasife alınsın mı?"
-                  description="Pasif müşteri adına sipariş oluşturulamaz."
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(false)}
-                >
-                  <Button danger>Pasife Al</Button>
-                </Popconfirm>
-              ) : (
-                <Button key="status" onClick={() => setStatus(true)}>
-                  Aktifleştir
-                </Button>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={customer.is_active}
+                title="Müşteri pasife alınsın mı?"
+                description="Pasif müşteri adına sipariş oluşturulamaz."
+                onChange={async (active) => {
+                  await setStatus(active);
+                }}
+              />,
             ]
           : []),
       ]}

@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api } from '@/api/client';
@@ -14,7 +15,7 @@ export function useRemoteOptions<T>(key: string, load: (search: string) => Promi
   const [active, setActive] = useState(false);
   const debouncedTerm = useDebouncedValue(term, 300);
   const query = useQuery({
-    queryKey: ['new-order', key, debouncedTerm],
+    queryKey: queryKeys.newOrder.search(key, debouncedTerm),
     queryFn: () => load(debouncedTerm),
     enabled: active,
     placeholderData: (previous) => previous,
