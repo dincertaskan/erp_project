@@ -187,6 +187,49 @@ Veritabanı ilk ölçümdeki temiz `erp_deney2`'dir (seed ve Olist, tarih kaydı
 
 Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir.
 
+## Deney 4: Birlikte alınan ürünler (`deney4-ozet.txt`, 05.12.2026)
+
+Veri: `erp_deney2`'nin kopyası (seed + Olist, özgün tarihler). Sepet = iptal edilmemiş sipariş; uygulama siparişi yoktu, tüm sepetler Olist'ten. Kurallar `python -m app.associations` ile varsayılan eşiklerle yazıldı (1,4 sn).
+
+| Ölçü | Değer |
+|---|---|
+| Sepet (iptal edilmemiş sipariş) | 98.199 |
+| Birden çok farklı ürün içeren sepet | 3.231 (%3,29) |
+| Ürün / satılmış ürün / görünür ve stokta ürün | 32.959 / 32.729 / 29.330 |
+| Kategori / satılmış kategori | 76 / 74 |
+
+Ürün düzeyi kurallar (lift > 1; her çift iki yönlü kural verir; kapsama = en az bir kuralı olan ürün / tüm ürünler):
+
+| En az birlikte sipariş | Çift | Kural | Kuralı olan ürün | Kapsama |
+|---|---|---|---|---|
+| 1 | 4.054 | 8.106 | 4.881 | %14,81 |
+| **2 (varsayılan)** | **206** | **412** | **312** | **%0,95** |
+| 3 | 66 | 132 | 99 | %0,30 |
+| 4 | 30 | 60 | 49 | %0,15 |
+| 5 | 22 | 44 | 35 | %0,11 |
+| 10 | 5 | 10 | 9 | %0,03 |
+
+Kategori düzeyi kurallar (farklı kategoriler):
+
+| En az birlikte sipariş | Çift | Kural (lift > 1) | Kuralı olan kategori |
+|---|---|---|---|
+| 1 | 262 | 42 | 29 |
+| 2 | 117 | 10 | 10 |
+| **3 (varsayılan)** | **67** | **4** | **4** |
+| 5 | 41 | 2 | 2 |
+| 10 | 18 | 2 | 2 |
+
+Öneri kaynakları (1.000 rastgele görünür ve stokta ürün, tohum 20261205, ürün başına 4 öneri): önerilerin %0,23'ü (9 / 4.000) `birlikte_alinan`, kalanı `kategori`; en az bir `birlikte_alinan` önerisi olan ürün %0,7; kategorisinin birliktelik kuralı olan ürün %10,2. Her ürüne 4 öneri çıktı. Servis süresi (`CatalogService.also_bought`, istek başına 3–5 sorgu; AMD Ryzen AI 9 365, Windows 11, PostgreSQL 16 Docker, başka yük yokken): medyan 10,7 ms, p95 16,2 ms.
+
+### Bulgular ve eşik kararları
+
+- Olist siparişlerinin %96,7'si tek ürünlüdür; ürün düzeyi birliktelik verisi çok seyrektir. Tek ortak siparişi olan çiftler (eşik 1) kapsamayı %14,8'e çıkarır ama bu "kurallar" tek bir müşterinin sepetidir; lift'leri yalnızca ürünler nadir olduğu için çok yüksektir. Bu yüzden eşik 2 seçildi: 206 çift tekrar etmiş bir birlikteliktir, kapsama %0,95'tir.
+- Kategori düzeyinde farklı kategorilerin birlikte geçtiği çiftlerin çoğunun lift'i 1'in altındadır: çok ürünlü siparişler büyük ölçüde aynı kategori içindedir, büyük kategoriler (ör. Mobilya ve Dekorasyon, 6.425 sepet) ise birlikte alındıkları kategorilerle bile tesadüf düzeyinin altında kalır. Lift > 1 ve en az 3 ortak sipariş koşuluyla 2 kategori çifti kalır (Ev Konforu ↔ Ev Tekstili, 43 sipariş, lift 1,13; Bahçe Aletleri ↔ Diğer, 4 sipariş, lift 1,42). Eşik 2'de çıkan ek çiftler 2'şer siparişe dayanır.
+- Sonuç olarak öneri listesinin büyük kısmı geri dönüş adımlarından (birlikte alınan kategori, aynı kategori) gelir; kabul ölçütündeki "yeterli veri yoksa kategori eşleşmesine düş" davranışı Olist verisinde istisna değil olağan durumdur. Uygulama içi siparişler arttıkça komut yeniden çalıştırıldığında ürün kuralları kendiliğinden artar.
+- Ürün kuralları confidence'a göre sıralanır (sonra lift): lift, 2 kez satılmış iki ürünün tek ortak siparişinde on binlere çıkar ve nadir ürünleri öne çıkarırdı.
+
+Geçerlilik: ürün adları ve stoklar Olist aktarımında sentetiktir (görünürlük ve stok süzgeci bu sentetik stoğa göre çalışır); kurallar sipariş tarihine bakmaz (tüm geçmiş tek sepet kümesi); örneklem tek tohumla seçildi.
+
 ## Genel yük testi (Locust)
 
 `locustfile.py` senaryosunda yönetici dashboard, sipariş, ürün ve müşteri listelerinde, depo personeli stok listesi ve kritik stok sayfalarında gezinir (bekleme 1-3 sn). Kullanıcıların yarısı yönetici, yarısı depo personelidir. 50 ve 100 sanal kullanıcıyla 5'er dakika koşuldu. Sunucu aynı makinede, 4 worker ile `erp_deney2` (Olist) veritabanında çalıştı (bkz. `ortam-yuk.txt`). Ayrıntılar `yuk-ozet.txt`, ham veriler `yuk-50_*.csv` ve `yuk-100_*.csv` dosyalarındadır.
