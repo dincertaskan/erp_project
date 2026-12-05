@@ -1,8 +1,7 @@
 import { DeleteOutlined } from '@ant-design/icons';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
-  App,
   Button,
   Card,
   Col,
@@ -18,16 +17,18 @@ import {
   Typography,
 } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { ApiError, api } from '@/api/client';
 import type { CartIssue, CartValidation, MyOrderDetail } from '@/api/shop';
 import { useAuth } from '@/auth/useAuth';
 import type { CartLine } from '@/cart/cartStore';
 import { useCart } from '@/cart/useCart';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
 import { paymentMethodLabels, type PaymentMethod } from '@/utils/labels';
 import { ProductImage } from './ShopProductCard';
+import { queryKeys } from '@/api/queryKeys';
 
 interface CheckoutForm {
   payment_method: PaymentMethod;
@@ -42,7 +43,6 @@ const toItems = (lines: CartLine[]) =>
 export function CartPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { message } = App.useApp();
   const { lines, total, setQuantity, refresh, remove, clear } = useCart();
   const [form] = Form.useForm<CheckoutForm>();
   const savedAddress = [user?.customer?.address, user?.customer?.city].filter(Boolean).join(', ');
@@ -55,7 +55,7 @@ export function CartPage() {
   const awaitingValidation = itemsKey !== validatedKey;
 
   const validation = useQuery({
-    queryKey: ['cart', 'validate', validatedKey],
+    queryKey: queryKeys.cart.validate(validatedKey),
     queryFn: async () =>
       (await api.post<CartValidation>('/me/cart/validate', { items: JSON.parse(validatedKey) as typeof items })).data,
     enabled: lines.length > 0 && validatedKey !== '[]',
@@ -81,7 +81,7 @@ export function CartPage() {
     }
   };
 
-  const placeOrder = useMutation({
+  const placeOrder = useApiMutation({
     mutationFn: async (values: CheckoutForm) =>
       (await api.post<MyOrderDetail>('/me/orders', { ...values, note: values.note || null, items: toItems(lines) }))
         .data,
@@ -89,9 +89,9 @@ export function CartPage() {
       clear();
       navigate(`/shop/orders/${order.id}?new=1`);
     },
+    // Sepet değiştiyse uyarılar güncel doğrulamayla yenilenir; sunucunun mesajı yine gösterilir.
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'CART_CHANGED') void validation.refetch();
-      message.error(errorMessage(err));
     },
   });
 

@@ -1,16 +1,18 @@
-import { ShoppingCartOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { App, Breadcrumb, Button, Card, Col, InputNumber, Result, Row, Space, Spin, Typography } from 'antd';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { CatalogProductDetail } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
+import { DetailState } from '@/components/DetailState';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
+import { ShoppingCartOutlined } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
+import { App, Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { DemandRequestButton } from './DemandRequestButton';
 import { AvailabilityText, ProductImage, ShopProductCard } from './ShopProductCard';
+import { queryKeys } from '@/api/queryKeys';
 
 /** E-31 Ürün Detayı (müşteri) */
 export function ShopProductPage() {
@@ -27,35 +29,23 @@ export function ShopProductPage() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['catalog', 'product', id],
+    queryKey: queryKeys.catalog.product(id),
     queryFn: async () => (await api.get<CatalogProductDetail>(`/catalog/products/${id}`)).data,
   });
   usePageTitle(product?.name ?? 'Ürün');
 
-  if (isPending) {
+  if (isPending || error) {
     return (
-      <div style={{ textAlign: 'center', padding: 64 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-  if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
-    return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Bu ürün artık satışta değil.' : 'Ürün yüklenemedi'}
-        subTitle={notFound ? undefined : errorMessage(error)}
-        extra={
-          <Space>
-            {notFound ? null : (
-              <Button type="primary" onClick={() => void refetch()} loading={isFetching}>
-                Tekrar Dene
-              </Button>
-            )}
-            <Button onClick={() => navigate('/shop')}>Kataloğa Dön</Button>
-          </Space>
-        }
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Bu ürün artık satışta değil."
+        errorTitle="Ürün yüklenemedi"
+        backLabel="Kataloğa Dön"
+        onBack={() => navigate('/shop')}
+        onRetry={() => void refetch()}
+        isFetching={isFetching}
+        compact
       />
     );
   }

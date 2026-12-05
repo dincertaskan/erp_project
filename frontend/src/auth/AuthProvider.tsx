@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { ApiError, AUTH_EXPIRED_EVENT, api, tokenStorage } from '@/api/client';
 import type { CurrentUser, TokenResponse } from '@/api/types';
 import { cartStore } from '@/cart/cartStore';
-import { AuthContext, ME_QUERY_KEY, type AuthContextValue } from './context';
+import { AuthContext, type AuthContextValue } from './context';
+import { queryKeys } from '@/api/queryKeys';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -12,7 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [signedOut, setSignedOut] = useState(false);
 
   const meQuery = useQuery({
-    queryKey: ME_QUERY_KEY,
+    queryKey: queryKeys.auth.me,
     queryFn: async () => (await api.get<CurrentUser>('/auth/me')).data,
     enabled: Boolean(token),
     staleTime: 5 * 60 * 1000,
@@ -38,7 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string) => {
       const { data } = await api.post<TokenResponse>('/auth/login', { email, password });
       tokenStorage.set(data.access_token);
-      queryClient.setQueryData(ME_QUERY_KEY, data.user);
+      queryClient.setQueryData(queryKeys.auth.me, data.user);
       setSessionExpired(false);
       setSignedOut(false);
       setToken(data.access_token);

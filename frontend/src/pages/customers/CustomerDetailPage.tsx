@@ -1,32 +1,21 @@
+import { queryKeys } from '@/api/queryKeys';
+import { DetailState } from '@/components/DetailState';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Modal,
-  Popconfirm,
-  Result,
-  Row,
-  Space,
-  Statistic,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Modal, Popconfirm, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { CustomerDetail, CustomerInvite, CustomerOrder } from '@/api/customers';
 import type { Page } from '@/api/types';
-import { FullPageSpinner } from '@/auth/guards';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { ActiveTag, OrderStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface OrderFilters {
@@ -40,12 +29,10 @@ interface OrderFilters {
 export function CustomerDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [invite, setInvite] = useState<CustomerInvite | null>(null);
-  const [creatingInvite, setCreatingInvite] = useState(false);
-  const queryKey = ['customers', id];
+  const queryKey = queryKeys.customers.detail(id);
 
   const {
     data: customer,
@@ -56,16 +43,34 @@ export function CustomerDetailPage() {
     queryFn: async () => (await api.get<CustomerDetail>(`/customers/${id}`)).data,
   });
 
+  const inviteCreate = useApiMutation({
+    mutationFn: async () => (await api.post<CustomerInvite>(`/customers/${id}/invite`)).data,
+    onSuccess: (data) => {
+      setInvite(data);
+      queryClient.setQueryData<CustomerDetail>(
+        queryKey,
+        (old) => old && { ...old, invite_expires_at: data.expires_at },
+      );
+    },
+  });
+
+  const statusChange = useApiMutation({
+    mutationFn: async (isActive: boolean) =>
+      (await api.patch<CustomerDetail>(`/customers/${id}/status`, { is_active: isActive })).data,
+    successMessage: (_, isActive) => (isActive ? 'Müşteri aktifleştirildi.' : 'Müşteri pasife alındı.'),
+    onSuccess: (data) => queryClient.setQueryData(queryKey, data),
+  });
+
   usePageTitle(customer?.full_name ?? 'Müşteri Detayı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !customer) {
-    const notFound = error instanceof ApiError && error.status === 404;
+  if (isPending || error || !customer) {
     return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Müşteri bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/customers')}>Müşterilere Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Müşteri bulunamadı"
+        backLabel="Müşterilere Dön"
+        onBack={() => navigate('/customers')}
       />
     );
   }
@@ -74,28 +79,8 @@ export function CustomerDetailPage() {
   // Kayıt olan kişi bu karta yalnızca davet koduyla bağlanır; kod hesabı olmayan aktif uygulama kartları için üretilir.
   const canInvite = editable && customer.is_active && !customer.has_account;
 
-  const createInvite = async () => {
-    setCreatingInvite(true);
-    try {
-      const { data } = await api.post<CustomerInvite>(`/customers/${customer.id}/invite`);
-      setInvite(data);
-      queryClient.setQueryData<CustomerDetail>(queryKey, { ...customer, invite_expires_at: data.expires_at });
-    } catch (err) {
-      message.error(errorMessage(err));
-    } finally {
-      setCreatingInvite(false);
-    }
-  };
-
-  const setStatus = async (isActive: boolean) => {
-    try {
-      const { data } = await api.patch<CustomerDetail>(`/customers/${customer.id}/status`, { is_active: isActive });
-      queryClient.setQueryData(queryKey, data);
-      message.success(isActive ? 'Müşteri aktifleştirildi.' : 'Müşteri pasife alındı.');
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+  const createInvite = () => inviteCreate.run();
+  const setStatus = statusChange.run;
 
   const columns: ProColumns<CustomerOrder>[] = [
     {
@@ -164,10 +149,10 @@ export function CustomerDetailPage() {
                   cancelText="Vazgeç"
                   onConfirm={createInvite}
                 >
-                  <Button loading={creatingInvite}>Yeni Davet Kodu</Button>
+                  <Button loading={inviteCreate.isPending}>Yeni Davet Kodu</Button>
                 </Popconfirm>
               ) : (
-                <Button key="invite" loading={creatingInvite} onClick={createInvite}>
+                <Button key="invite" loading={inviteCreate.isPending} onClick={createInvite}>
                   Davet Kodu Oluştur
                 </Button>
               ),
@@ -178,23 +163,15 @@ export function CustomerDetailPage() {
               <Button key="edit" onClick={() => setEditOpen(true)}>
                 Düzenle
               </Button>,
-              customer.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title="Müşteri pasife alınsın mı?"
-                  description="Pasif müşteri adına sipariş oluşturulamaz."
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(false)}
-                >
-                  <Button danger>Pasife Al</Button>
-                </Popconfirm>
-              ) : (
-                <Button key="status" onClick={() => setStatus(true)}>
-                  Aktifleştir
-                </Button>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={customer.is_active}
+                title="Müşteri pasife alınsın mı?"
+                description="Pasif müşteri adına sipariş oluşturulamaz."
+                onChange={async (active) => {
+                  await setStatus(active);
+                }}
+              />,
             ]
           : []),
       ]}

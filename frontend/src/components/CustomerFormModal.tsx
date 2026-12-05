@@ -1,10 +1,10 @@
 import { ModalForm, ProFormSwitch, ProFormText, ProFormTextArea } from '@ant-design/pro-components';
-import { App, Col, Row } from 'antd';
+import { Col, Row } from 'antd';
 import type { FormInstance } from 'antd';
 import { useRef } from 'react';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { CustomerDetail, CustomerListItem } from '@/api/customers';
-import { applyServerErrors } from '@/utils/forms';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { fullNameMaxRule } from '@/utils/limits';
 
 interface CustomerForm {
@@ -27,33 +27,29 @@ interface CustomerFormModalProps {
 
 /** E-23 Müşteri Ekle/Düzenle. Giriş hesabı olan müşterinin e-postası değiştirilemez. */
 export function CustomerFormModal({ open, customer, onOpenChange, onSaved }: CustomerFormModalProps) {
-  const { message } = App.useApp();
   const formRef = useRef<FormInstance<CustomerForm>>(null);
   const emailLocked = Boolean(customer?.has_account);
 
-  const onFinish = async (values: CustomerForm) => {
-    const payload = {
-      full_name: values.full_name,
-      email: values.email,
-      phone: values.phone || null,
-      company_name: values.company_name || null,
-      city: values.city || null,
-      address: values.address || null,
-      is_active: values.is_active,
-    };
-    try {
+  const save = useApiMutation({
+    mutationFn: async (values: CustomerForm) => {
+      const payload = {
+        full_name: values.full_name,
+        email: values.email,
+        phone: values.phone || null,
+        company_name: values.company_name || null,
+        city: values.city || null,
+        address: values.address || null,
+        is_active: values.is_active,
+      };
       const { data } = customer
         ? await api.put<CustomerDetail>(`/customers/${customer.id}`, payload)
         : await api.post<CustomerDetail>('/customers', payload);
-      message.success('Müşteri kaydedildi.');
-      onSaved(data);
-      return true;
-    } catch (err) {
-      const general = formRef.current ? applyServerErrors(formRef.current, err) : errorMessage(err);
-      if (general) message.error(general);
-      return false;
-    }
-  };
+      return data;
+    },
+    successMessage: 'Müşteri kaydedildi.',
+    onSuccess: (data) => onSaved(data),
+    form: formRef,
+  });
 
   return (
     <ModalForm<CustomerForm>
@@ -77,7 +73,7 @@ export function CustomerFormModal({ open, customer, onOpenChange, onSaved }: Cus
           : { is_active: true }
       }
       onOpenChange={onOpenChange}
-      onFinish={onFinish}
+      onFinish={save.run}
     >
       <Row gutter={16}>
         <Col xs={24} md={12}>

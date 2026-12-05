@@ -1,31 +1,20 @@
 import { DeleteOutlined, QuestionCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Descriptions,
-  InputNumber,
-  Result,
-  Select,
-  Space,
-  Table,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Alert, App, Button, Card, Descriptions, InputNumber, Select, Space, Table, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
-import { MAX_COUNTED_QTY, stockCountKey, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
+import { MAX_COUNTED_QTY, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
 import type { Page, Product } from '@/api/types';
-import { FullPageSpinner } from '@/auth/guards';
 import { StockCountStatusTag } from '@/components/StatusTag';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import { DetailState } from '@/components/DetailState';
+import { queryKeys } from '@/api/queryKeys';
 
 /** Fark: fazla "+3" yeşil, eksik "−4" kırmızı, eşit "0" */
 export function DifferenceText({ value }: { value: number }) {
@@ -42,7 +31,7 @@ function useProductSearch() {
   const [term, setTerm] = useState<string | null>(null);
   const debounced = useDebouncedValue(term, 300);
   const query = useQuery({
-    queryKey: ['stock-count-products', debounced],
+    queryKey: queryKeys.stockCounts.products(debounced),
     queryFn: async () =>
       (
         await api.get<Page<Product>>('/products', {
@@ -56,7 +45,7 @@ function useProductSearch() {
 }
 
 /** Satırdaki sayılan miktar: değişince Enter'la ya da alandan çıkınca kaydedilir. */
-function CountedInput({ line, onSave }: { line: StockCountLine; onSave: (qty: number) => Promise<void> }) {
+function CountedInput({ line, onSave }: { line: StockCountLine; onSave: (qty: number) => Promise<unknown> }) {
   const [value, setValue] = useState<number | null>(line.counted_qty);
   const commit = () => {
     if (value === null) setValue(line.counted_qty);
@@ -82,9 +71,9 @@ function CountedInput({ line, onSave }: { line: StockCountLine; onSave: (qty: nu
 export function StockCountDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const { message, modal } = App.useApp();
+  const { modal } = App.useApp();
   const queryClient = useQueryClient();
-  const queryKey = stockCountKey(id);
+  const queryKey = queryKeys.stockCounts.detail(id);
   const { products, loading, search } = useProductSearch();
   const [productId, setProductId] = useState<number>();
   const [quantity, setQuantity] = useState<number | null>(null);
@@ -97,31 +86,49 @@ export function StockCountDetailPage() {
     queryKey,
     queryFn: async () => (await api.get<StockCountDetail>(`/stock/counts/${id}`)).data,
   });
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+
+  const lineSave = useApiMutation({
+    mutationFn: ({ product, counted }: { product: number; counted: number }) =>
+      api.put(`/stock/counts/${id}/lines`, { product_id: product, counted_qty: counted }),
+    onSuccess: refresh,
+  });
+
+  const lineRemove = useApiMutation({
+    mutationFn: (line: StockCountLine) => api.delete(`/stock/counts/${id}/lines/${line.product.id}`),
+    onSuccess: refresh,
+  });
+
+  const countClose = useApiMutation({
+    mutationFn: async (action: 'complete' | 'cancel') =>
+      (await api.post<StockCountDetail>(`/stock/counts/${id}/${action}`)).data,
+    successMessage: (_, action) =>
+      action === 'complete' ? 'Sayım tamamlandı; farklar stoğa işlendi.' : 'Sayım iptal edildi.',
+    onSuccess: (data, action) => {
+      queryClient.setQueryData(queryKey, data);
+      if (action === 'complete') invalidateStock(queryClient);
+    },
+    // Sayım başka bir oturumda kapatılmış olabilir; güncel durum yeniden çekilir.
+    onError: () => void refresh(),
+  });
+
   usePageTitle(count ? `Sayım #${count.id}` : 'Stok Sayımı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !count) {
-    const status = error instanceof ApiError ? error.status : 0;
+  if (isPending || error || !count) {
     return (
-      <Result
-        status={status === 404 ? '404' : 'error'}
-        title={status === 404 ? 'Sayım bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/stock/counts')}>Sayımlara Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Sayım bulunamadı"
+        backLabel="Sayımlara Dön"
+        onBack={() => navigate('/stock/counts')}
       />
     );
   }
 
   const isDraft = count.status === 'draft';
-  const refresh = () => queryClient.invalidateQueries({ queryKey });
 
-  const saveLine = async (product: number, counted: number) => {
-    try {
-      await api.put(`/stock/counts/${count.id}/lines`, { product_id: product, counted_qty: counted });
-      await refresh();
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+  const saveLine = (product: number, counted: number) => lineSave.run({ product, counted });
 
   const addLine = async () => {
     if (productId === undefined || quantity === null) return;
@@ -130,28 +137,8 @@ export function StockCountDetailPage() {
     setQuantity(null);
   };
 
-  const removeLine = async (line: StockCountLine) => {
-    try {
-      await api.delete(`/stock/counts/${count.id}/lines/${line.product.id}`);
-      await refresh();
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
-
-  const close = async (action: 'complete' | 'cancel') => {
-    try {
-      const { data } = await api.post<StockCountDetail>(`/stock/counts/${count.id}/${action}`);
-      queryClient.setQueryData(queryKey, data);
-      if (action === 'complete') {
-        invalidateStock(queryClient);
-        message.success('Sayım tamamlandı; farklar stoğa işlendi.');
-      } else message.success('Sayım iptal edildi.');
-    } catch (err) {
-      message.error(errorMessage(err));
-      await refresh();
-    }
-  };
+  const removeLine = (line: StockCountLine) => lineRemove.run(line);
+  const close = (action: 'complete' | 'cancel') => countClose.run(action);
 
   const confirmComplete = () =>
     modal.confirm({

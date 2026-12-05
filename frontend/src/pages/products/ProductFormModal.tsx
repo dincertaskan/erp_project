@@ -8,14 +8,14 @@ import {
   ProFormTextArea,
 } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Col, Row } from 'antd';
+import { Alert, Col, Row } from 'antd';
 import type { FormInstance } from 'antd';
 import { useRef } from 'react';
 import { toMoney, useCategories } from '@/api/catalog';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
 import type { Product } from '@/api/types';
-import { applyServerErrors } from '@/utils/forms';
+import { useApiMutation } from '@/hooks/useApiMutation';
 
 interface ProductForm {
   name: string;
@@ -46,7 +46,6 @@ const moneyField = {
 
 /** E-12 Ürün Ekle/Düzenle. Stok miktarı yalnızca eklemede girilir; sonrası stok işlemleriyle değişir. */
 export function ProductFormModal({ open, product, onOpenChange, onSaved }: ProductFormModalProps) {
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const formRef = useRef<FormInstance<ProductForm>>(null);
   const skuTouched = useRef(false);
@@ -68,34 +67,33 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
     }
   };
 
-  const onFinish = async (values: ProductForm) => {
-    const payload = {
-      name: values.name,
-      sku: values.sku || (isEdit ? product.sku : null),
-      category_id: values.category_id,
-      sale_price: toMoney(values.sale_price),
-      cost_price: toMoney(values.cost_price),
-      min_stock: values.min_stock ?? 0,
-      description: values.description || null,
-      image_url: values.image_url || null,
-      is_active: values.is_active,
-      ...(isEdit ? {} : { initial_stock: values.initial_stock ?? 0 }),
-    };
-    try {
+  const save = useApiMutation({
+    mutationFn: async (values: ProductForm) => {
+      const payload = {
+        name: values.name,
+        sku: values.sku || (isEdit ? product.sku : null),
+        category_id: values.category_id,
+        sale_price: toMoney(values.sale_price),
+        cost_price: toMoney(values.cost_price),
+        min_stock: values.min_stock ?? 0,
+        description: values.description || null,
+        image_url: values.image_url || null,
+        is_active: values.is_active,
+        ...(isEdit ? {} : { initial_stock: values.initial_stock ?? 0 }),
+      };
       const { data } = isEdit
         ? await api.put<Product>(`/products/${product.id}`, payload)
         : await api.post<Product>('/products', payload);
-      message.success('Ürün kaydedildi.');
+      return data;
+    },
+    successMessage: 'Ürün kaydedildi.',
+    onSuccess: (data) => {
       // Minimum stok, aktiflik ve başlangıç stoğu kritik stok sayısını değiştirebilir.
       invalidateStock(queryClient);
       onSaved(data);
-      return true;
-    } catch (err) {
-      const general = formRef.current ? applyServerErrors(formRef.current, err) : errorMessage(err);
-      if (general) message.error(general);
-      return false;
-    }
-  };
+    },
+    form: formRef,
+  });
 
   const initialValues: ProductForm = product
     ? {
@@ -126,7 +124,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
       }}
       submitter={{ searchConfig: { submitText: 'Kaydet', resetText: 'Vazgeç' } }}
       onOpenChange={onOpenChange}
-      onFinish={onFinish}
+      onFinish={save.run}
     >
       <Row gutter={16}>
         <Col xs={24} md={12}>

@@ -10,6 +10,7 @@ import { formatCurrency, formatNumber } from '@/utils/format';
 import type { StockStatus } from '@/utils/labels';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
 import { ReportError } from './ReportError';
+import { queryKeys } from '@/api/queryKeys';
 
 interface StockRow {
   product_id: number;
@@ -52,7 +53,7 @@ export function StockReportTab() {
   const params = { ...rangeParams(applied.range), category_id: applied.categoryId };
 
   const report = useQuery({
-    queryKey: ['reports', 'stock', params],
+    queryKey: queryKeys.reports.stock(params),
     queryFn: async () => (await api.get<StockReport>('/reports/stock', { params })).data,
   });
   const rows = report.data?.rows ?? [];

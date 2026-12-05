@@ -2,9 +2,9 @@ import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/auth/useAuth';
-import { applyServerErrors } from '@/utils/forms';
 import { AuthLayout } from './AuthLayout';
 import { registeredEmailFrom } from './loginState';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface LoginForm {
@@ -20,17 +20,16 @@ export function LoginPage() {
   const registeredEmail = registeredEmailFrom(location.state);
   const [form] = Form.useForm<LoginForm>();
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  const onFinish = async (values: LoginForm) => {
+  const signIn = useApiMutation({
+    mutationFn: (values: LoginForm) => login(values.email, values.password),
+    form,
+    showError: setError,
+  });
+
+  const onFinish = (values: LoginForm) => {
     setError(null);
-    setSubmitting(true);
-    try {
-      await login(values.email, values.password);
-    } catch (err) {
-      setError(applyServerErrors(form, err));
-      setSubmitting(false);
-    }
+    signIn.mutate(values);
   };
 
   let notice = null;
@@ -80,7 +79,7 @@ export function LoginPage() {
         <Form.Item label="Şifre" name="password" rules={[{ required: true, message: 'Şifre zorunludur.' }]}>
           <Input.Password autoComplete="current-password" autoFocus={Boolean(registeredEmail)} />
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={submitting}>
+        <Button type="primary" htmlType="submit" block loading={signIn.isPending || signIn.isSuccess}>
           Giriş Yap
         </Button>
       </Form>

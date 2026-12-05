@@ -5,10 +5,19 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import Select, func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models import Customer, Order, OrderItem, OrderStatus, OrderStatusHistory, RecordSource, StockMovement
-from app.models.order import ORDER_CODE_SEQUENCE
+from app.models import (
+    Customer,
+    Order,
+    OrderCodeCounter,
+    OrderItem,
+    OrderStatus,
+    OrderStatusHistory,
+    RecordSource,
+    StockMovement,
+)
 from app.repositories.search import contains_pattern
 
 
@@ -38,8 +47,21 @@ class OrderRepository:
         self.db = db
 
     def next_code(self, year: int) -> str:
-        """SIP-2026-000123: yıl ve veritabanı dizisinden gelen sıra numarası."""
-        return f"SIP-{year}-{self.db.scalar(select(ORDER_CODE_SEQUENCE.next_value())):06d}"
+        """SIP-2026-000123: yıl ve o yıl içindeki sıra; sıra her yıl 000001'den başlar.
+
+        Tek ifadeyle artırılır (yoksa 1 ile eklenir); satır kilidi commit'e kadar sürer, bu yüzden çağrı
+        işlemin sonuna, commit'ten hemen önceye yakın yapılmalıdır.
+        """
+        number = self.db.scalar(
+            insert(OrderCodeCounter)
+            .values(year=year, last_value=1)
+            .on_conflict_do_update(
+                index_elements=[OrderCodeCounter.year],
+                set_={"last_value": OrderCodeCounter.last_value + 1},
+            )
+            .returning(OrderCodeCounter.last_value)
+        )
+        return f"SIP-{year}-{number:06d}"
 
     def _filtered(self, query: Select, filters: OrderFilters, *, with_status: bool = True) -> Select:
         if with_status and filters.statuses is not None:
