@@ -13,6 +13,12 @@ PROJECT_DIR = Path(__file__).resolve().parents[2]
 # Bütün kategorilerde satışın olmadığı en uzun ara (Olist 2016 sonunda ~10 hafta boştur). Daha uzunsa kaynakların tarihleri örtüşmüyordur
 # (ör. Olist 2016-2018, uygulama siparişleri bugün); Olist verisi --shift-to-today ile aktarılmalıdır.
 MAX_GAP_WEEKS = 26
+# Sondaki eksik haftalar: veri bir haftanın ortasında biter ya da bitişe doğru seyrelir (Olist 2018 Ağustos sonu).
+# Son haftanın toplamı, önceki 8 haftanın medyanının %70'inin altındaysa hafta eksik sayılır.
+INCOMPLETE_WINDOW = 8
+INCOMPLETE_RATIO = 0.7
+# Kural bundan fazla hafta silmek isterse veri bozuk demektir; sessizce kısaltmak yerine durulur.
+MAX_DROPPED_WEEKS = 4
 
 SQL = """
 SELECT
@@ -28,6 +34,14 @@ WHERE o.status IN ('preparing', 'shipped', 'completed')
     AND o.source IN ('olist', 'app')
 GROUP BY c.id, c.name, week
 ORDER BY c.id, week
+"""
+
+
+LAST_ORDER_SQL = """
+SELECT MAX(o.created_at AT TIME ZONE 'UTC') AS last_order_at
+FROM orders o
+WHERE o.status IN ('preparing', 'shipped', 'completed')
+    AND o.source IN ('olist', 'app')
 """
 
 
@@ -52,6 +66,11 @@ def load_sales(database=None):
 
 def load_demand(database=None):
     return _query(DEMAND_SQL, database)
+
+
+def load_last_order_at(database=None):
+    value = _query(LAST_ORDER_SQL, database)["last_order_at"].iloc[0]
+    return pd.Timestamp(value) if pd.notna(value) else None
 
 
 def _query(sql, database=None):
@@ -136,6 +155,41 @@ def largest_gap_weeks(series):
     return longest
 
 
+def drop_incomplete_weeks(series, last_order_at=None, window=INCOMPLETE_WINDOW,
+                          ratio=INCOMPLETE_RATIO, max_dropped=MAX_DROPPED_WEEKS):
+    """Serinin sonundaki eksik haftaları atar; (seri, atılan haftalar) döner.
+
+    İki kural sırayla uygulanır, ikisi de yalnızca serinin sonuna bakar:
+    1. Tarih kuralı: haftanın bitişi (başlangıç + 7 gün) son siparişin zamanından sonraysa
+       hafta henüz kapanmamıştır.
+    2. Oran kuralı: son haftanın bütün kategorilerdeki toplamı, önceki `window` haftanın
+       toplamlarının medyanının `ratio` katından küçükse hafta eksik sayılır. Kural, son
+       hafta eşiği geçene kadar tekrarlanır.
+    Seri ortasındaki düşüşlere dokunulmaz. `max_dropped` haftadan fazlası atılacaksa hata verilir.
+    """
+    weekly_total = series.groupby("week")["quantity"].sum().sort_index()
+    weeks = list(weekly_total.index)
+    dropped = []
+
+    if last_order_at is not None:
+        while weeks and weeks[-1] + pd.Timedelta(days=7) > last_order_at:
+            dropped.append(weeks.pop())
+
+    while len(weeks) > window:
+        reference = weekly_total.loc[weeks[-window - 1:-1]].median()
+        if weekly_total.loc[weeks[-1]] >= ratio * reference:
+            break
+        dropped.append(weeks.pop())
+
+    if len(dropped) > max_dropped:
+        raise ValueError(
+            f"Sondan {len(dropped)} hafta eksik görünüyor (sınır {max_dropped}); veri kontrol edilmeli."
+        )
+
+    dropped.sort()
+    return series[~series["week"].isin(dropped)].reset_index(drop=True), dropped
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", help="Veritabanı adı (varsayılan: db servisinin POSTGRES_DB değeri)")
@@ -143,6 +197,10 @@ def main():
     parser.add_argument(
         "--allow-gap", action="store_true",
         help=f"{MAX_GAP_WEEKS} haftadan uzun boş aralığa izin ver",
+    )
+    parser.add_argument(
+        "--keep-incomplete", action="store_true",
+        help="Sondaki eksik haftaları atma",
     )
     args = parser.parse_args()
 
@@ -154,6 +212,10 @@ def main():
             f"Seride {gap} hafta boyunca hiç satış yok: Olist ve uygulama siparişlerinin tarihleri örtüşmüyor. "
             "Olist verisini --shift-to-today ile aktarılmış bir veritabanı kullanın ya da --allow-gap verin."
         )
+
+    dropped_weeks = []
+    if not args.keep_incomplete:
+        series, dropped_weeks = drop_incomplete_weeks(series, load_last_order_at(args.database))
 
     series.to_parquet(args.output, index=False)
 
@@ -170,6 +232,8 @@ def main():
     print(f"Talep adedi (stoğa gelince haber ver): {series['requested_quantity'].sum()}")
     if dropped_demand:
         print(f"Serinin dışında kalan talep adedi: {dropped_demand}")
+    if dropped_weeks:
+        print("Atılan eksik haftalar: " + ", ".join(str(w.date()) for w in dropped_weeks))
     print(f"Dosya: {args.output}")
 
 
