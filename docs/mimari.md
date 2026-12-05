@@ -138,6 +138,7 @@ sequenceDiagram
 Ayrıntılar:
 
 - **Sipariş kilidi:** `OrderRepository.lock` sipariş satırını `FOR UPDATE` ile kilitler; aynı siparişe gelen eşzamanlı istekler (ör. iki kez onay) sırayla çalışır. İkinci istek siparişi artık Hazırlanıyor durumunda bulur ve 409 `INVALID_TRANSITION` alır.
+- **Bildirim merkezi (PBI-51):** `notifications` tablosunda alıcı başına bir satır tutulur (rol hedefli tek satır yerine); okundu işareti kişisel kalır ve "okunmamış" sorguları kullanıcı indeksiyle hızlıdır. Kritik stok bildirimi stok defterinde (`stock_ledger.apply_movement` → `services.notifications.on_stock_change`), stoğa gelince haber ver talepleriyle birlikte, hareketle aynı işlemde yazılır; eşik geçişi yoksa sorgu çalışmaz. Alıcılar tek `INSERT … SELECT … ON CONFLICT DO NOTHING` ifadesiyle eklenir; `(user_id, type, entity_type, entity_id) WHERE read_at IS NULL` kısmi tekil indeksi aynı açık durumun tekrar bildirilmesini önler. Geciken satın alma bildirimleri `python -m app.notifications` komutuyla (cron) üretilir; uygulama içinde zamanlayıcı yoktur. Önyüzdeki zil okunmamış sayısını dakikada bir yoklar.
 - **Dinamik yeniden sipariş noktası (PBI-47):** `python -m app.reorder_points` her aktif ürün için tedarik süresi (`REORDER_LEAD_TIME_DAYS`, varsayılan 7 gün) boyunca beklenen talebin üst kantilini (`REORDER_SERVICE_LEVEL`, varsayılan 0,95) son `REORDER_HISTORY_DAYS` günün satışından hesaplar ve `products.reorder_point` sütununa yazar. Satış, ciro kuralıyla aynı siparişlerden ve sipariş gününe göre sayılır; geçmiş ürünün ilk satışından başlar, tedarik süresinin iki katından kısaysa eşik boş kalır. `DYNAMIC_REORDER_POINT=true` iken kritik stok tanımı (`stock_repository.critical_threshold`) `coalesce(reorder_point, min_stock)` kullanır; kapalıyken eski davranış (`min_stock`) sürer. Komut satış verisi değiştikçe (ör. her gece) yeniden çalıştırılmalıdır.
 - **Stok kilidi:** `STOCK_STRATEGY=pessimistic` (varsayılan) ürün satırlarını kimlik sırasıyla kilitler; böylece çok ürünlü siparişler birbirini kilitlemez. `optimistic` modda kilit alınmaz, güncelleme `version` sütunuyla yapılır; araya başka bir yazma girerse commit `StockConflictError` verir ve işlem baştan (en fazla 3 kez) denenir. Denemeler tükenirse 409 `STOCK_CONFLICT` döner. `none` yalnızca deney referansıdır, üretimde kullanılmaz.
 - **Yazılanlar:** her kalem için ürün stoğu düşülür ve `stock_movements` tablosuna `order_out` hareketi (önceki ve yeni stokla) eklenir; siparişin durumu Hazırlanıyor olur, `approved_at` doldurulur ve `order_status_history` tablosuna bir satır eklenir. Hepsi tek commit'tedir.
@@ -168,6 +169,7 @@ erDiagram
     products ||--o{ purchase_order_lines : "satın alınır"
     purchase_orders ||--o{ purchase_order_status_history : "durum geçmişi"
     purchase_orders |o--o{ stock_movements : "teslim alma"
+    users ||--o{ notifications : "alıcı"
 
     users {
         int id PK
@@ -292,6 +294,16 @@ erDiagram
         int changed_by_id FK
         datetime changed_at
     }
+    notifications {
+        bigint id PK
+        int user_id FK
+        enum type
+        string title
+        string link
+        string entity_type
+        int entity_id
+        datetime read_at
+    }
     login_attempts {
         bigint id PK
         string email
@@ -309,5 +321,6 @@ erDiagram
 - **stock_counts / stock_count_lines:** stok sayımı oturumları ve ürün başına sayılan miktar; tamamlanınca satıra o anki sistem stoğu, Hazırlanıyor durumundaki siparişlerdeki miktar (`reserved_qty`; stoğu düşülmüş ama hâlâ rafta), fark (sayılan − stok − reserved) ve yazılan hareket (`movement_id`) kaydedilir.
 - **orders.status:** `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Fiyat sipariş anında `order_items.unit_price` alanına kopyalanır.
 - **audit_logs:** yönetim işlemlerinin ve başarısız girişlerin kaydı (İşlem Geçmişi sayfası). Önceki ve yeni değer JSON olarak saklanır; kullanıcı silinirse `actor_id` boşalır.
+- **notifications:** uygulama içi bildirimler (PBI-51); türler `critical_stock`, `recommendation_pending`, `purchase_order_late`. Alıcı başına satır, `read_at` okundu işareti; aynı kayıt için kullanıcı başına tek okunmamış bildirim (kısmi tekil indeks). Kullanıcı silinirse bildirimleri de silinir.
 - **login_attempts:** hatalı giriş denemeleri; e-posta ve IP bazlı giriş sınırı bu tablodan hesaplanır.
 - **source / external_id:** Olist'ten aktarılan kayıtları uygulamada oluşturulanlardan ayırır.

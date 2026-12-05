@@ -136,6 +136,21 @@ Teslim alma kalan miktarları `purchase_in` hareketiyle, "Satın alma siparişi 
 
 Öneri ekranı (PBI-46) için giriş noktası `POST /purchase-orders/drafts` ya da servis düzeyinde `PurchaseOrderService.create_drafts(actor, items, note)`'tur: onaylanan önerilerin (ürün, miktar) listesi verilir, taslaklar varsayılan tedarikçiye göre oluşur. Kritik stok sayfasındaki "Satın Alma Taslağı Oluştur" da aynı ucu kullanır; önerilen miktar ürünün eksik miktarıdır (`shortage` = kritik eşik − stok).
 
+## Bildirimler
+
+Uygulama içi bildirimler (PBI-51, FR-25) alıcı kullanıcı başına satır olarak tutulur; okundu işareti (`read_at`) kişiseldir. Türler (`type`): `critical_stock` (Kritik Stok), `purchase_order_late` (Geciken Satın Alma), `recommendation_pending` (Onay Bekleyen Öneri). Her bildirimde `title`, `body`, önyüz rotası `link`, `entity_type` / `entity_id`, `created_at`, `read_at` döner. Aynı kayıt için kullanıcı başına tek okunmamış bildirim olur (kısmi tekil indeks); durum sürdükçe yeni bildirim üretilmez.
+
+- **critical_stock:** stok defteri (`apply_movement`) bir hareket ürünün stoğunu kritik eşiğin altına indirdiğinde (önceki stok ≥ eşik > yeni stok; eşik `critical_threshold`, 0 ise bildirim yok, pasif ürün hariç) aktif yönetici ve depo personeline, hareketle aynı işlemde yazar. Hareket başarısız olursa bildirim de yazılmaz. Stok yeniden eşiğe ulaşınca o ürünün okunmamış kritik stok bildirimleri okundu sayılır.
+- **purchase_order_late:** `python -m app.notifications [--date YYYY-MM-DD]` komutu (cron ile, ör. her sabah) teslim beklenen (`ordered`, `partially_received`) ve `expected_date`'i bugünden önce olan siparişleri aktif yönetici ve depo personeline bildirir. Her kullanıcıya sipariş başına bir kez bildirilir; komut tekrar çalıştırılabilir. Uygulama içinde zamanlayıcı yoktur.
+- **recommendation_pending:** stok önerisi ekranı (PBI-46) için hazırlanmıştır: `app.services.notifications.notify_recommendation_pending(db, recommendation_id=…, product=…, quantity=…, link="/stock/recommendations")` öneriyi yazan işlemde çağrılır (commit çağıranındır) ve aktif yöneticilere bildirir.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/notifications` | Personel | Oturumdaki kullanıcının bildirimleri, en yeni önce (sayfalı; `unread=true` yalnızca okunmamışlar) | |
+| GET | `/notifications/unread-count` | Personel | Okunmamış bildirim sayısı (`count`) | |
+| POST | `/notifications/{notification_id}/read` | Personel | Bildirimi okundu işaretler; okunmuşsa değiştirmez | `NOT_FOUND` (404, başkasının bildirimi dahil) |
+| POST | `/notifications/read-all` | Personel | Kullanıcının tüm okunmamış bildirimlerini okundu işaretler; işaretlenen sayıyı (`count`) döner | |
+
 ## Siparişler
 
 Durumlar: `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Stok, sipariş onaylanırken düşülür. Olist'ten aktarılan siparişler salt okunurdur.

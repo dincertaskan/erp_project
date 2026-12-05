@@ -6,6 +6,7 @@ import { useCriticalCount } from '@/api/stock';
 import { homePathByRole } from '@/auth/roles';
 import { useAuth } from '@/auth/useAuth';
 import { LoadingIndicator } from './LoadingIndicator';
+import { NotificationBell } from './NotificationBell';
 import { Logo } from './Logo';
 import { SideNav } from './SideNav';
 import { UserMenu } from './UserMenu';
@@ -41,6 +42,7 @@ export function AdminLayout() {
           <Logo />
         </Link>
         <div className="app-topbar__actions">
+          <NotificationBell />
           <UserMenu />
         </div>
       </header>

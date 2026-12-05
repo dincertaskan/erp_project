@@ -51,6 +51,12 @@ class PurchaseOrderStatus(enum.StrEnum):
 OPEN_PURCHASE_ORDER_STATUSES = (PurchaseOrderStatus.ORDERED, PurchaseOrderStatus.PARTIALLY_RECEIVED)
 
 
+class NotificationType(enum.StrEnum):
+    CRITICAL_STOCK = "critical_stock"  # Ürün kritik eşiğin altına indi
+    RECOMMENDATION_PENDING = "recommendation_pending"  # Onay bekleyen stok önerisi (PBI-46)
+    PURCHASE_ORDER_LATE = "purchase_order_late"  # Beklenen teslim tarihi geçen satın alma siparişi
+
+
 class RecordSource(enum.StrEnum):
     APP = "app"
     OLIST = "olist"

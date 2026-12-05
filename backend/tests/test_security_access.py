@@ -35,6 +35,7 @@ STAFF_PREFIXES = (
     "/audit-logs",
     "/suppliers",
     "/purchase-orders",
+    "/notifications",
 )
 ADMIN_ONLY_PREFIXES = ("/users", "/customers", "/dashboard", "/reports", "/audit-logs")
 

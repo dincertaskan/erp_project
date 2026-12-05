@@ -3,6 +3,7 @@ from app.models.catalog import Category, Product
 from app.models.demand import DemandRequest
 from app.models.enums import (
     OPEN_PURCHASE_ORDER_STATUSES,
+    NotificationType,
     OrderStatus,
     PaymentMethod,
     PurchaseOrderStatus,
@@ -12,6 +13,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.inventory import StockMovement
+from app.models.notification import Notification
 from app.models.order import Order, OrderCodeCounter, OrderItem, OrderStatusHistory
 from app.models.purchasing import (
     PurchaseOrder,
@@ -31,6 +33,8 @@ __all__ = [
     "Customer",
     "DemandRequest",
     "LoginAttempt",
+    "Notification",
+    "NotificationType",
     "Order",
     "OrderCodeCounter",
     "OrderItem",

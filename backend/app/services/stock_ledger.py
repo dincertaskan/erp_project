@@ -23,6 +23,7 @@ from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models import Product, StockMovement, StockMovementType
 from app.repositories.demand_repository import DemandRepository
+from app.services import notifications
 
 INITIAL_STOCK_DESCRIPTION = "Başlangıç stoğu"
 DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT, StockMovementType.COUNT_OUT}
@@ -110,6 +111,9 @@ def apply_movement(
     if delta > 0 and new_stock > 0:
         # Stoğa gelince haber ver (PBI-54): stoğu artıran her işlem açık talepleri aynı işlemde bildirir.
         DemandRepository(db).mark_notified(product.id)
+    # Bildirim merkezi (PBI-51): kritik eşiğin altına inişte personele bildirim, eşiğe dönüşte çözülme.
+    # Hareketle aynı işlemde yazılır; hareket geri alınırsa bildirim de yazılmaz.
+    notifications.on_stock_change(db, product, movement.previous_stock, new_stock)
     return movement
 
 
