@@ -1,10 +1,10 @@
-"""Deney 4: birliktelik kurallarının seyrekliği ve öneri kaynakları (PBI-55).
+"""Birliktelik analizi: birliktelik kurallarının seyrekliği ve öneri kaynakları (PBI-55).
 
 Backend ortamında, kuralları python -m app.associations ile doldurulmuş bir veritabanında çalışır; yalnızca okur.
 
     cd backend
     DATABASE_URL=postgresql+psycopg://erp:erp@127.0.0.1:5434/erp_assoc \\
-        python ../experiments/deney4_birliktelik.py --sample 1000 > ../experiments/results/deney4-ozet.txt
+        python ../experiments/birliktelik_analizi.py --sample 1000 > ../experiments/results/birliktelik-ozet.txt
 
 Ölçülenler: sipariş (sepet) sayısı ve birden çok ürünlü sepet oranı; ürün ve kategori düzeyinde her
 "en az birlikte sipariş" eşiğinde (lift > 1) kural sayısı ve kapsama (en az bir kuralı olan ürün oranı);

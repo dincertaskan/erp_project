@@ -187,7 +187,7 @@ Veritabanı ilk ölçümdeki temiz `erp_deney2`'dir (seed ve Olist, tarih kaydı
 
 Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir.
 
-## Deney 4: Birlikte alınan ürünler (`deney4-ozet.txt`, 05.12.2026)
+## Birliktelik analizi: Birlikte alınan ürünler (`birliktelik-ozet.txt`, 05.12.2026)
 
 Veri: `erp_deney2`'nin kopyası (seed + Olist, özgün tarihler). Sepet = iptal edilmemiş sipariş; uygulama siparişi yoktu, tüm sepetler Olist'ten. Kurallar `python -m app.associations` ile varsayılan eşiklerle yazıldı (1,4 sn).
 

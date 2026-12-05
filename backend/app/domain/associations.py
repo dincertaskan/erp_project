@@ -19,7 +19,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from itertools import combinations
 
-# Olist verisinde ölçülen seyreklik için seçilen varsayılanlar (experiments/results/README.md, Deney 4).
+# Olist verisinde ölçülen seyreklik için seçilen varsayılanlar (experiments/results/README.md, Birliktelik analizi).
 MIN_PAIR_COUNT = 2
 MIN_CATEGORY_PAIR_COUNT = 3
 MIN_LIFT = 1.0

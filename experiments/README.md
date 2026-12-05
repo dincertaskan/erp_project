@@ -116,7 +116,7 @@ docker compose run --rm --no-deps -T -v "$(pwd)/backend:/app" -w /app   -e DATAB
 
 Materyaller ve puanlama `sus/` klasöründe (bkz. `sus/README.md`).
 
-## Deney 4: Birlikte alınan ürünler (birliktelik kuralları)
+## Birliktelik analizi: Birlikte alınan ürünler (birliktelik kuralları)
 
 "Bunu alanlar bunları da aldı" önerisinin (PBI-55) veriyle ne kadar beslenebildiğini ölçer: birden çok ürünlü sipariş oranı, her "en az birlikte sipariş" eşiğinde ürün ve kategori kuralı sayısı, kapsama (en az bir kuralı olan ürün oranı) ve örneklenen ürünlerde önerilerin kaynağı (`birlikte_alinan` / `kategori`). Betik backend ortamında çalışır ve yalnızca okur; kuralların önce `python -m app.associations` ile yazılmış olması gerekir. Demo verisini bozmamak için `erp_deney2`'nin kopyasında çalışın (ana proje kökünde, Git Bash):
 
@@ -125,11 +125,11 @@ docker compose exec -T db createdb -U erp -T erp_deney2 erp_assoc
 cd backend
 export DATABASE_URL=postgresql+psycopg://erp:erp@127.0.0.1:5434/erp_assoc PYTHONUTF8=1
 alembic upgrade head && python -m app.associations
-python ../experiments/deney4_birliktelik.py --sample 1000 > ../experiments/results/deney4-ozet.txt
+python ../experiments/birliktelik_analizi.py --sample 1000 > ../experiments/results/birliktelik-ozet.txt
 cd .. && docker compose exec -T db dropdb -U erp erp_assoc
 ```
 
-Sonuçlar ve eşik kararları: `results/README.md`, "Deney 4".
+Sonuçlar ve eşik kararları: `results/README.md`, "Birliktelik analizi".
 
 ## Genel yük testi (Locust)
 
