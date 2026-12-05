@@ -19,34 +19,33 @@ from app.models.catalog import Category
 
 
 class Forecast(Base):
-    """Kategori bazli haftalik talep tahmini kaydi (PBI-45)."""
+    """Kategori bazlı haftalık talep tahmini (PBI-45).
+
+    forecast_week tahmin edilen haftanın Pazartesi'sidir (İstanbul saati). horizon, tahminin üretildiği haftadan
+    kaçıncı hafta olduğunu verir: 1 = üretildiği hafta, 2 = sonraki hafta. Böylece aynı hafta için farklı
+    zamanlarda üretilmiş tahminler yan yana saklanır. Aynı kategori, hafta, ufuk ve model için tek kayıt vardır;
+    tahmin yeniden üretilirse kaydın üzerine yazılır (generated_at güncellenir). q10, q50 ve q90 haftalık satış
+    adedinin %10, %50 ve %90 kantilleridir.
+    """
 
     __tablename__ = "forecasts"
     __table_args__ = (
-        CheckConstraint("horizon >= 1", name="ck_forecasts_horizon_positive"),
-        CheckConstraint("q10 >= 0 AND q50 >= q10 AND q90 >= q50", name="ck_forecasts_quantiles_order"),
+        CheckConstraint("horizon >= 1", name="horizon_positive"),
+        CheckConstraint("q10 >= 0 AND q50 >= q10 AND q90 >= q50", name="quantiles_ordered"),
         UniqueConstraint(
-            "category_id",
-            "forecast_week",
-            "horizon",
-            "model_name",
-            name="uq_forecasts_category_week_horizon_model",
+            "category_id", "forecast_week", "horizon", "model_name", name="uq_forecasts_category_week_horizon_model"
         ),
-        Index("ix_forecasts_category_id_week", "category_id", "forecast_week"),
+        Index("ix_forecasts_forecast_week", "forecast_week"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
     forecast_week: Mapped[date] = mapped_column(Date)
     horizon: Mapped[int] = mapped_column(Integer)
-    model_name: Mapped[str] = mapped_column(
-        String(100),
-        default="LightGBM (Kantil)",
-        server_default="LightGBM (Kantil)",
-    )
+    model_name: Mapped[str] = mapped_column(String(50))
     q10: Mapped[float] = mapped_column(Float)
     q50: Mapped[float] = mapped_column(Float)
     q90: Mapped[float] = mapped_column(Float)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     category: Mapped[Category] = relationship()

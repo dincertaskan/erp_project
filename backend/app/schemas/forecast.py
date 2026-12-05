@@ -1,23 +1,24 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from app.schemas.common import ApiModel
 
 
-class ForecastItemOut(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
+class ForecastOut(ApiModel):
     id: int
     category_id: int
+    category_name: str
     forecast_week: date
     horizon: int
     model_name: str
     q10: float
     q50: float
     q90: float
-    created_at: datetime
+    generated_at: datetime
 
 
-class ForecastRunResult(BaseModel):
+class ForecastRunResult(ApiModel):
     model_name: str
+    week: date
     weeks_ahead: int
-    inserted_or_updated: int
+    categories: int
+    rows: int

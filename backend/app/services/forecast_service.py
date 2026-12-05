@@ -1,124 +1,109 @@
-from __future__ import annotations
+"""Kategori bazlı haftalık talep tahmini (PBI-45).
+
+Arka uçta ağır makine öğrenmesi bağımlılığı (LightGBM, Chronos, torch) yoktur; bunlar API imajını büyütür ve
+açılışı yavaşlatır. Tahmini hafif bir temel model üretir: medyan (q50) son 4 tamamlanmış haftanın ortalamasıdır;
+%10 ve %90 kantilleri, aynı yöntemin son 8 haftadaki hatalarının (gerçekleşen − 4 haftalık ortalama) kantilleri
+eklenerek bulunur. Tahmin tüm ufuklar için aynıdır. Deneydeki modeller (experiments/forecast) daha sonra aynı
+tabloya farklı model_name ile yazılabilir.
+"""
 
 import logging
-from datetime import UTC, date, datetime, timedelta
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
+from statistics import fmean, quantiles
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
-from app.models.catalog import Category, Product
-from app.models.forecast import Forecast
-from app.models.order import Order, OrderItem, OrderStatus
+from app.core import clock
+from app.repositories.forecast_repository import ForecastRepository
+from app.schemas.common import Page, PageParams
+from app.schemas.forecast import ForecastOut, ForecastRunResult
 
 logger = logging.getLogger(__name__)
-DEFAULT_MODEL_NAME = "LightGBM (Kantil)"
+
+MODEL_NAME = "moving_average_4w"
+MOVING_AVERAGE_WEEKS = 4
+# Ortalama için 4 hafta, hata kantilleri için 8 hata: 4 + 8 tamamlanmış hafta okunur.
+LOOKBACK_WEEKS = 12
+MAX_WEEKS_AHEAD = 12
 
 
-def _week_start(d: date) -> date:
-    return d - timedelta(days=d.weekday())
+def baseline_quantiles(history: Sequence[float]) -> tuple[float, float, float]:
+    """Eskiden yeniye haftalık satışlardan (q10, q50, q90)."""
+    q50 = fmean(history[-MOVING_AVERAGE_WEEKS:])
+    errors = [
+        history[i] - fmean(history[i - MOVING_AVERAGE_WEEKS : i]) for i in range(MOVING_AVERAGE_WEEKS, len(history))
+    ]
+    low = high = 0.0
+    if len(errors) >= 2:
+        cuts = quantiles(errors, n=10, method="inclusive")
+        low, high = cuts[0], cuts[-1]
+    q10 = min(q50, max(0.0, q50 + low))
+    q90 = max(q50, q50 + high)
+    return round(q10, 2), round(q50, 2), round(q90, 2)
 
 
 class ForecastService:
-    """Haftalik talep tahmin uretimi ve sorgulama servisi."""
-
     def __init__(self, db: Session):
         self.db = db
+        self.forecasts = ForecastRepository(db)
 
-    def generate_weekly_forecasts(
-        self,
-        weeks_ahead: int = 4,
-        reference_date: date | None = None,
-        model_name: str = DEFAULT_MODEL_NAME,
-    ) -> int:
-        ref = reference_date or datetime.now(UTC).date()
-        current_week = _week_start(ref)
-        lookback_start = current_week - timedelta(weeks=8)
+    def generate(self, *, weeks_ahead: int = 4, today: date | None = None) -> ForecastRunResult:
+        """Bu hafta (ufuk 1) ve sonraki haftalar için tahmin yazar; geçmiş yalnızca tamamlanmış haftalardır."""
+        now = clock.now() if today is None else datetime.combine(today, time(12), tzinfo=clock.BUSINESS_TZ)
+        week_start = clock.start_of_week(now)
+        lookback_start = week_start - timedelta(weeks=LOOKBACK_WEEKS)
+        weeks = [(lookback_start + timedelta(weeks=i)).date() for i in range(LOOKBACK_WEEKS)]
 
-        categories = list(self.db.scalars(select(Category).order_by(Category.id)).all())
-        if not categories:
-            self.db.commit()
-            return 0
-
-        rows = self.db.execute(
-            select(
-                Product.category_id,
-                Order.created_at,
-                OrderItem.quantity,
+        sales = self.forecasts.weekly_sales(lookback_start, week_start)
+        category_ids = self.forecasts.active_category_ids()
+        rows = []
+        for category_id in category_ids:
+            q10, q50, q90 = baseline_quantiles([sales.get((category_id, week), 0) for week in weeks])
+            rows.extend(
+                {
+                    "category_id": category_id,
+                    "forecast_week": week_start.date() + timedelta(weeks=horizon - 1),
+                    "horizon": horizon,
+                    "model_name": MODEL_NAME,
+                    "q10": q10,
+                    "q50": q50,
+                    "q90": q90,
+                }
+                for horizon in range(1, weeks_ahead + 1)
             )
-            .join(OrderItem, OrderItem.product_id == Product.id)
-            .join(Order, Order.id == OrderItem.order_id)
-            .where(
-                Product.category_id.is_not(None),
-                Order.status != OrderStatus.CANCELLED,
-                Order.created_at >= datetime.combine(lookback_start, datetime.min.time(), tzinfo=UTC),
-            )
-        ).all()
-
-        weekly_counts: dict[tuple[int, date], float] = {}
-        for cat_id, created_at, qty in rows:
-            if cat_id is None:
-                continue
-            w = _week_start(created_at.date() if isinstance(created_at, datetime) else created_at)
-            weekly_counts[(int(cat_id), w)] = weekly_counts.get((int(cat_id), w), 0.0) + float(qty or 0)
-
-        saved = 0
-        for cat in categories:
-            history = [weekly_counts.get((cat.id, current_week - timedelta(weeks=i)), 0.0) for i in range(1, 9)]
-            recent_4 = history[:4]
-            avg_demand = sum(recent_4) / len(recent_4) if recent_4 else 0.0
-            base_q50 = round(max(0.0, avg_demand), 2)
-            base_q10 = round(max(0.0, base_q50 * 0.65), 2)
-            base_q90 = round(max(base_q50, base_q50 * 1.35 + (1.0 if base_q50 == 0 else 0.5)), 2)
-
-            for h in range(1, weeks_ahead + 1):
-                target_week = current_week + timedelta(weeks=h)
-                existing = self.db.scalar(
-                    select(Forecast).where(
-                        Forecast.category_id == cat.id,
-                        Forecast.forecast_week == target_week,
-                        Forecast.horizon == h,
-                        Forecast.model_name == model_name,
-                    )
-                )
-                if existing:
-                    existing.q10 = base_q10
-                    existing.q50 = base_q50
-                    existing.q90 = base_q90
-                else:
-                    self.db.add(
-                        Forecast(
-                            category_id=cat.id,
-                            forecast_week=target_week,
-                            horizon=h,
-                            model_name=model_name,
-                            q10=base_q10,
-                            q50=base_q50,
-                            q90=base_q90,
-                        )
-                    )
-                saved += 1
-
+        self.forecasts.upsert(rows)
         self.db.commit()
-        return saved
+        logger.info(
+            "Haftalık tahmin üretildi: hafta=%s, kategori=%d, kayıt=%d", week_start.date(), len(category_ids), len(rows)
+        )
+        return ForecastRunResult(
+            model_name=MODEL_NAME,
+            week=week_start.date(),
+            weeks_ahead=weeks_ahead,
+            categories=len(category_ids),
+            rows=len(rows),
+        )
 
-    def list_forecasts(self, category_id: int | None = None) -> list[Forecast]:
-        stmt = select(Forecast)
-        if category_id is not None:
-            stmt = stmt.where(Forecast.category_id == category_id)
-        stmt = stmt.order_by(Forecast.category_id.asc(), Forecast.forecast_week.asc(), Forecast.horizon.asc())
-        return list(self.db.scalars(stmt).all())
-
-
-def run_scheduled_forecast_job(weeks_ahead: int = 4) -> int:
-    db = SessionLocal()
-    try:
-        count = ForecastService(db).generate_weekly_forecasts(weeks_ahead=weeks_ahead)
-        logger.info("Haftalik tahmin isi tamamlandi: %d kayit islendi.", count)
-        return count
-    except Exception:
-        db.rollback()
-        logger.exception("Haftalik tahmin isi sirasinda hata olustu.")
-        raise
-    finally:
-        db.close()
+    def list(
+        self, page: PageParams, *, category_id: int | None, week_from: date | None, week_to: date | None
+    ) -> Page[ForecastOut]:
+        forecasts, total = self.forecasts.list(
+            category_id=category_id, week_from=week_from, week_to=week_to, offset=page.offset, limit=page.page_size
+        )
+        items = [
+            ForecastOut(
+                id=f.id,
+                category_id=f.category_id,
+                category_name=f.category.name,
+                forecast_week=f.forecast_week,
+                horizon=f.horizon,
+                model_name=f.model_name,
+                q10=f.q10,
+                q50=f.q50,
+                q90=f.q90,
+                generated_at=f.generated_at,
+            )
+            for f in forecasts
+        ]
+        return Page[ForecastOut](items=items, total=total, page=page.page, page_size=page.page_size)
