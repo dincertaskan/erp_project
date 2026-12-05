@@ -112,13 +112,21 @@ artırabilir.
 
 ## PBI-42: Talep Tahmini Deneyi
 
-Aynı test döneminde (son 12 hafta, 4 hafta ileri kayan pencere) dört model karşılaştırılmıştır (`seed=42`):
+Seri `erp_deney2` veritabanından, eksik son haftalar atılarak üretilmiştir (102 hafta, 05.09.2016–13.08.2018). Son 12 hafta (28.05–13.08.2018) test, ondan önceki 12 hafta kalibrasyon, öncesi eğitim dönemidir; zaman sırası bozulmaz. Her test başlangıcından 4 hafta ileri tahmin yapılır (kayan pencere, 9 başlangıç x 4 ufuk x 74 kategori = 2.664 gözlem). Dört model aynı test döneminde karşılaştırılmıştır (`seed=42`, Chronos-2 model sürümü sabit):
 
 | Model | MAE | sMAPE (%) | Pinball q10 | Pinball q50 | Pinball q90 | Ortalama Pinball |
 |---|---:|---:|---:|---:|---:|---:|
-| Chronos-2 (Zero-Shot) | 8,5884 | 92,50 | 2,2568 | 4,2942 | 1,9915 | 2,8475 |
-| LightGBM (Kantil) | 9,0931 | 92,95 | 2,1623 | 4,5465 | 2,3940 | 3,0343 |
-| Hareketli Ortalama (4H) | 9,0364 | 69,66 | 2,9553 | 4,5182 | 2,2238 | 3,2324 |
-| Geçen Haftanın Aynısı | 10,0905 | 68,19 | 3,5762 | 5,0452 | 2,4395 | 3,6870 |
+| Chronos-2 (Zero-Shot) | 6,5290 | 83,98 | 1,3352 | 3,2645 | 1,7014 | 2,1004 |
+| Hareketli Ortalama (4H) | 6,6809 | 59,04 | 1,6048 | 3,3405 | 1,8080 | 2,2511 |
+| LightGBM (Kantil) | 6,6782 | 83,41 | 1,3969 | 3,3391 | 2,0179 | 2,2513 |
+| Geçen Haftanın Aynısı | 7,8029 | 61,16 | 1,6814 | 3,9015 | 2,3004 | 2,6278 |
 
-Çalıştırma: `python -m nbconvert --to notebook --execute --inplace experiments/forecast/forecast_experiment.ipynb`
+- Chronos-2 bütün ölçütlerde (sMAPE hariç) en iyisidir. LightGBM ile 4 haftalık hareketli ortalama ortalama pinball kaybında başa baştır; LightGBM alt kantilde (q10), hareketli ortalama üst kantilde (q90) daha iyidir.
+- **sMAPE neden ters sıralama veriyor:** Gerçek değer 0 iken 0'dan büyük her tahmin, ne kadar küçük olursa olsun, %200 ceza alır. Test döneminde gözlemlerin %22'si sıfırdır (bütün seride %42). Chronos-2 ve LightGBM bu haftalarda küçük pozitif değerler tahmin ettiği için sıfır haftalarda sMAPE'leri %186 ve %192'dir; referanslar çoğunlukla tam 0 tahmin eder (%52 ve %95). Yalnızca satış olan haftalarda sMAPE: hareketli ortalama %49,0, LightGBM %52,8, Chronos-2 %55,2, geçen haftanın aynısı %63,7. Bu yüzden model seçimi MAE ve pinball kaybına göre yapılır; sMAPE yalnızca bilgi olarak verilir.
+- Eksik son haftalar atılmadan önceki ilk ölçümde (105 hafta) bütün hatalar daha yüksekti (ör. Chronos-2 MAE 8,59); test döneminin son iki haftası veri bitişinin kalıntısıydı.
+
+Çalıştırma (`series.parquet` hazır olmalıdır):
+
+`python -m nbconvert --to notebook --execute --inplace experiments/forecast/forecast_experiment.ipynb`
+
+Not defteri `experiment.py`'yi çağırır; `predictions.parquet` (Git'e eklenmez) ve `metrics_summary.csv` dosyalarını yazar. Chronos-2 modeli ilk çalıştırmada Hugging Face'ten indirilir.
