@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, Float, and_, cast, func, select
+from sqlalchemy import ColumnElement, Float, Row, and_, cast, func, select, union_all
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import settings
@@ -115,3 +115,59 @@ class StockRepository:
             .group_by(StockMovement.product_id)
         ).all()
         return dict(rows)
+
+    def outgoing_samples(
+        self,
+        types: Sequence[StockMovementType],
+        *,
+        date_from: datetime,
+        date_to: datetime,
+        history_per_product: int,
+        product_id: int | None = None,
+    ) -> list[Row]:
+        """Aralıktaki çıkışlar ve her ürünün aralıktan önceki son history_per_product çıkışı (taban çizgisi).
+
+        Yalnızca skorlamaya gereken sütunlar döner; ürün ve kullanıcı yüklenmez.
+        """
+        columns = (
+            StockMovement.id,
+            StockMovement.product_id,
+            StockMovement.movement_type,
+            StockMovement.quantity,
+            StockMovement.previous_stock,
+            StockMovement.created_at,
+        )
+        outgoing = StockMovement.movement_type.in_(types)
+        if product_id is not None:
+            outgoing = and_(outgoing, StockMovement.product_id == product_id)
+        in_range = select(*columns).where(
+            outgoing, StockMovement.created_at >= date_from, StockMovement.created_at <= date_to
+        )
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=StockMovement.product_id,
+                order_by=(StockMovement.created_at.desc(), StockMovement.id.desc()),
+            )
+            .label("rank")
+        )
+        ranked = select(*columns, rank).where(outgoing, StockMovement.created_at < date_from).subquery()
+        history = select(
+            ranked.c.id,
+            ranked.c.product_id,
+            ranked.c.movement_type,
+            ranked.c.quantity,
+            ranked.c.previous_stock,
+            ranked.c.created_at,
+        ).where(ranked.c.rank <= history_per_product)
+        return list(self.db.execute(union_all(in_range, history)).all())
+
+    def movements_by_ids(self, ids: Sequence[int]) -> dict[int, StockMovement]:
+        if not ids:
+            return {}
+        rows = self.db.scalars(
+            select(StockMovement)
+            .options(joinedload(StockMovement.product), joinedload(StockMovement.user))
+            .where(StockMovement.id.in_(ids))
+        ).all()
+        return {m.id: m for m in rows}

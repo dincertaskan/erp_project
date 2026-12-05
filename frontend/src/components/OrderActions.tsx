@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Button, Modal, Space, Table, Typography } from 'antd';
 import { useState } from 'react';
@@ -58,7 +59,7 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
     successMessage: (_, { action }) => `${order.order_code}: ${orderActionDoneMessages[action]}`,
     onSuccess: (data, { action }) => {
       if (action === 'approve' || action === 'cancel') invalidateStock(queryClient);
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
       onDone?.(data);
     },
     onError: (err, { action }) => {

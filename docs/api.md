@@ -86,8 +86,12 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/stock/critical` | Personel | Kritik stoktaki (0 < stok < eşik) aktif ürünler, en kritik olan önce (sayfalı). Stoğu 0 olanlar dahil değildir. Eşik ürünün `critical_threshold` alanıdır: `DYNAMIC_REORDER_POINT=true` iken satış geçmişinden hesaplanan `reorder_point`, değilse ya da hesaplanmamışsa `min_stock` | |
 | GET | `/stock/critical/count` | Personel | Kritik stoktaki aktif ürün sayısı (`/stock/critical` ile aynı tanım) | |
 | GET | `/stock/summary` | Personel | Stok özeti (aktif ürün, kritik stok, bugünkü hareket) | |
+| GET | `/stock/anomalies` | Yönetici | Şüpheli stok çıkışları, skoru yüksek olan önce (sayfalı; `from`, `to`, `product_id`, `min_score`, `only_anomalies`). Tarih verilmezse son 30 gün taranır; aralık en fazla 1 yıl | `INVALID_RANGE` (400) |
+| GET | `/stock/anomalies/benchmark` | Yönetici | Yapay hata eklenmiş sentetik veride yakalama raporu (`seed`); veritabanını kullanmaz | |
 
 Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği).
+
+Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`) verilir; sayım farkları `count_out` hareketi olarak girer. Miktar sinyali, aynı ürünün o hareketten önceki en fazla 60 çıkışına göre hesaplanan robust z-skorudur (medyan/MAD); hareketin kendisi ve sonraki hareketler taban çizgisine girmez, ürünün 5'ten az önceki çıkışı varsa miktar sinyali üretilmez. En az 10 adetlik elle ya da sayım çıkışı önceki stoğun %70'ini ya da fazlasını götürüyorsa `high_stock_depletion` sayılır (sipariş çıkışında ayrıca z ≥ 2 gerekir). Saat sinyali İstanbul saatine göredir: 08:00–20:00 dışı `off_hours`, sipariş çıkışında daha düşük ağırlıklıdır. İki sinyal `1 − (1 − miktar)(1 − saat)` ile birleşir; skor ≥ 0,5 anomali sayılır. Yanıtta `score`, `quantity_score`, `time_score`, `z_score`, `local_hour` ve nedenler (`reasons`) döner.
 
 ### Stok sayımı
 

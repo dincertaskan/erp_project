@@ -28,6 +28,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { ShopProductCard } from './ShopProductCard';
 import { StockArrivalNotice } from './StockArrivalNotice';
+import { queryKeys } from '@/api/queryKeys';
 
 interface Filters {
   search: string;
@@ -111,11 +112,11 @@ export function ShopCatalogPage() {
   const clearFilters = () => setFilters({ search: '', inStock: false, sort: 'recommended', page: 1 });
 
   const categories = useQuery({
-    queryKey: ['catalog', 'categories'],
+    queryKey: queryKeys.catalog.categories(),
     queryFn: async () => (await api.get<CatalogCategory[]>('/catalog/categories')).data,
   });
   const products = useQuery({
-    queryKey: ['catalog', 'products', filters],
+    queryKey: queryKeys.catalog.products(filters),
     queryFn: async () =>
       (
         await api.get<CatalogPage>('/catalog/products', {
