@@ -130,3 +130,7 @@ Seri `erp_deney2` veritabanından, eksik son haftalar atılarak üretilmiştir (
 `python -m nbconvert --to notebook --execute --inplace experiments/forecast/forecast_experiment.ipynb`
 
 Not defteri `experiment.py`'yi çağırır; `predictions.parquet` (Git'e eklenmez) ve `metrics_summary.csv` dosyalarını yazar. Chronos-2 modeli ilk çalıştırmada Hugging Face'ten indirilir.
+
+## PBI-43 / PBI-44: Aralık kapsamı ve envanter politikası
+
+`inventory_sim.py` ve `inventory_policy.ipynb`; kurulum, sonuçlar ve bulgular `experiments/results/README.md` (Deney 4) dosyasındadır.
