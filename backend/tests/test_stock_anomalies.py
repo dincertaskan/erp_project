@@ -196,3 +196,36 @@ def test_utc_timestamp_converted_to_istanbul_time():
     assert scores[2].local_hour == 3
     assert scores[2].is_anomaly is True
     assert "off_hours" in scores[2].reasons
+
+
+def _out(i: int, quantity: int, day: int, hour: int = 12) -> MovementSample:
+    return MovementSample(
+        id=i,
+        product_id=1,
+        movement_type=StockMovementType.OUT,
+        quantity=quantity,
+        previous_stock=1000,
+        created_at=as_business_time(datetime(2026, 11, 1) + timedelta(days=day, hours=hour)),
+    )
+
+
+def test_baseline_uses_only_earlier_movements():
+    normal = [_out(i, 3 + i % 3, day=i) for i in range(1, 11)]
+    first_big = _out(11, 60, day=11)
+    # Sonradan gelen çok sayıda büyük çıkış, ilk büyük çıkışın skorunu değiştirmemeli
+    later_big = [_out(100 + i, 60, day=12 + i) for i in range(15)]
+
+    alone = score_movements([*normal, first_big])[11]
+    with_future = score_movements([*later_big, first_big, *normal])[11]
+
+    assert alone == with_future
+    assert with_future.is_anomaly is True
+    assert "unexpected_quantity" in with_future.reasons
+
+
+def test_movement_is_not_part_of_its_own_baseline():
+    # Geçmişi min_history'den kısa olan üründe miktar sinyali yok; ilk hareket kendisiyle kıyaslanmaz
+    scores = score_movements([_out(1, 500, day=1), *[_out(i, 4, day=i) for i in range(2, 6)]])
+    assert scores[1].z_score is None
+    assert scores[1].quantity_score == 0.0
+

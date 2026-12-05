@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from random import Random
@@ -39,6 +39,8 @@ class AnomalyConfig:
     business_hour_end: int = 20
     z_threshold: float = 3.0
     min_history: int = 5
+    # Taban çizgisi: ürünün bu hareketten önceki en fazla bu kadar çıkışı
+    history_window: int = 60
     stock_ratio_threshold: float = 0.70
     min_ratio_quantity: int = 10
     anomaly_threshold: float = 0.50
@@ -122,17 +124,18 @@ def score_movements(
     samples: list[MovementSample],
     config: AnomalyConfig | None = None,
 ) -> dict[int, MovementAnomalyScore]:
-    cfg = config or AnomalyConfig()
-    outgoing = [s for s in samples if s.movement_type in OUTGOING_MOVEMENT_TYPES]
+    """Her çıkış, aynı ürünün kendisinden önceki çıkışlarına göre skorlanır.
 
-    by_product: dict[int, list[int]] = defaultdict(list)
-    global_quantities: list[int] = []
-    for sample in outgoing:
-        by_product[sample.product_id].append(sample.quantity)
-        global_quantities.append(sample.quantity)
+    Hareketin kendisi ve sonraki hareketler taban çizgisine girmez (sızıntı olmaz); geçmişi
+    min_history'den kısa olan üründe miktar sinyali üretilmez. Ölçekleri farklı ürünler
+    birbirinin taban çizgisi olarak kullanılmaz.
+    """
+    cfg = config or AnomalyConfig()
+    ordered = sorted(samples, key=lambda s: (as_business_time(s.created_at), s.id))
+    history: dict[int, deque[int]] = defaultdict(lambda: deque(maxlen=cfg.history_window))
 
     results: dict[int, MovementAnomalyScore] = {}
-    for sample in samples:
+    for sample in ordered:
         local_dt = as_business_time(sample.created_at).astimezone(BUSINESS_TZ)
         local_hour = local_dt.hour
 
@@ -149,9 +152,13 @@ def score_movements(
             )
             continue
 
-        product_history = by_product[sample.product_id]
-        baseline = product_history if len(product_history) >= cfg.min_history else global_quantities
-        z_score = _robust_z_score(float(sample.quantity), baseline)
+        product_history = history[sample.product_id]
+        z_score = (
+            _robust_z_score(float(sample.quantity), list(product_history))
+            if len(product_history) >= cfg.min_history
+            else None
+        )
+        product_history.append(sample.quantity)
         qty_score = _quantity_score_from_z(z_score, cfg.z_threshold)
 
         reasons: list[str] = []
