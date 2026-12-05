@@ -187,6 +187,76 @@ Veritabanı ilk ölçümdeki temiz `erp_deney2`'dir (seed ve Olist, tarih kaydı
 
 Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir.
 
+## Deney 4: Tahmin aralıkları ve envanter politikası (`deney4-*.csv`)
+
+PBI-43 ve PBI-44. Kod `experiments/forecast/inventory_sim.py`, giriş noktası `inventory_policy.ipynb`. Girdiler PBI-42 deneyinin seri ve tahminleridir (`erp_deney2`, eksik son haftalar atılmış, 102 hafta; test dönemi 28.05–13.08.2018, kalibrasyon dönemi ondan önceki 12 hafta). Kategori maliyetleri aynı veritabanındaki `products` tablosundan kategori başına medyan satış ve alış fiyatıdır (`--build-costs`); fiyatı eksik ya da marjı pozitif olmayan kategori varsa betik durur, varsayılan fiyat kullanılmaz.
+
+Yeniden üretim (`series.parquet` ve `predictions.parquet` hazır olmalıdır):
+
+```
+python experiments/forecast/inventory_sim.py --build-costs --database erp_deney2
+python -m nbconvert --to notebook --execute --inplace experiments/forecast/inventory_policy.ipynb
+```
+
+### Aralık kapsamı (`deney4-kapsam.csv`)
+
+Modellerin q10-q90 aralığı nominal olarak %80'lik merkezi aralıktır (%90 değil). Test döneminde (2.664 gözlem, 4 ufuk) gerçek değerin bu aralığa düşme oranı ham kapsamdır. Conformal kalibrasyon (CQR): kalibrasyon dönemindeki tahminlerde uyumsuzluk skoru max(q10 - y, y - q90) hesaplanır, skorların ⌈(n + 1)(1 - α)⌉ / n kantili kadar aralık iki yönde genişletilir (negatifse daraltılır). Düzeltme her model ve ufuk için ayrı hesaplanır, test verisi kullanılmaz; alt sınır 0'ın altına inmez.
+
+| Model | Ham kapsam, nominal %80 | Ham genişlik (adet) | Conformal %80 | Conformal %90 | Conformal %90 genişlik (adet) |
+|---|---:|---:|---:|---:|---:|
+| Chronos-2 (Zero-Shot) | %79,4 | 19,8 | %79,7 | %89,9 | 22,4 |
+| Geçen Haftanın Aynısı | %67,4 | 15,5 | %82,3 | %90,6 | 23,6 |
+| Hareketli Ortalama (4H) | %65,2 | 14,8 | %81,8 | %91,0 | 22,8 |
+| LightGBM (Kantil) | %74,9 | 18,5 | %81,5 | %93,5 | 26,8 |
+
+- Chronos-2'nin ham aralığı nominal değere çok yakın (%79,4); kalibrasyon neredeyse bir şey değiştirmiyor. Referans modellerin aralıkları dar ve kapsamı %65-67; LightGBM'inki de %75 ile hedefin altında.
+- Kalibrasyondan sonra bütün modeller %90 hedefinin çevresinde (%89,9-%93,5). Aynı kapsamda en dar aralık Chronos-2'nin (22,4 adet); LightGBM fazla genişliyor (%93,5, 26,8 adet).
+- Ufuk bazında kapsam CSV'dedir. Ham kapsam ufukla belirgin değişmiyor (LightGBM'de 4. ufukta %72'ye iniyor); conformal düzeltme genelde uzak ufuklarda daha büyük (Chronos-2'de 1,1 adetten 2,4 adete).
+- Düzeltme bütün kategoriler için tek bir adet değeridir; büyük kategoriler skoru belirler, küçük kategorilerde aralık gereğinden geniş olabilir. Kapsam kategori ortalamasıdır, her kategori için ayrı garanti vermez.
+
+### Kritik kantil
+
+`critical_quantile(holding_cost, shortage_cost)` = c_u / (c_u + c_o). Birim elde tutma maliyeti (c_o) haftalık olarak alış fiyatının %2'si, birim stoksuz kalma maliyeti (c_u) kaybedilen marjdır (satış - alış). Olist içe aktarımında alış fiyatı satış fiyatının %60'ı olduğu için kritik kantil bütün kategorilerde 0,4 / (0,4 + 0,012) = 0,971'dir. Duyarlılık analizinde stoksuz kalma maliyeti 0,5 / 2 / 4 ile çarpıldığında kantil 0,943 / 0,985 / 0,993 olur.
+
+### Politika simülasyonu (`deney4-politika.csv`, `deney4-duyarlilik.csv`)
+
+Kurulum:
+
+- Her kategori ayrı simüle edilir. Haftalık gözden geçirme (R = 1), teslim süresi L = 1 ve 2 hafta: hafta t sonunda verilen sipariş, hafta t + 1 + L başında gelir. Talep eldeki stoktan karşılanır, karşılanamayan kısım kaybedilir (kayıp satış; geri sipariş yok). Elde tutma maliyeti hafta sonu stoğuna, stoksuz kalma maliyeti kaybedilen her birime uygulanır.
+- **Tahmin politikası (her model):** Hafta t sonunda o haftaki tahmin başlangıcından koruma dönemi (R + L hafta, yani ufuk 1..R+L) talebinin kritik kantili hesaplanır ve envanter pozisyonu (eldeki + yoldaki) bu seviyeye tamamlanır (order-up-to). Ufukların q10, q50, q90 tahminleri ayrı ayrı toplanır; bu, haftalar arası hataların tam bağımlı olduğunu varsayar ve aralığı geniş tutar. Kritik kantil, toplam kantillerden normal dağılımın z ölçeğinde parça parça doğrusal yaklaşımla bulunur; 0,971 > 0,9 olduğundan q50-q90 eğimiyle dışa uzatılır (q50 + (q90 - q50) x z(0,971) / z(0,9) = q50 + 1,48 x (q90 - q50)). Seviye yukarı yuvarlanır.
+- **Sabit `min_stock` kuralı:** Uygulamanın kritik stok uyarısının karşılığı. Test öncesi son 26 haftanın (27.11.2017–21.05.2018) kategori ortalaması m sabit tutulur. Envanter pozisyonu 2m'nin altına düşerse 4m'ye tamamlanır (seviyeler yukarı yuvarlanır). Eldeki stok yerine envanter pozisyonu kullanılır; böylece yoldaki sipariş varken tekrar sipariş verilmez.
+- Bütün politikalar aynı talebi, aynı maliyetleri ve aynı başlangıç stoğunu ((R + L) x m, yolda sipariş yok) kullanır. Tahminler yalnızca 9 test başlangıcında (4 hafta ileri) olduğundan, iki L için de politikanın tamamen kontrol ettiği ortak pencere raporlanır: 11.06–30.07.2018, 8 hafta x 74 kategori = 592 kategori-hafta, toplam talep 13.420 adet. Öncesindeki haftalar ısınma dönemidir.
+
+| L (hafta) | Politika | Toplam maliyet | Elde tutma | Stoksuz kalma | Stoksuz kategori-hafta (/592) | Ort. hafta sonu stoğu (adet) | Fill rate |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | Chronos-2 (Zero-Shot) | 22.610 | 19.533 | 3.077 | 19 | 27,9 | %99,1 |
+| 1 | Hareketli Ortalama (4H) | 25.311 | 14.312 | 10.999 | 36 | 22,3 | %97,5 |
+| 1 | LightGBM (Kantil) | 28.613 | 18.051 | 10.563 | 26 | 26,6 | %97,5 |
+| 1 | Geçen Haftanın Aynısı | 30.955 | 15.460 | 15.495 | 36 | 23,1 | %96,8 |
+| 1 | Sabit min_stock kuralı | 39.551 | 23.575 | 15.977 | 69 | 38,6 | %96,7 |
+| 2 | Hareketli Ortalama (4H) | 31.521 | 24.384 | 7.136 | 26 | 38,1 | %98,3 |
+| 2 | Chronos-2 (Zero-Shot) | 35.638 | 31.775 | 3.863 | 13 | 45,8 | %98,8 |
+| 2 | Geçen Haftanın Aynısı | 41.925 | 23.757 | 18.168 | 35 | 36,2 | %95,7 |
+| 2 | LightGBM (Kantil) | 42.122 | 29.043 | 13.079 | 19 | 43,1 | %97,0 |
+| 2 | Sabit min_stock kuralı | 121.430 | 13.741 | 107.689 | 146 | 22,8 | %78,8 |
+
+Maliyetler ürün fiyatlarıyla aynı para birimindedir (Olist fiyatları).
+
+### Bulgular
+
+- **Tahmine dayalı politikaların hepsi sabit `min_stock` kuralından ucuz.** L = 1'de en iyi politika (Chronos-2) toplam maliyeti %43 düşürüyor (39.551 → 22.610), stoksuz kalınan kategori-hafta sayısı 69'dan 19'a iniyor ve bunu daha az stokla yapıyor (ortalama 38,6 → 27,9 adet). Sabit kural, talebi yüksek kategorilerde stoksuz kalırken talebi düşen kategorilerde fazla stok tutuyor.
+- **Sabit kural teslim süresine uyum sağlamıyor.** L = 2'de yeniden sipariş noktası (2 haftalık talep) koruma döneminden (3 hafta) kısa kalıyor; fill rate %78,8'e düşüyor, maliyetin %89'u stoksuz kalma. Tahmin politikasında hedef stok R + L'ye göre kurulduğu için bu sorun yok. Kural L'ye göre ayarlansaydı (ör. yeniden sipariş noktası (L + 1) x m) fark küçülürdü; bu karşılaştırma yapılmadı.
+- **Kritik kantil yüksek (0,971), bu yüzden maliyetin çoğu elde tutma.** Chronos-2'de toplam maliyetin %86'sı (L = 1) ve %89'u (L = 2) elde tutma maliyeti. Ufuk kantillerinin toplanması (tam bağımlılık) koruma dönemi aralığını genişletiyor; L = 2'de bu etki büyüyor ve hareketli ortalama, daha dar aralığıyla Chronos-2'yi geçiyor (31.521'e 35.638). Sıralama, aralık genişliği ile stoksuz kalma maliyeti arasındaki dengeye bağlı.
+- **Aralık kalibrasyonu ile politika sonucu tutarlı.** Ham aralığı en iyi kalibre olan Chronos-2 en az stoksuz kalan politika; aralıkları dar olan referans modeller daha sık stoksuz kalıyor. LightGBM'in L = 1'de hareketli ortalamadan pahalı olması, q90 pinball kaybındaki zayıflığıyla (PBI-42) uyumlu.
+- **Duyarlılık:** Stoksuz kalma maliyeti 0,5-4 kat değiştirildiğinde tahmin politikaları her durumda sabit kuraldan ucuz. L = 1'de Chronos-2 bütün çarpanlarda en ucuz; L = 2'de hareketli ortalama bütün çarpanlarda en ucuz, Chronos-2 ikinci.
+
+### Sınırlamalar
+
+- Tek test dönemi ve 8 haftalık ortak pencere; sonuçlar için güven aralığı verilmedi.
+- Talep olarak gözlenen satış kullanıldı (Olist'te stoksuz kalma kaydı yok); gerçek talep satıştan yüksek olabilir.
+- Maliyet parametreleri varsayımdır (haftalık %2 elde tutma, stoksuz kalmada yalnızca kaybedilen marj); sipariş başına sabit maliyet ve kapasite kısıtı yoktur.
+- Conformal kalibre aralıklar simülasyonda kullanılmadı; politika modellerin ham kantillerini kullanıyor.
+
 ## Genel yük testi (Locust)
 
 `locustfile.py` senaryosunda yönetici dashboard, sipariş, ürün ve müşteri listelerinde, depo personeli stok listesi ve kritik stok sayfalarında gezinir (bekleme 1-3 sn). Kullanıcıların yarısı yönetici, yarısı depo personelidir. 50 ve 100 sanal kullanıcıyla 5'er dakika koşuldu. Sunucu aynı makinede, 4 worker ile `erp_deney2` (Olist) veritabanında çalıştı (bkz. `ortam-yuk.txt`). Ayrıntılar `yuk-ozet.txt`, ham veriler `yuk-50_*.csv` ve `yuk-100_*.csv` dosyalarındadır.
