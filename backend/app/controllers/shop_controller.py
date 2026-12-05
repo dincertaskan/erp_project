@@ -9,6 +9,7 @@ from app.core.routing import SessionReleasingRoute
 from app.models import User, UserRole
 from app.schemas.common import BusinessDateTime, Page, PageParams
 from app.schemas.shop import (
+    AlsoBoughtProduct,
     CartValidateRequest,
     CartValidation,
     CatalogCategory,
@@ -64,6 +65,17 @@ def catalog_product(product_id: int, user: User = Depends(customer_only), db: Se
     """demand_request: müşterinin bu ürün için açık "Stoğa gelince haber ver" talebi (yoksa null)."""
     detail = CatalogService(db).product(product_id)
     return detail.model_copy(update={"demand_request": DemandService(db, user).open_request(product_id)})
+
+
+@catalog_router.get("/products/{product_id}/also-bought", response_model=list[AlsoBoughtProduct])
+def catalog_also_bought(
+    product_id: int,
+    limit: int = Query(4, ge=1, le=12),
+    _: User = Depends(customer_only),
+    db: Session = Depends(get_db),
+):
+    """Ürün sayfasındaki "Bunu alanlar bunları da aldı"; veri yetmezse kategori eşleşmesine düşer (reason)."""
+    return CatalogService(db).also_bought(product_id, limit)
 
 
 @me_router.post("/cart/validate", response_model=CartValidation)
