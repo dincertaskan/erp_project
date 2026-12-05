@@ -49,6 +49,16 @@ class Settings(BaseSettings):
     REGISTER_RATE_WINDOW_MINUTES: int = Field(10, ge=1)
     # Başarısız ve engellenen giriş denetim kayıtları bu kadar gün saklanır; eskileri yeni hatalı denemede silinir.
     AUDIT_LOGIN_FAILED_RETENTION_DAYS: int = Field(90, ge=1)
+    # Dinamik yeniden sipariş noktası (PBI-47). Açıkken kritik stok eşiği elle girilen min_stock yerine
+    # ürünün hesaplanmış reorder_point değeridir; hesaplanmamış ürünlerde min_stock kullanılır.
+    # Eşik "python -m app.reorder_points" ile yeniden hesaplanır.
+    DYNAMIC_REORDER_POINT: bool = False
+    # Tedarik süresi (gün): yeni stok bu kadar günde gelir; eşik bu süredeki talebi karşılamalıdır.
+    REORDER_LEAD_TIME_DAYS: int = Field(7, ge=1, le=90)
+    # Hizmet düzeyi: tedarik süresi boyunca talebin eşiği aşmama olasılığı (talep dağılımının üst kantili).
+    REORDER_SERVICE_LEVEL: float = Field(0.95, gt=0, lt=1)
+    # Talep dağılımı için geriye bakılan gün sayısı.
+    REORDER_HISTORY_DAYS: int = Field(182, ge=14, le=1095)
 
     @field_validator("DATABASE_URL")
     @classmethod

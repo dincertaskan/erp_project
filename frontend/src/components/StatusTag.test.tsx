@@ -9,7 +9,7 @@ describe('status tags', () => {
   });
 
   it('marks products below the minimum stock as critical', () => {
-    render(<StockStatusTag stock={3} minStock={10} />);
+    render(<StockStatusTag stock={3} threshold={10} />);
 
     expect(screen.getByText('Kritik')).toBeInTheDocument();
   });

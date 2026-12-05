@@ -21,7 +21,7 @@ const product: MovementProduct = {
   name: 'Kablosuz Mouse',
   sku: 'ELK-0001',
   stock: 12,
-  min_stock: 10,
+  critical_threshold: 10,
   image_url: null,
 };
 
