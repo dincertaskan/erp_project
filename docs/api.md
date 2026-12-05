@@ -113,6 +113,8 @@ Bu değer gerçek iptal tarihi değil, kaynak veriden türetilen tahmini tarihti
 
 Kargo bilgisi: kargoya verilen siparişte `tracking_number` (5–40 karakter; yalnızca harf, rakam ve tire; baştaki ve sondaki boşluklar silinir) ve isteğe bağlı `carrier` (kargo firması, en fazla 40 karakter, serbest metin) tutulur. Sipariş detayında (`/orders/{order_id}` ve `/me/orders/{order_id}`) bu alanlar ile `estimated_delivery` (`{earliest, latest}`, `YYYY-MM-DD`) döner: kargo tarihinden (`shipped_at`, İstanbul saati) sonraki 1. ve 3. iş günü; Cumartesi ve Pazar sayılmaz, resmi tatiller dikkate alınmaz. `estimated_delivery` yalnızca Kargolandı durumunda doludur. Olist'ten aktarılan ve bu özellikten önce kargolanan siparişlerde `tracking_number` boştur.
 
+**Sipariş kodu** (karar, PBI-10): `SIP-YYYY-NNNNNN`. `YYYY` siparişin oluşturulduğu yıldır (İstanbul saati; 31 Aralık 23:59'da verilen sipariş eski yıla, 1 Ocak 00:00'da verilen yeni yıla yazılır). `NNNNNN` o yıl içindeki sıradır ve **her yıl `000001`'den yeniden başlar**; kod yıl ile birlikte benzersizdir (`SIP-2026-000001` ile `SIP-2027-000001` farklı siparişlerdir). Sayaç `order_code_counters` tablosunda yıl başına bir satırdır ve siparişle aynı işlemde artırılır: eşzamanlı siparişler aynı numarayı alamaz, hata veren sipariş oluşturma numara tüketmez. Bir yılda 999.999'u aşan sıra 7 haneye uzar. Olist'ten aktarılan siparişler kendi `OL-` önekli kodlarını taşır ve bu sayaca dahil değildir.
+
 İş kuyrukları yalnızca uygulamada oluşturulan siparişleri (`source=app`) kapsar: depo personelinin sipariş listesi, durum sayıları ve detay erişimi ile dashboard'daki onay bekleyen sayısı Olist siparişlerini içermez; yönetici listesi ve sayıları tüm siparişleri gösterir.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |

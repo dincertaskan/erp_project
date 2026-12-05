@@ -10,7 +10,7 @@ from app.models.enums import (
     UserRole,
 )
 from app.models.inventory import StockMovement
-from app.models.order import Order, OrderItem, OrderStatusHistory
+from app.models.order import Order, OrderCodeCounter, OrderItem, OrderStatusHistory
 from app.models.stock_count import StockCount, StockCountLine
 from app.models.user import Customer, LoginAttempt, User
 
@@ -22,6 +22,7 @@ __all__ = [
     "DemandRequest",
     "LoginAttempt",
     "Order",
+    "OrderCodeCounter",
     "OrderItem",
     "OrderStatus",
     "OrderStatusHistory",

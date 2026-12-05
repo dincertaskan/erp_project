@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Form, Input, InputNumber, Modal, Segmented, Space, Typography } from 'antd';
+import { Alert, Form, Input, InputNumber, Modal, Segmented, Space, Typography } from 'antd';
 import { useState } from 'react';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { ApiError, api } from '@/api/client';
 import { availableFromDetails, invalidateStock } from '@/api/stock';
 import type { Product, StockMovementResult } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
 import { ProductThumb } from '@/components/ProductThumb';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { formatNumber } from '@/utils/format';
 import { getStockStatus } from '@/utils/labels';
 
@@ -46,10 +47,8 @@ function MovementDialog({
   initialType: ManualMovementType;
 }) {
   const { user } = useAuth();
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<MovementForm>();
-  const [saving, setSaving] = useState(false);
   // Sunucu farklı bir güncel stok bildirirse (başka bir işlem araya girdiyse) önizleme onunla hesaplanır.
   const [currentStock, setCurrentStock] = useState(product.stock);
   const type = Form.useWatch('movement_type', form) ?? initialType;
@@ -66,31 +65,30 @@ function MovementDialog({
         ? 'İşlem sonrası ürün kritik stoka düşecek.'
         : null;
 
-  const onFinish = async (values: MovementForm) => {
-    setSaving(true);
-    try {
-      const { data } = await api.post<StockMovementResult>('/stock/movements', {
-        product_id: product.id,
-        movement_type: values.movement_type,
-        quantity: values.quantity,
-        description: values.description?.trim() || null,
-      });
-      message.success(`Stok güncellendi: ${formatNumber(data.product.stock)} adet`);
+  const save = useApiMutation({
+    mutationFn: async (values: MovementForm) =>
+      (
+        await api.post<StockMovementResult>('/stock/movements', {
+          product_id: product.id,
+          movement_type: values.movement_type,
+          quantity: values.quantity,
+          description: values.description?.trim() || null,
+        })
+      ).data,
+    successMessage: (data) => `Stok güncellendi: ${formatNumber(data.product.stock)} adet`,
+    onSuccess: (data) => {
       invalidateStock(queryClient);
       onSaved?.(data);
       onClose();
-    } catch (err) {
-      if (err instanceof ApiError && err.code === 'INSUFFICIENT_STOCK') {
-        const available = availableFromDetails(err.details);
-        if (available !== undefined) setCurrentStock(available);
-        form.setFields([{ name: 'quantity', errors: [err.message] }]);
-      } else {
-        message.error(errorMessage(err));
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
+    },
+    onError: (err) => {
+      if (!(err instanceof ApiError && err.code === 'INSUFFICIENT_STOCK')) return;
+      const available = availableFromDetails(err.details);
+      if (available !== undefined) setCurrentStock(available);
+      form.setFields([{ name: 'quantity', errors: [err.message] }]);
+      return true;
+    },
+  });
 
   return (
     <Modal
@@ -99,7 +97,7 @@ function MovementDialog({
       width={480}
       okText="Kaydet"
       cancelText="Vazgeç"
-      confirmLoading={saving}
+      confirmLoading={save.isPending}
       onOk={() => form.submit()}
       onCancel={onClose}
       destroyOnHidden
@@ -119,7 +117,7 @@ function MovementDialog({
         form={form}
         layout="vertical"
         requiredMark={false}
-        onFinish={onFinish}
+        onFinish={save.run}
         initialValues={{ movement_type: initialType }}
       >
         <Form.Item name="movement_type" label="İşlem Türü">

@@ -1,11 +1,11 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { App, Button, Popconfirm } from 'antd';
+import { Button, Popconfirm } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toSortParam, useCategories } from '@/api/catalog';
-import { api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
 import type { Page, Product } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
@@ -18,6 +18,7 @@ import { stockStatusLabels } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
 import { ActionLink } from '@/components/ActionLink';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface ProductFilters {
@@ -34,7 +35,6 @@ export function ProductsPage() {
   usePageTitle('Ürünler');
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
-  const { message } = App.useApp();
   const queryClient = useQueryClient();
   const actionRef = useRef<ActionType>(null);
   const { data: categories = [] } = useCategories();
@@ -46,17 +46,17 @@ export function ProductsPage() {
     setModalOpen(true);
   };
 
-  const setStatus = async (product: Product, isActive: boolean) => {
-    try {
-      await api.patch(`/products/${product.id}/status`, { is_active: isActive });
-      message.success(isActive ? 'Ürün aktifleştirildi.' : 'Ürün pasife alındı.');
+  const statusChange = useApiMutation({
+    mutationFn: ({ product, isActive }: { product: Product; isActive: boolean }) =>
+      api.patch(`/products/${product.id}/status`, { is_active: isActive }),
+    successMessage: (_, { isActive }) => (isActive ? 'Ürün aktifleştirildi.' : 'Ürün pasife alındı.'),
+    onSuccess: () => {
       // Pasif ürünler kritik stok sayısına girmez; rozet ve özet yenilenir.
       invalidateStock(queryClient);
       actionRef.current?.reload();
-    } catch (err) {
-      message.error(errorMessage(err));
-    }
-  };
+    },
+  });
+  const setStatus = (product: Product, isActive: boolean) => statusChange.run({ product, isActive });
 
   const columns: ProColumns<Product>[] = [
     {
