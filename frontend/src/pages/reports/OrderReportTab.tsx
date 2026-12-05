@@ -9,6 +9,7 @@ import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, type OrderStatus } from '@/utils/labels';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
 import { ReportError } from './ReportError';
+import { queryKeys } from '@/api/queryKeys';
 
 interface OrderRow {
   id: number;
@@ -46,7 +47,7 @@ export function OrderReportTab() {
   const params = { ...rangeParams(applied.range), status: applied.statuses.length ? applied.statuses : undefined };
 
   const report = useQuery({
-    queryKey: ['reports', 'orders', params, page],
+    queryKey: queryKeys.reports.orders(params, page),
     queryFn: async () =>
       (
         await api.get<OrderReport>('/reports/orders', {

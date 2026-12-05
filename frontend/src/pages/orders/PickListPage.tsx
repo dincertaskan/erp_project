@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { ArrowLeftOutlined, PrinterOutlined, SendOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Result, Space, Spin, Typography } from 'antd';
@@ -27,7 +28,7 @@ export function PickListPage() {
   const tooMany = ids.length > MAX_BULK_ORDERS;
 
   const query = useQuery({
-    queryKey: ['orders', 'pick-list', ids],
+    queryKey: queryKeys.orders.pickList(ids),
     queryFn: async () => (await api.post<PickList>('/orders/pick-list', { order_ids: ids })).data,
     enabled: ids.length > 0 && !tooMany,
     retry: false,
@@ -40,7 +41,7 @@ export function PickListPage() {
     successMessage: (data) => `${formatNumber(data.shipped.length)} sipariş kargoya verildi.`,
     onSuccess: () => {
       navigate('/orders?status=shipped');
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     },
   });
   const ship = async (shipments: BulkShipment[]) => {

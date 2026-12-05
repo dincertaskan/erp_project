@@ -1,57 +1,18 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Breadcrumb,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Result,
-  Row,
-  Space,
-  Spin,
-  Steps,
-  Table,
-  Typography,
-} from 'antd';
+import { Alert, Breadcrumb, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import type { MyOrderDetail, MyOrderItem } from '@/api/shop';
 import { ShipmentInfo } from '@/components/ShipmentInfo';
 import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
-import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
+import { formatCurrency, formatNumber } from '@/utils/format';
+import { paymentMethodLabels } from '@/utils/labels';
 import { MyOrderCancelButton } from './MyOrderCancelButton';
-
-const FLOW: OrderStatus[] = ['pending', 'preparing', 'shipped', 'completed'];
-
-/** Müşteriye yalnızca durum ve tarih gösterilir; işlemi yapan personel adı gösterilmez. */
-function timeline(order: MyOrderDetail) {
-  const at = (status: OrderStatus) => order.timeline.find((step) => step.status === status)?.at;
-  if (order.status === 'cancelled') {
-    return [
-      ...FLOW.filter((status) => at(status)).map((status) => ({
-        title: orderStatusLabels[status],
-        description: formatDateTime(at(status)),
-        status: 'finish' as const,
-      })),
-      { title: 'İptal', description: formatDateTime(at('cancelled')), status: 'error' as const },
-    ];
-  }
-  const current = FLOW.indexOf(order.status);
-  return FLOW.map((status, index) => ({
-    title: orderStatusLabels[status],
-    description: at(status) ? formatDateTime(at(status)) : undefined,
-    status:
-      index < current || order.status === 'completed'
-        ? ('finish' as const)
-        : index === current
-          ? ('process' as const)
-          : ('wait' as const),
-  }));
-}
+import { DetailState } from '@/components/DetailState';
+import { OrderTimeline } from '@/components/OrderTimeline';
+import { queryKeys } from '@/api/queryKeys';
 
 /** E-35 Sipariş Detayı (müşteri); ?new=1 ile gelindiyse E-33 "Siparişiniz alındı" şeridi gösterilir. */
 export function MyOrderDetailPage() {
@@ -59,7 +20,7 @@ export function MyOrderDetailPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const queryKey = ['me', 'orders', 'detail', id];
+  const queryKey = queryKeys.me.orders.detail(id);
   // Şerit yalnızca ilk açılışta gösterilir; ?new=1 adresten silinir, yenileme ya da geri dönüşte tekrar çıkmaz.
   const [justPlaced] = useState(() => params.get('new') === '1');
   usePageTitle('Sipariş Detayı');
@@ -87,30 +48,18 @@ export function MyOrderDetailPage() {
     queryFn: async () => (await api.get<MyOrderDetail>(`/me/orders/${id}`)).data,
   });
 
-  if (isPending) {
+  if (isPending || error) {
     return (
-      <div style={{ textAlign: 'center', padding: 64 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-  if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
-    return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Sipariş bulunamadı' : 'Sipariş yüklenemedi'}
-        subTitle={notFound ? undefined : errorMessage(error)}
-        extra={
-          <Space>
-            {notFound ? null : (
-              <Button type="primary" onClick={() => void refetch()} loading={isFetching}>
-                Tekrar Dene
-              </Button>
-            )}
-            <Button onClick={() => navigate('/shop/orders')}>Siparişlerime Dön</Button>
-          </Space>
-        }
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Sipariş bulunamadı"
+        errorTitle="Sipariş yüklenemedi"
+        backLabel="Siparişlerime Dön"
+        onBack={() => navigate('/shop/orders')}
+        onRetry={() => void refetch()}
+        isFetching={isFetching}
+        compact
       />
     );
   }
@@ -147,7 +96,7 @@ export function MyOrderDetailPage() {
       </Space>
 
       <Card>
-        <Steps size="small" items={timeline(order)} />
+        <OrderTimeline status={order.status} entries={order.timeline} />
       </Card>
 
       <Row gutter={[16, 16]}>

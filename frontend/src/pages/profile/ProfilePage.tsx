@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Avatar, Button, Card, Col, Descriptions, Form, Input, Row, Space, Typography } from 'antd';
@@ -5,7 +6,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { CurrentUser } from '@/api/types';
-import { ME_QUERY_KEY } from '@/auth/context';
 import { useAuth } from '@/auth/useAuth';
 import { RoleTag } from '@/components/StatusTag';
 import { colors } from '@/theme';
@@ -36,7 +36,7 @@ export function ProfilePage() {
     mutationFn: async (payload: Partial<Record<keyof ProfileForm, string | null>>) =>
       (await api.patch<CurrentUser>('/auth/me', payload)).data,
     successMessage: 'Bilgileriniz kaydedildi.',
-    onSuccess: (data) => queryClient.setQueryData(ME_QUERY_KEY, data),
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.auth.me, data),
     form,
     showError: setError,
   });

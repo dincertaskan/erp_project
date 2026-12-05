@@ -1,13 +1,12 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type { StockSummary } from './types';
-
-export const STOCK_KEY = ['stock'] as const;
+import { queryKeys } from './queryKeys';
 
 /** Menü rozeti ve özet şeridi; stok değişince birlikte yenilenir */
 export function useCriticalCount(enabled = true) {
   return useQuery({
-    queryKey: [...STOCK_KEY, 'critical-count'],
+    queryKey: queryKeys.stock.criticalCount(),
     queryFn: async () => (await api.get<{ count: number }>('/stock/critical/count')).data.count,
     enabled,
     staleTime: 30 * 1000,
@@ -19,7 +18,7 @@ export function useCriticalCount(enabled = true) {
 
 export function useStockSummary() {
   return useQuery({
-    queryKey: [...STOCK_KEY, 'summary'],
+    queryKey: queryKeys.stock.summary(),
     queryFn: async () => (await api.get<StockSummary>('/stock/summary')).data,
     staleTime: 30 * 1000,
   });
@@ -27,8 +26,12 @@ export function useStockSummary() {
 
 /** Stok değiştiren her işlemden sonra: özet, rozet ve ürün detayları yenilenir */
 export function invalidateStock(queryClient: QueryClient) {
-  void queryClient.invalidateQueries({ queryKey: STOCK_KEY });
-  void queryClient.invalidateQueries({ queryKey: ['products'] });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.stock.all,
+  });
+  void queryClient.invalidateQueries({
+    queryKey: queryKeys.products.all,
+  });
 }
 
 /** 409 INSUFFICIENT_STOCK ayrıntısındaki güncel stok; beklenen biçimde değilse undefined */

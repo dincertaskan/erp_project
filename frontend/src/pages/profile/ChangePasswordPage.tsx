@@ -5,11 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, tokenStorage } from '@/api/client';
 import type { TokenResponse } from '@/api/types';
-import { ME_QUERY_KEY } from '@/auth/context';
 import { PasswordStrength } from '@/components/PasswordStrength';
 import { confirmRules, passwordRules } from '@/utils/password';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { queryKeys } from '@/api/queryKeys';
 
 interface PasswordForm {
   current_password: string;
@@ -33,7 +33,7 @@ export function ChangePasswordPage() {
     onSuccess: (data) => {
       // Şifre değişince sunucu tüm eski token'ları geçersiz kılar; bu oturum yanıttaki yeni token'la sürer.
       tokenStorage.set(data.access_token);
-      queryClient.setQueryData(ME_QUERY_KEY, data.user);
+      queryClient.setQueryData(queryKeys.auth.me, data.user);
       form.resetFields();
     },
     form,

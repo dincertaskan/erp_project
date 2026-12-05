@@ -1,32 +1,20 @@
 import { DeleteOutlined, QuestionCircleOutlined, SaveOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Descriptions,
-  InputNumber,
-  Result,
-  Select,
-  Space,
-  Table,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Alert, App, Button, Card, Descriptions, InputNumber, Select, Space, Table, Tooltip, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
-import { MAX_COUNTED_QTY, stockCountKey, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
+import { MAX_COUNTED_QTY, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
 import type { Page, Product } from '@/api/types';
-import { FullPageSpinner } from '@/auth/guards';
 import { StockCountStatusTag } from '@/components/StatusTag';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import { DetailState } from '@/components/DetailState';
+import { queryKeys } from '@/api/queryKeys';
 
 /** Fark: fazla "+3" yeşil, eksik "−4" kırmızı, eşit "0" */
 export function DifferenceText({ value }: { value: number }) {
@@ -43,7 +31,7 @@ function useProductSearch() {
   const [term, setTerm] = useState<string | null>(null);
   const debounced = useDebouncedValue(term, 300);
   const query = useQuery({
-    queryKey: ['stock-count-products', debounced],
+    queryKey: queryKeys.stockCounts.products(debounced),
     queryFn: async () =>
       (
         await api.get<Page<Product>>('/products', {
@@ -85,7 +73,7 @@ export function StockCountDetailPage() {
   const navigate = useNavigate();
   const { modal } = App.useApp();
   const queryClient = useQueryClient();
-  const queryKey = stockCountKey(id);
+  const queryKey = queryKeys.stockCounts.detail(id);
   const { products, loading, search } = useProductSearch();
   const [productId, setProductId] = useState<number>();
   const [quantity, setQuantity] = useState<number | null>(null);
@@ -126,14 +114,14 @@ export function StockCountDetailPage() {
 
   usePageTitle(count ? `Sayım #${count.id}` : 'Stok Sayımı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !count) {
-    const status = error instanceof ApiError ? error.status : 0;
+  if (isPending || error || !count) {
     return (
-      <Result
-        status={status === 404 ? '404' : 'error'}
-        title={status === 404 ? 'Sayım bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/stock/counts')}>Sayımlara Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Sayım bulunamadı"
+        backLabel="Sayımlara Dön"
+        onBack={() => navigate('/stock/counts')}
       />
     );
   }
