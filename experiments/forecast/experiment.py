@@ -1,4 +1,4 @@
-﻿"""PBI-42: Talep tahmini deneyi (Referanslar, LightGBM Kantil, Chronos-2 Zero-Shot)."""
+"""PBI-42: Talep tahmini deneyi (Referanslar, LightGBM Kantil, Chronos-2 Zero-Shot)."""
 
 from __future__ import annotations
 
