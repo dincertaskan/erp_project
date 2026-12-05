@@ -10,7 +10,15 @@ from decimal import Decimal
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from app.models import Category, Order, OrderItem, OrderStatus, Product
+from app.models import (
+    Category,
+    CategoryAssociation,
+    Order,
+    OrderItem,
+    OrderStatus,
+    Product,
+    ProductAssociation,
+)
 from app.repositories.search import contains_pattern
 from app.schemas.shop import CatalogSort
 
@@ -92,14 +100,70 @@ class ShopCatalogRepository:
             self.db.scalars(self._visible().options(joinedload(Product.category)).where(Product.id.in_(product_ids)))
         )
 
-    def related(self, product: Product, limit: int) -> list[Product]:
+    def _suggestable(self, exclude_ids: Collection[int]) -> Select:
+        """Öneri olarak gösterilebilecek ürünler: görünür, stokta ve listede olmayan."""
+        query = self._visible().options(joinedload(Product.category)).where(Product.stock > 0)
+        if exclude_ids:
+            query = query.where(Product.id.not_in(exclude_ids))
+        return query
+
+    def related(self, product: Product, limit: int, exclude_ids: Collection[int] = ()) -> list[Product]:
         """Aynı kategorideki stokta olan diğer ürünler."""
         return list(
             self.db.scalars(
-                self._visible()
-                .options(joinedload(Product.category))
-                .where(Product.category_id == product.category_id, Product.id != product.id, Product.stock > 0)
+                self._suggestable([product.id, *exclude_ids])
+                .where(Product.category_id == product.category_id)
                 .order_by(Product.name)
+                .limit(limit)
+            ).all()
+        )
+
+    def bought_together(self, product_id: int, limit: int, exclude_ids: Collection[int] = ()) -> list[Product]:
+        """Ürün düzeyi kurallardaki önerilebilir ürünler.
+
+        "Bunu alanlar bunu da aldı" oranı (confidence) önce gelir; lift tek tük birlikte satılmış nadir ürünleri
+        öne çıkarırdı (iki kez satılmış iki ürünün lift'i on binlerdedir).
+        """
+        return list(
+            self.db.scalars(
+                self._suggestable([product_id, *exclude_ids])
+                .join(ProductAssociation, ProductAssociation.related_product_id == Product.id)
+                .where(ProductAssociation.product_id == product_id)
+                .order_by(
+                    ProductAssociation.confidence.desc(),
+                    ProductAssociation.lift.desc(),
+                    ProductAssociation.pair_count.desc(),
+                    Product.id,
+                )
+                .limit(limit)
+            ).all()
+        )
+
+    def associated_categories(self, category_id: int, limit: int) -> list[int]:
+        """Bu kategoriyle birlikte alınan kategoriler; en yüksek lift önce."""
+        return list(
+            self.db.scalars(
+                select(CategoryAssociation.related_category_id)
+                .where(CategoryAssociation.category_id == category_id)
+                .order_by(CategoryAssociation.lift.desc(), CategoryAssociation.related_category_id)
+                .limit(limit)
+            ).all()
+        )
+
+    def popular_in_category(self, category_id: int, limit: int, exclude_ids: Collection[int] = ()) -> list[Product]:
+        """Kategorinin en çok siparişe giren önerilebilir ürünleri (iptal edilen siparişler sayılmaz)."""
+        orders = (
+            select(func.count(OrderItem.id))
+            .join(Order, Order.id == OrderItem.order_id)
+            .where(OrderItem.product_id == Product.id, Order.status != OrderStatus.CANCELLED)
+            .correlate(Product)
+            .scalar_subquery()
+        )
+        return list(
+            self.db.scalars(
+                self._suggestable(exclude_ids)
+                .where(Product.category_id == category_id)
+                .order_by(orders.desc(), Product.name, Product.id)
                 .limit(limit)
             ).all()
         )

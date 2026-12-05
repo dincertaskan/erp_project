@@ -176,6 +176,7 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | GET | `/catalog/categories` | Müşteri | İçinde satışta ürün bulunan aktif kategoriler | |
 | GET | `/catalog/products` | Müşteri | Katalog (sayfalı; `search`, `category_id`, `min_price`, `max_price`, `in_stock`, `sort`); maliyet dönmez | |
 | GET | `/catalog/products/{product_id}` | Müşteri | Ürün detayı | `PRODUCT_UNAVAILABLE` (404) |
+| GET | `/catalog/products/{product_id}/also-bought` | Müşteri | "Bunu alanlar bunları da aldı": en fazla `limit` (1–12, varsayılan 4) görünür ve stokta ürün; her biri `reason` ile (`birlikte_alinan`: ürün düzeyi birliktelik kuralı, `kategori`: birlikte alınan kategori ya da aynı kategori). Sıra: kurallar (confidence, lift) → birlikte alınan kategorilerin en çok satanları → aynı kategori | `PRODUCT_UNAVAILABLE` (404) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |

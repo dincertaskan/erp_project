@@ -11,6 +11,7 @@ from app.models import AuditEvent, Customer, Order, OrderItem, OrderStatus, Orde
 from app.repositories.shop_repository import CustomerOrderRepository, MyOrderFilters, ShopCatalogRepository
 from app.schemas.common import PageParams
 from app.schemas.shop import (
+    AlsoBoughtProduct,
     CartIssue,
     CartIssueType,
     CartLine,
@@ -26,6 +27,7 @@ from app.schemas.shop import (
     MyStatusStep,
     ShopOrderRequest,
     StatusGroup,
+    SuggestionReason,
     availability,
 )
 from app.services import audit, customer_stats
@@ -40,6 +42,9 @@ STATUS_GROUPS = {
 
 PREVIEW_ITEMS = 3
 RELATED_PRODUCTS = 4
+ALSO_BOUGHT_PRODUCTS = 4
+# Ürün kuralı yetmediğinde bakılan en fazla birlikte alınan kategori sayısı
+ASSOCIATED_CATEGORIES = 3
 
 
 def catalog_product(product: Product) -> CatalogProduct:
@@ -111,10 +116,42 @@ class CatalogService:
             max_price=result.max_price,
         )
 
-    def product(self, product_id: int) -> CatalogProductDetail:
+    def _visible_product(self, product_id: int) -> Product:
         product = self.catalog.get(product_id)
         if product is None:
             raise NotFoundError("Bu ürün artık satışta değil.", code="PRODUCT_UNAVAILABLE")
+        return product
+
+    def also_bought(self, product_id: int, limit: int = ALSO_BOUGHT_PRODUCTS) -> list[AlsoBoughtProduct]:
+        """Ürün sayfasındaki "Bunu alanlar bunları da aldı" önerileri (PBI-55).
+
+        Yalnızca görünür ve stokta olan ürünler önerilir, ürünün kendisi hiçbir zaman. Sıra:
+        1) ürün düzeyi kurallar (confidence, sonra lift),
+        2) birlikte alınan kategorilerin (lift'e göre) en çok siparişe giren ürünleri,
+        3) aynı kategoriden ürünler (ürün sayfasındaki "related" listesiyle aynı sorgu).
+        Olist siparişlerinin çoğu tek ürünlü olduğundan çoğu üründe 2. ve 3. adım devreye girer.
+        """
+        product = self._visible_product(product_id)
+        picked: list[AlsoBoughtProduct] = []
+        seen = {product.id}
+
+        def add(products: Sequence[Product], reason: SuggestionReason) -> None:
+            for p in products:
+                if p.id not in seen and len(picked) < limit:
+                    seen.add(p.id)
+                    picked.append(AlsoBoughtProduct(**catalog_product(p).model_dump(), reason=reason))
+
+        add(self.catalog.bought_together(product.id, limit), SuggestionReason.BOUGHT_TOGETHER)
+        for category_id in self.catalog.associated_categories(product.category_id, ASSOCIATED_CATEGORIES):
+            if len(picked) == limit:
+                break
+            add(self.catalog.popular_in_category(category_id, limit - len(picked), seen), SuggestionReason.CATEGORY)
+        if len(picked) < limit:
+            add(self.catalog.related(product, limit - len(picked), seen), SuggestionReason.CATEGORY)
+        return picked
+
+    def product(self, product_id: int) -> CatalogProductDetail:
+        product = self._visible_product(product_id)
         related = self.catalog.related(product, RELATED_PRODUCTS)
         return CatalogProductDetail(
             **catalog_product(product).model_dump(), related=[catalog_product(p) for p in related]

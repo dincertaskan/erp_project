@@ -42,4 +42,8 @@ describe('queryKeys', () => {
   it('preserves catalog product invalidation prefix', () => {
     expect(queryKeys.catalog.product('3').slice(0, 2)).toEqual(queryKeys.catalog.productPrefix);
   });
+
+  it('nests also-bought suggestions under their product', () => {
+    expect(queryKeys.catalog.alsoBought('3').slice(0, 3)).toEqual(queryKeys.catalog.product('3'));
+  });
 });
