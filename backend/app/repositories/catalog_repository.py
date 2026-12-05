@@ -55,7 +55,11 @@ class ProductRepository:
         self.db = db
 
     def get(self, product_id: int) -> Product | None:
-        return self.db.scalar(select(Product).options(joinedload(Product.category)).where(Product.id == product_id))
+        return self.db.scalar(
+            select(Product)
+            .options(joinedload(Product.category), joinedload(Product.supplier))
+            .where(Product.id == product_id)
+        )
 
     def get_by_sku(self, sku: str) -> Product | None:
         return self.db.scalar(select(Product).where(Product.sku == sku))
@@ -90,7 +94,10 @@ class ProductRepository:
         column = getattr(Product, sort.value)
         order = column.desc() if descending else column.asc()
         products = self.db.scalars(
-            query.options(joinedload(Product.category)).order_by(order, Product.id).offset(offset).limit(limit)
+            query.options(joinedload(Product.category), joinedload(Product.supplier))
+            .order_by(order, Product.id)
+            .offset(offset)
+            .limit(limit)
         ).all()
         return list(products), total
 

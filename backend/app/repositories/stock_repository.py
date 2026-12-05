@@ -79,7 +79,10 @@ class StockRepository:
         # En kritik önce: stok / eşik oranı küçük olan üstte (eşik > stock > 0 olduğundan sıfıra bölünmez).
         ratio = cast(Product.stock, Float) / critical_threshold()
         products = self.db.scalars(
-            query.options(joinedload(Product.category)).order_by(ratio, Product.name).offset(offset).limit(limit)
+            query.options(joinedload(Product.category), joinedload(Product.supplier))
+            .order_by(ratio, Product.name)
+            .offset(offset)
+            .limit(limit)
         ).all()
         return list(products), total
 

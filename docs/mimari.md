@@ -162,6 +162,12 @@ erDiagram
     users |o--o{ orders : "oluşturan"
     users |o--o{ order_status_history : "değiştiren"
     users |o--o{ audit_logs : "yapan"
+    suppliers |o--o{ products : "varsayılan tedarikçi"
+    suppliers ||--o{ purchase_orders : "sipariş verilir"
+    purchase_orders ||--|{ purchase_order_lines : "satırlar"
+    products ||--o{ purchase_order_lines : "satın alınır"
+    purchase_orders ||--o{ purchase_order_status_history : "durum geçmişi"
+    purchase_orders |o--o{ stock_movements : "teslim alma"
 
     users {
         int id PK
@@ -197,6 +203,8 @@ erDiagram
         int stock
         int min_stock
         int reorder_point
+        int supplier_id FK
+        int lead_time_days
         int version
         enum source "app, olist"
     }
@@ -205,6 +213,7 @@ erDiagram
         int product_id FK
         int user_id FK
         int order_id FK
+        int purchase_order_id FK
         enum movement_type
         int quantity
         int previous_stock
@@ -247,6 +256,42 @@ erDiagram
         jsonb new_value
         string ip_address
     }
+    suppliers {
+        int id PK
+        string name UK
+        string contact_name
+        string phone
+        string email
+        bool is_active
+    }
+    purchase_orders {
+        int id PK
+        string code UK
+        int supplier_id FK
+        enum status
+        date order_date
+        date expected_date
+        int created_by_id FK
+        datetime sent_at
+        datetime received_at
+        datetime cancelled_at
+    }
+    purchase_order_lines {
+        int id PK
+        int purchase_order_id FK
+        int product_id FK
+        int quantity
+        decimal unit_cost
+        int received_qty
+    }
+    purchase_order_status_history {
+        int id PK
+        int purchase_order_id FK
+        enum from_status
+        enum to_status
+        int changed_by_id FK
+        datetime changed_at
+    }
     login_attempts {
         bigint id PK
         string email
@@ -258,7 +303,9 @@ erDiagram
 - **users / customers:** giriş yapan herkes `users` tablosundadır; rol `admin`, `warehouse` ya da `customer` olur. `customers` iş kaydıdır; müşteri hesabı olan kayıt `user_id` ile kullanıcıya bağlanır, yöneticinin eklediği müşterinin hesabı olmayabilir. Davet kodu özet olarak (`invite_code_digest`) ve son geçerlilik zamanıyla saklanır.
 - **token_version:** çıkışta ve şifre değişikliğinde artırılır; eski token'lar geçersiz olur.
 - **products.version:** iyimser stok stratejisinde sürüm kontrolü için kullanılır.
-- **stock_movements:** her stok değişikliğinin değiştirilemez kaydı; türler `in`, `out`, `order_out`, `cancel_return`, `count_in`, `count_out` (sayım düzeltmesi).
+- **stock_movements:** her stok değişikliğinin değiştirilemez kaydı; türler `in`, `out`, `order_out`, `cancel_return`, `count_in`, `count_out` (sayım düzeltmesi), `purchase_in` (satın alma teslimi; `purchase_order_id` ile siparişe bağlı).
+- **suppliers / products.supplier_id / products.lead_time_days:** tedarikçi kartları ve ürünün varsayılan tedarikçisi ile tedarik süresi (PBI-48). Ürün başına tek tedarikçi tutulur (ayrı ürün–tedarikçi tablosu yok); tedarik süresi bu yüzden üründedir. Tedarikçi silinmez, pasife alınır.
+- **purchase_orders / purchase_order_lines / purchase_order_status_history:** satın alma siparişleri (`draft` → `ordered` → `partially_received` → `received`, ya da `cancelled`), satırlar (miktar, birim maliyet, teslim alınan miktar; `received_qty ≤ quantity` kısıtı) ve kimin ne zaman durum değiştirdiği. Kodlar yıllık `purchase_order_code_counters` sayacından gelir (`SAT-YYYY-NNNNNN`). Teslim alma stok defterinden (`stock_ledger.apply_movement`) geçer; sipariş satırı kilitlenerek aynı miktarın iki kez stoğa girmesi engellenir.
 - **stock_counts / stock_count_lines:** stok sayımı oturumları ve ürün başına sayılan miktar; tamamlanınca satıra o anki sistem stoğu, Hazırlanıyor durumundaki siparişlerdeki miktar (`reserved_qty`; stoğu düşülmüş ama hâlâ rafta), fark (sayılan − stok − reserved) ve yazılan hareket (`movement_id`) kaydedilir.
 - **orders.status:** `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Fiyat sipariş anında `order_items.unit_price` alanına kopyalanır.
 - **audit_logs:** yönetim işlemlerinin ve başarısız girişlerin kaydı (İşlem Geçmişi sayfası). Önceki ve yeni değer JSON olarak saklanır; kullanıcı silinirse `actor_id` boşalır.

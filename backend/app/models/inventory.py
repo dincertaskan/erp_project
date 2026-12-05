@@ -24,12 +24,14 @@ class StockMovement(Base):
         Index("ix_stock_movements_created_at", "created_at"),
         Index("ix_stock_movements_order_id", "order_id"),
         Index("ix_stock_movements_user_id", "user_id"),
+        Index("ix_stock_movements_purchase_order_id", "purchase_order_id"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id", ondelete="RESTRICT"))
+    purchase_order_id: Mapped[int | None] = mapped_column(ForeignKey("purchase_orders.id", ondelete="RESTRICT"))
     movement_type: Mapped[StockMovementType] = mapped_column(pg_enum(StockMovementType, "stock_movement_type"))
     quantity: Mapped[int] = mapped_column(Integer)
     previous_stock: Mapped[int] = mapped_column(Integer)

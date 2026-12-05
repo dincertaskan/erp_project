@@ -30,12 +30,25 @@ class StockMovementType(enum.StrEnum):
     CANCEL_RETURN = "cancel_return"  # Hazırlanıyor durumundaki siparişin iptalinde iade
     COUNT_IN = "count_in"  # Sayım düzeltmesi: sayılan stok sistemdekinden fazla
     COUNT_OUT = "count_out"  # Sayım düzeltmesi: sayılan stok sistemdekinden az
+    PURCHASE_IN = "purchase_in"  # Satın alma siparişinin teslim alınması
 
 
 class StockCountStatus(enum.StrEnum):
     DRAFT = "draft"  # Sayılıyor
     COMPLETED = "completed"  # Tamamlandı, farklar stoğa yazıldı
     CANCELLED = "cancelled"  # İptal, stoğa dokunulmadı
+
+
+class PurchaseOrderStatus(enum.StrEnum):
+    DRAFT = "draft"  # Taslak
+    ORDERED = "ordered"  # Sipariş verildi (tedarikçiye gönderildi)
+    PARTIALLY_RECEIVED = "partially_received"  # Kısmen teslim alındı
+    RECEIVED = "received"  # Teslim alındı
+    CANCELLED = "cancelled"  # İptal
+
+
+# Teslim beklenen (stoğa girmesi gereken miktarı kalan) satın alma siparişleri
+OPEN_PURCHASE_ORDER_STATUSES = (PurchaseOrderStatus.ORDERED, PurchaseOrderStatus.PARTIALLY_RECEIVED)
 
 
 class RecordSource(enum.StrEnum):

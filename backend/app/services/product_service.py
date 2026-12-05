@@ -4,9 +4,10 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ConflictError, NotFoundError
-from app.models import AuditEvent, Category, Product, StockMovementType, User, UserRole
+from app.models import AuditEvent, Category, Product, StockMovementType, Supplier, User, UserRole
 from app.repositories.catalog_repository import CategoryRepository, ProductRepository
 from app.repositories.demand_repository import DemandRepository
+from app.repositories.purchasing_repository import SupplierRepository
 from app.repositories.stock_repository import StockRepository
 from app.schemas.catalog import (
     MovementOut,
@@ -44,6 +45,8 @@ def product_fields(product: Product) -> dict:
         "reorder_point": product.reorder_point,
         "critical_threshold": critical_threshold(product),
         "stock_status": stock_status(product.stock, critical_threshold(product)),
+        "supplier": product.supplier,
+        "lead_time_days": product.lead_time_days,
         "image_url": product.image_url,
         "is_active": product.is_active,
         "created_at": product.created_at,
@@ -131,6 +134,25 @@ class ProductService:
             )
         return category
 
+    def _supplier_for(self, supplier_id: int | None, current: Product | None = None) -> Supplier | None:
+        if supplier_id is None:
+            return None
+        supplier = SupplierRepository(self.db).get(supplier_id)
+        if supplier is None:
+            raise AppError(
+                "Tedarikçi bulunamadı.",
+                code="SUPPLIER_NOT_FOUND",
+                details=[{"field": "supplier_id", "message": "Tedarikçi bulunamadı."}],
+            )
+        # Kategoride olduğu gibi: mevcut (sonradan pasife alınmış) tedarikçi korunabilir, yeni atama aktif olmalı.
+        if not supplier.is_active and (current is None or current.supplier_id != supplier.id):
+            raise AppError(
+                "Pasif bir tedarikçi atanamaz.",
+                code="SUPPLIER_INACTIVE",
+                details=[{"field": "supplier_id", "message": "Pasif bir tedarikçi atanamaz."}],
+            )
+        return supplier
+
     def _ensure_sku_free(self, sku: str, current_id: int | None = None) -> None:
         existing = self.products.get_by_sku(sku)
         if existing is not None and existing.id != current_id:
@@ -143,6 +165,7 @@ class ProductService:
 
     def create(self, actor: User, data: ProductCreateRequest) -> ProductOut:
         category = self._category_for(data.category_id)
+        supplier = self._supplier_for(data.supplier_id)
         sku = data.sku or self.suggest_sku(category.id)
         self._ensure_sku_free(sku)
 
@@ -155,6 +178,8 @@ class ProductService:
             cost_price=data.cost_price,
             stock=0,
             min_stock=data.min_stock,
+            supplier=supplier,
+            lead_time_days=data.lead_time_days,
             image_url=data.image_url,
             is_active=data.is_active,
         )
@@ -169,6 +194,7 @@ class ProductService:
     def update(self, actor: User, product_id: int, data: ProductUpdateRequest) -> ProductOut:
         product = self._get(product_id)
         category = self._category_for(data.category_id, product)
+        supplier = self._supplier_for(data.supplier_id, product)
         self._ensure_sku_free(data.sku, product.id)
 
         old_prices = {"sale_price": product.sale_price, "cost_price": product.cost_price}
@@ -194,6 +220,8 @@ class ProductService:
         product.sale_price = data.sale_price
         product.cost_price = data.cost_price
         product.min_stock = data.min_stock
+        product.supplier = supplier
+        product.lead_time_days = data.lead_time_days
         product.image_url = data.image_url
         product.is_active = data.is_active
         self.db.commit()

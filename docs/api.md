@@ -70,10 +70,10 @@ Tüm hatalar aynı gövdeyle döner:
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | GET | `/products` | Personel | Ürün listesi (sayfalı; `search`, `category_id`, `stock_status`, `is_active`, `sort`). `stock_status`: `out_of_stock` (stok = 0), `critical` (0 < stok < eşik), `sufficient` (stok ≥ eşik); eşik ürünün `critical_threshold` alanıdır (bkz. `/stock/critical`). Depo personeli yanıtında `cost_price` yoktur | `INVALID_SORT` (400) |
-| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir ve stok geçmişine "Başlangıç stoğu" açıklamalı giriş hareketi olarak yazılır) | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE` (400) |
+| POST | `/products` | Yönetici | Ürün ekler (başlangıç stoğu yalnızca burada girilir ve stok geçmişine "Başlangıç stoğu" açıklamalı giriş hareketi olarak yazılır). İsteğe bağlı `supplier_id` (varsayılan tedarikçi) ve `lead_time_days` (tedarik süresi, 0–365 gün); yanıtta `supplier` (`id`, `name`) ve `lead_time_days` döner | `SKU_TAKEN` (409), `CATEGORY_NOT_FOUND`, `CATEGORY_INACTIVE`, `SUPPLIER_NOT_FOUND`, `SUPPLIER_INACTIVE` (400) |
 | GET | `/products/next-sku` | Yönetici | Seçilen kategori için SKU önerir | |
 | GET | `/products/{product_id}` | Personel | Ürün detayı | `NOT_FOUND` (404) |
-| PUT | `/products/{product_id}` | Yönetici | Ürünü günceller | `SKU_TAKEN` (409), `CATEGORY_INACTIVE` (400) |
+| PUT | `/products/{product_id}` | Yönetici | Ürünü günceller. Ürünün mevcut tedarikçisi sonradan pasife alınmışsa korunabilir; yeni atama aktif tedarikçiye yapılır | `SKU_TAKEN` (409), `CATEGORY_INACTIVE`, `SUPPLIER_INACTIVE` (400) |
 | PATCH | `/products/{product_id}/status` | Yönetici | Ürünü aktif ya da pasif yapar | |
 | GET | `/products/{product_id}/movements` | Personel | Ürünün stok hareketleri (sayfalı; `type`, `from`, `to`) | |
 
@@ -89,7 +89,7 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/stock/anomalies` | Yönetici | Şüpheli stok çıkışları, skoru yüksek olan önce (sayfalı; `from`, `to`, `product_id`, `min_score`, `only_anomalies`). Tarih verilmezse son 30 gün taranır; aralık en fazla 1 yıl | `INVALID_RANGE` (400) |
 | GET | `/stock/anomalies/benchmark` | Yönetici | Yapay hata eklenmiş sentetik veride yakalama raporu (`seed`); veritabanını kullanmaz | |
 
-Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği).
+Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği), `purchase_in` (Satın Alma Girişi). Stok raporunda `in`, `cancel_return`, `count_in` ve `purchase_in` giriş, diğerleri çıkış sayılır.
 
 Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`) verilir; sayım farkları `count_out` hareketi olarak girer. Miktar sinyali, aynı ürünün o hareketten önceki en fazla 60 çıkışına göre hesaplanan robust z-skorudur (medyan/MAD); hareketin kendisi ve sonraki hareketler taban çizgisine girmez, ürünün 5'ten az önceki çıkışı varsa miktar sinyali üretilmez. En az 10 adetlik elle ya da sayım çıkışı önceki stoğun %70'ini ya da fazlasını götürüyorsa `high_stock_depletion` sayılır (sipariş çıkışında ayrıca z ≥ 2 gerekir). Saat sinyali İstanbul saatine göredir: 08:00–20:00 dışı `off_hours`, sipariş çıkışında daha düşük ağırlıklıdır. İki sinyal `1 − (1 − miktar)(1 − saat)` ile birleşir; skor ≥ 0,5 anomali sayılır. Yanıtta `score`, `quantity_score`, `time_score`, `z_score`, `local_hour` ve nedenler (`reasons`) döner.
 
@@ -106,6 +106,35 @@ Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İp
 | DELETE | `/stock/counts/{count_id}/lines/{product_id}` | Personel | Ürünü açık sayımdan çıkarır | `STOCK_COUNT_CLOSED` (409) |
 | POST | `/stock/counts/{count_id}/complete` | Personel | Farkları stoğa işler ve sayımı kapatır | `STOCK_COUNT_EMPTY` (400), `STOCK_COUNT_BELOW_RESERVED` (409), `STOCK_COUNT_CLOSED` (409), `STOCK_CONFLICT` (409) |
 | POST | `/stock/counts/{count_id}/cancel` | Personel | Açık sayımı stoğa dokunmadan kapatır | `STOCK_COUNT_CLOSED` (409) |
+
+## Tedarikçiler ve satın alma
+
+Tedarikçiler (PBI-48) silinmez, pasife alınır; pasif tedarikçiye yeni satın alma siparişi verilemez. Ad büyük/küçük harf duyarsız tekildir. Ekleme ve güncelleme (durum değişikliği dahil) `audit_logs`'a `supplier_created` / `supplier_updated` olarak yazılır; güncellemede yalnızca değişen alanlar saklanır.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/suppliers` | Personel | Tedarikçiler, ada göre (sayfalı; `search` ad/yetkili/e-posta, `is_active`); `product_count` varsayılan tedarikçisi bu olan aktif ürün sayısıdır | |
+| GET | `/suppliers/{supplier_id}` | Personel | Tedarikçi kartı | `NOT_FOUND` (404) |
+| POST | `/suppliers` | Yönetici | Tedarikçi ekler (`name`, `contact_name`, `phone`, `email`, `address`, `note`, `is_active`) | `SUPPLIER_NAME_TAKEN` (409) |
+| PUT | `/suppliers/{supplier_id}` | Yönetici | Tedarikçiyi günceller | `SUPPLIER_NAME_TAKEN` (409) |
+| PATCH | `/suppliers/{supplier_id}/status` | Yönetici | Aktif ya da pasif yapar | |
+
+Satın alma siparişi durumları: `draft` (Taslak), `ordered` (Sipariş Verildi), `partially_received` (Kısmen Teslim Alındı), `received` (Teslim Alındı), `cancelled` (İptal). Kod `SAT-YYYY-NNNNNN` biçimindedir; sıra her yıl 000001'den başlar (`purchase_order_code_counters`, sipariş kodlarındaki yıllık sayaçla aynı yöntem). Taslak oluşturulurken kod alınır. Satırda birim maliyet (`unit_cost`) verilmezse ürünün maliyet fiyatı kullanılır. Sipariş gönderilince `order_date` bugün (İstanbul) olur; `expected_date` boşsa (ya da geçmişte kaldıysa) sipariş günü + satırlardaki en uzun tedarik süresidir. Tedarik süresi girilmemiş ürün için `REORDER_LEAD_TIME_DAYS` (varsayılan 7) kullanılır. Teslim beklenen (`ordered`, `partially_received`) ve beklenen tarihi bugünden önce olan sipariş `is_late: true` döner.
+
+Teslim alma kalan miktarları `purchase_in` hareketiyle, "Satın alma siparişi SAT-…" açıklamasıyla ve `stock_movements.purchase_order_id` bağlantısıyla stoğa işler. İşlem tek veritabanı işlemidir: sipariş satırı `SELECT … FOR UPDATE` ile, ürünler stok defterinin kilidiyle kilitlenir; eşzamanlı ikinci teslim alma ilkinin bitmesini bekler ve kalan miktarı görür, böylece aynı miktar iki kez stoğa girmez. Gövde boşsa kalanın tamamı alınır; `lines` (`line_id`, `quantity`) verilirse yalnızca o satırlar alınır (kısmi teslim). Tümü gelince durum `received` olur. Teslim alınmış ya da kısmen teslim alınmış siparişin iptalinde gelen miktarlar stokta kalır. Oluşturma, gönderme, teslim alma ve iptal `audit_logs`'a `purchase_order_created`, `purchase_order_sent`, `purchase_order_received`, `purchase_order_cancelled` olarak yazılır. Durum geçişleri (kısmi teslimler dahil) `history` içinde işlemi yapan kişiyle döner.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/purchase-orders` | Personel | Siparişler, en yeni önce (sayfalı; `status` birden çok, `supplier_id`, `search` kod, `late=true` gecikenler); `line_count`, `total_cost`, `is_late` ile | |
+| POST | `/purchase-orders` | Yönetici | Taslak (`supplier_id`, `expected_date`, `note`, `lines`: `product_id`, `quantity`, `unit_cost`) | `SUPPLIER_NOT_FOUND`, `SUPPLIER_INACTIVE`, `PRODUCT_INACTIVE`, `INVALID_EXPECTED_DATE` (400), `NOT_FOUND` (404) |
+| POST | `/purchase-orders/drafts` | Yönetici | (ürün, miktar) listesinden ürünlerin varsayılan tedarikçisine göre gruplanmış taslaklar (`items`: `product_id`, `quantity`; `note`). Aynı ürün tekrar verilirse miktarlar toplanır. Tedarikçisi olmayan, tedarikçisi ya da kendisi pasif olan ürünler `skipped` içinde döner. Yanıt: `orders`, `skipped` | `NO_DEFAULT_SUPPLIER` (400, hiç taslak oluşmadıysa), `NOT_FOUND` (404) |
+| GET | `/purchase-orders/{order_id}` | Personel | Sipariş, satırlar (`received_qty`, `remaining_qty`) ve durum geçmişi | `NOT_FOUND` (404) |
+| PUT | `/purchase-orders/{order_id}` | Yönetici | Taslağı günceller; satırlar verilen listeyle değiştirilir | `PURCHASE_ORDER_NOT_DRAFT` (409) |
+| POST | `/purchase-orders/{order_id}/send` | Yönetici | Taslak → sipariş verildi | `PURCHASE_ORDER_NOT_DRAFT` (409), `SUPPLIER_INACTIVE` (400) |
+| POST | `/purchase-orders/{order_id}/receive` | Personel | Teslim alır ve stoğa işler (gövde isteğe bağlı: `lines`) | `PURCHASE_ORDER_ALREADY_RECEIVED`, `PURCHASE_ORDER_NOT_RECEIVABLE`, `RECEIPT_EXCEEDS_REMAINING`, `STOCK_CONFLICT` (409), `PURCHASE_ORDER_LINE_NOT_FOUND`, `RECEIPT_EMPTY` (400) |
+| POST | `/purchase-orders/{order_id}/cancel` | Yönetici | Taslak, verilmiş ya da kısmen teslim alınmış siparişi iptal eder | `PURCHASE_ORDER_CLOSED` (409) |
+
+Öneri ekranı (PBI-46) için giriş noktası `POST /purchase-orders/drafts` ya da servis düzeyinde `PurchaseOrderService.create_drafts(actor, items, note)`'tur: onaylanan önerilerin (ürün, miktar) listesi verilir, taslaklar varsayılan tedarikçiye göre oluşur. Kritik stok sayfasındaki "Satın Alma Taslağı Oluştur" da aynı ucu kullanır; önerilen miktar ürünün eksik miktarıdır (`shortage` = kritik eşik − stok).
 
 ## Siparişler
 

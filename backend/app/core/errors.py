@@ -79,6 +79,7 @@ HTTP_STATUS_CODES = {
 UNIQUE_CONFLICTS: dict[str, tuple[str, str, str]] = {
     "uq_products_sku": ("SKU_TAKEN", "sku", "Bu SKU kullanılıyor."),
     "uq_categories_name_lower": ("CATEGORY_NAME_TAKEN", "name", "Bu isimde bir kategori zaten var."),
+    "uq_suppliers_name_lower": ("SUPPLIER_NAME_TAKEN", "name", "Bu isimde bir tedarikçi zaten var."),
     "uq_users_email_lower": ("EMAIL_TAKEN", "email", "Bu e-posta adresi zaten kayıtlı."),
     "uq_customers_email_lower": ("EMAIL_TAKEN", "email", "Bu e-posta adresiyle kayıtlı bir müşteri var."),
 }

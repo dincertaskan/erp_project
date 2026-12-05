@@ -3,6 +3,7 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  EditOutlined,
   SyncOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -13,10 +14,12 @@ import {
   incomingMovementTypes,
   movementTypeLabels,
   orderStatusLabels,
+  purchaseOrderStatusLabels,
   roleLabels,
   stockCountStatusLabels,
   stockStatusLabels,
   type OrderStatus,
+  type PurchaseOrderStatus,
   type StockCountStatus,
   type StockMovementType,
   type StockStatus,
@@ -127,6 +130,7 @@ const movementTone: Record<StockMovementType, Tone> = {
   cancel_return: tones.blue,
   count_in: tones.cyan,
   count_out: tones.purple,
+  purchase_in: tones.navy,
 };
 
 export function MovementTypeTag({ type }: { type: StockMovementType }) {
@@ -155,6 +159,23 @@ const stockCountTone: Record<StockCountStatus, Tone> = {
 
 export function StockCountStatusTag({ status }: { status: StockCountStatus }) {
   return <ToneTag tone={stockCountTone[status]}>{stockCountStatusLabels[status]}</ToneTag>;
+}
+
+const purchaseOrderStyle: Record<PurchaseOrderStatus, { tone: Tone; icon: ReactNode }> = {
+  draft: { tone: tones.gray, icon: <EditOutlined /> },
+  ordered: { tone: tones.blue, icon: <ClockCircleOutlined /> },
+  partially_received: { tone: tones.amber, icon: <SyncOutlined /> },
+  received: { tone: tones.green, icon: <CheckCircleOutlined /> },
+  cancelled: { tone: tones.red, icon: <CloseCircleOutlined /> },
+};
+
+export function PurchaseOrderStatusTag({ status }: { status: PurchaseOrderStatus }) {
+  const { tone, icon } = purchaseOrderStyle[status];
+  return (
+    <ToneTag tone={tone} icon={icon}>
+      {purchaseOrderStatusLabels[status]}
+    </ToneTag>
+  );
 }
 
 export function ActiveTag({ active }: { active: boolean }) {

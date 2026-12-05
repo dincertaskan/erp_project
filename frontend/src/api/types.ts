@@ -63,6 +63,9 @@ export interface Product {
   /** Stok durumunu belirleyen eşik: dinamik eşik açıksa reorder_point, değilse min_stock */
   critical_threshold: number;
   stock_status: StockStatus;
+  /** Varsayılan tedarikçi ve tedarik süresi (gün) */
+  supplier?: { id: number; name: string } | null;
+  lead_time_days?: number | null;
   image_url: string | null;
   is_active: boolean;
   created_at: string;

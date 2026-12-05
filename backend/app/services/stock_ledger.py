@@ -1,4 +1,5 @@
-"""Stok miktarını değiştiren tüm işlemlerin geçtiği tek yer (elle giriş/çıkış, sipariş onayı, iptal iadesi).
+"""Stok miktarını değiştiren tüm işlemlerin geçtiği tek yer (elle giriş/çıkış, sipariş onayı, iptal iadesi,
+sayım düzeltmesi, satın alma teslimi).
 
 Stratejiler (Deney 1, ayar: STOCK_STRATEGY):
 - pessimistic: ürün satırları SELECT ... FOR UPDATE ile kilitlenir; eşzamanlı işlemler sırayla çalışır.
@@ -79,6 +80,7 @@ def apply_movement(
     quantity: int,
     user_id: int,
     order_id: int | None = None,
+    purchase_order_id: int | None = None,
     description: str | None = None,
 ) -> StockMovement:
     """Ürünün stoğunu değiştirir ve hareketi kaydeder. Commit çağıranın işidir (commit_stock_changes)."""
@@ -91,6 +93,7 @@ def apply_movement(
         product_id=product.id,
         user_id=user_id,
         order_id=order_id,
+        purchase_order_id=purchase_order_id,
         movement_type=movement_type,
         quantity=quantity,
         previous_stock=product.stock,
