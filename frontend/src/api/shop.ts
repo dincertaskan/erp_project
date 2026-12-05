@@ -37,6 +37,14 @@ export interface CatalogProductDetail extends CatalogProduct {
   demand_request: DemandRequest | null;
 }
 
+/** birlikte_alinan: ürün düzeyi birliktelik kuralı; kategori: veri yetmediğinde kategori eşleşmesi */
+export type SuggestionReason = 'birlikte_alinan' | 'kategori';
+
+/** "Bunu alanlar bunları da aldı" önerisi */
+export interface AlsoBoughtProduct extends CatalogProduct {
+  reason: SuggestionReason;
+}
+
 export interface CatalogPage extends Page<CatalogProduct> {
   min_price: string | null;
   max_price: string | null;

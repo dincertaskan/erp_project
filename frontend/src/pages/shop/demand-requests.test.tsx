@@ -51,6 +51,13 @@ function detail(demand: DemandRequest | null, overrides: Partial<CatalogProduct>
   return { ...mouse, ...overrides, related: [], demand_request: demand };
 }
 
+/** Ürün sayfası ayrıca "Bunu alanlar bunları da aldı" önerilerini ister; bu testlerde öneri yok. */
+function mockProduct(current: () => CatalogProductDetail) {
+  return vi
+    .spyOn(api, 'get')
+    .mockImplementation(async (url: string) => ({ data: url.endsWith('/also-bought') ? [] : current() }));
+}
+
 function renderProduct() {
   return renderRoutes([{ path: '/shop/products/:id', element: <ShopProductPage /> }], '/shop/products/7');
 }
@@ -61,7 +68,7 @@ beforeEach(() => {
 
 describe('Stoğa gelince haber ver', () => {
   it('is offered only for out-of-stock products', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: detail(null, { availability: 'in_stock', available_qty: 5 }) });
+    mockProduct(() => detail(null, { availability: 'in_stock', available_qty: 5 }));
     renderProduct();
 
     expect(await screen.findByRole('button', { name: /Sepete Ekle/ })).toBeEnabled();
@@ -70,7 +77,7 @@ describe('Stoğa gelince haber ver', () => {
 
   it('sends the request with the chosen quantity and switches to the received state', async () => {
     let current: DemandRequest | null = null;
-    vi.spyOn(api, 'get').mockImplementation(async () => ({ data: detail(current) }));
+    mockProduct(() => detail(current));
     const post = vi.spyOn(api, 'post').mockImplementation(async () => {
       current = { ...request, quantity: 4 };
       return { data: current };
@@ -86,7 +93,7 @@ describe('Stoğa gelince haber ver', () => {
   });
 
   it('defaults to one item when no quantity is given', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: detail(null) });
+    mockProduct(() => detail(null));
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: request });
     renderProduct();
 
@@ -97,7 +104,7 @@ describe('Stoğa gelince haber ver', () => {
 
   it('lets the customer withdraw an open request', async () => {
     let current: DemandRequest | null = request;
-    vi.spyOn(api, 'get').mockImplementation(async () => ({ data: detail(current) }));
+    mockProduct(() => detail(current));
     const del = vi.spyOn(api, 'delete').mockImplementation(async () => {
       current = null;
       return { data: null };
@@ -112,7 +119,7 @@ describe('Stoğa gelince haber ver', () => {
   });
 
   it('shows the server message when the request is rejected', async () => {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: detail(null) });
+    mockProduct(() => detail(null));
     vi.spyOn(api, 'post').mockRejectedValue(
       new ApiError(409, 'PRODUCT_IN_STOCK', 'Bu ürün stokta; doğrudan sepete ekleyebilirsiniz.'),
     );

@@ -1,5 +1,5 @@
 import { api } from '@/api/client';
-import type { CatalogProductDetail } from '@/api/shop';
+import type { AlsoBoughtProduct, CatalogProductDetail } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
 import { DetailState } from '@/components/DetailState';
@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { App, Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AlsoBoughtSection } from './AlsoBoughtSection';
 import { DemandRequestButton } from './DemandRequestButton';
 import { AvailabilityText, ProductImage, ShopProductCard } from './ShopProductCard';
 import { queryKeys } from '@/api/queryKeys';
@@ -32,6 +33,11 @@ export function ShopProductPage() {
     queryKey: queryKeys.catalog.product(id),
     queryFn: async () => (await api.get<CatalogProductDetail>(`/catalog/products/${id}`)).data,
   });
+  // Öneriler ikincildir: yüklenemezse bölüm gösterilmez, sayfa çalışmaya devam eder.
+  const { data: alsoBought = [], isPending: suggestionsPending } = useQuery({
+    queryKey: queryKeys.catalog.alsoBought(id),
+    queryFn: async () => (await api.get<AlsoBoughtProduct[]>(`/catalog/products/${id}/also-bought`)).data,
+  });
   usePageTitle(product?.name ?? 'Ürün');
 
   if (isPending || error) {
@@ -53,6 +59,10 @@ export function ShopProductPage() {
   const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const remaining = Math.max(product.available_qty - inCart, 0);
   const outOfStock = product.availability === 'out_of_stock';
+  // Aynı ürün iki listede birden görünmesin; öneri listesi önceliklidir. Öneriler gelene kadar liste
+  // gösterilmez, yoksa önerilen ürünler bir an iki listede birden görünürdü.
+  const suggested = new Set(alsoBought.map((item) => item.id));
+  const related = product.related.filter((item) => !suggested.has(item.id));
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -110,13 +120,15 @@ export function ShopProductPage() {
         </Row>
       </Card>
 
-      {product.related.length > 0 ? (
+      <AlsoBoughtSection items={alsoBought} />
+
+      {!suggestionsPending && related.length > 0 ? (
         <div>
           <Typography.Title level={5}>Aynı kategoriden ürünler</Typography.Title>
           <Row gutter={[16, 16]}>
-            {product.related.map((related) => (
-              <Col key={related.id} xs={24} sm={12} lg={6}>
-                <ShopProductCard product={related} />
+            {related.map((item) => (
+              <Col key={item.id} xs={24} sm={12} lg={6}>
+                <ShopProductCard product={item} />
               </Col>
             ))}
           </Row>
