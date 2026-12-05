@@ -268,11 +268,11 @@ export function DashboardPage() {
                     },
                     { title: 'SKU', dataIndex: 'sku' },
                     { title: 'Stok', dataIndex: 'stock', align: 'right', render: formatNumber },
-                    { title: 'Min.', dataIndex: 'min_stock', align: 'right', render: formatNumber },
+                    { title: 'Eşik', dataIndex: 'critical_threshold', align: 'right', render: formatNumber },
                     {
                       title: 'Durum',
                       key: 'status',
-                      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+                      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
                     },
                   ]}
                 />

@@ -198,7 +198,7 @@ export function ProductDetailPage() {
                 title={
                   <Space size={8}>
                     Mevcut Stok
-                    <StockStatusTag stock={product.stock} minStock={product.min_stock} />
+                    <StockStatusTag stock={product.stock} threshold={product.critical_threshold} />
                   </Space>
                 }
                 value={product.stock}
@@ -209,6 +209,11 @@ export function ProductDetailPage() {
           <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic title="Minimum Stok" value={product.min_stock} groupSeparator="." />
+              {product.critical_threshold !== product.min_stock && (
+                <Typography.Text type="secondary">
+                  Satış geçmişine göre kritik eşik: {formatNumber(product.critical_threshold)}
+                </Typography.Text>
+              )}
             </Card>
           </Col>
           <Col xs={12} lg={{ flex: '20%' }}>

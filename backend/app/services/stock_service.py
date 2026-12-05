@@ -7,7 +7,7 @@ from app.core import clock
 from app.core.errors import AppError
 from app.models import StockMovementType, User
 from app.repositories.stock_repository import StockRepository
-from app.schemas.catalog import MovementOut, stock_status
+from app.schemas.catalog import MovementOut, critical_threshold, stock_status
 from app.schemas.common import Page, PageParams
 from app.schemas.stock import (
     CriticalProductOut,
@@ -53,7 +53,9 @@ class StockService:
         return StockMovementResult(
             movement=MovementOut.model_validate(movement),
             product=ProductStock(
-                id=product.id, stock=product.stock, stock_status=stock_status(product.stock, product.min_stock)
+                id=product.id,
+                stock=product.stock,
+                stock_status=stock_status(product.stock, critical_threshold(product)),
             ),
         )
 
@@ -76,7 +78,7 @@ class StockService:
                 {
                     **product_fields(p),
                     "last_movement_at": last.get(p.id),
-                    "shortage": p.min_stock - p.stock,
+                    "shortage": critical_threshold(p) - p.stock,
                     "sold_last_30_days": sold.get(p.id, 0),
                 }
             )

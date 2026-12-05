@@ -55,11 +55,12 @@ export function CriticalStockPage() {
       ),
     },
     {
-      title: 'Min. Stok',
-      dataIndex: 'min_stock',
+      // Eksik miktar bu eşiğe göre hesaplanır: dinamik eşik açıksa satış geçmişinden, değilse min. stok.
+      title: 'Kritik Eşik',
+      dataIndex: 'critical_threshold',
       align: 'right',
       width: 100,
-      render: (_, row) => formatNumber(row.min_stock),
+      render: (_, row) => formatNumber(row.critical_threshold),
     },
     {
       title: 'Eksik Miktar',
@@ -79,7 +80,7 @@ export function CriticalStockPage() {
       title: 'Durum',
       key: 'status',
       width: 110,
-      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'İşlemler',

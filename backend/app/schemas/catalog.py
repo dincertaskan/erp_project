@@ -5,7 +5,8 @@ from enum import StrEnum
 
 from pydantic import Field, field_validator
 
-from app.models import StockMovementType
+from app.core.config import settings
+from app.models import Product, StockMovementType
 from app.schemas.common import ApiModel, RequestModel
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -19,14 +20,21 @@ class StockStatus(StrEnum):
     OUT_OF_STOCK = "out_of_stock"
 
 
-def stock_status(stock: int, min_stock: int) -> StockStatus:
-    """stock_repository'deki tanımların Python karşılığı: stok 0 ise tükendi, 0 < stok < minimum ise kritik.
+def critical_threshold(product: Product) -> int:
+    """stock_repository.critical_threshold'un Python karşılığı: ayar açıksa hesaplanmış eşik, yoksa min_stock."""
+    if settings.DYNAMIC_REORDER_POINT and product.reorder_point is not None:
+        return product.reorder_point
+    return product.min_stock
 
-    Önyüzdeki getStockStatus de aynı kuralı uygular.
+
+def stock_status(stock: int, threshold: int) -> StockStatus:
+    """stock_repository'deki tanımların Python karşılığı: stok 0 ise tükendi, 0 < stok < eşik ise kritik.
+
+    Eşik critical_threshold ile bulunur. Önyüzdeki getStockStatus de aynı kuralı uygular.
     """
     if stock <= 0:
         return StockStatus.OUT_OF_STOCK
-    if stock < min_stock:
+    if stock < threshold:
         return StockStatus.CRITICAL
     return StockStatus.SUFFICIENT
 
@@ -73,6 +81,9 @@ class ProductOut(ApiModel):
     sale_price: Decimal
     stock: int
     min_stock: int
+    # Hesaplanmış yeniden sipariş noktası (PBI-47) ve stok durumunu belirleyen eşik.
+    reorder_point: int | None = None
+    critical_threshold: int
     stock_status: StockStatus
     image_url: str | None
     is_active: bool

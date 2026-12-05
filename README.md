@@ -109,6 +109,17 @@ docker compose exec backend python -m app.olist --data-dir data/olist --reset   
 
 Aktarım uygulamanın sipariş ve stok mantığını atlayıp verileri toplu yazar; Olist siparişleri için stok hareketi üretilmez. Olist'te olmayan alanlar sentetiktir: ürün adı (kategori + kısa kod), satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok (sabit tohumlu rastgele), müşteri adı ve e-postası (anonim). Sipariş tutarı kargo ücretini içermez. Olist siparişleri panelde salt okunurdur.
 
+## Dinamik yeniden sipariş noktası
+
+Kritik stok eşiği, elle girilen minimum stok yerine satış geçmişinden de hesaplanabilir (PBI-47). Komut her aktif ürün için tedarik süresi boyunca beklenen talebin üst kantilini `products.reorder_point` sütununa yazar:
+
+```bash
+docker compose exec backend python -m app.reorder_points                     # REORDER_* ayarlarıyla
+docker compose exec backend python -m app.reorder_points --lead-time 10 --service-level 0.9 --history-days 365
+```
+
+Eşik yalnızca `DYNAMIC_REORDER_POINT=true` iken kullanılır (varsayılan `false`; kapalıyken davranış değişmez). Eşiği hesaplanmamış ürünlerde (ilk satışından bu yana tedarik süresinin iki katından az gün geçmiş ya da hiç satılmamış) minimum stok geçerlidir. Satış verisi değiştikçe komut yeniden çalıştırılmalıdır (ör. her gece). Ayarlar ve varsayılanları `backend/.env.example` dosyasındadır.
+
 ## Testler ve kod denetimi
 
 Testler `TEST_DATABASE_URL` ile gösterilen ayrı bir veritabanında çalışır. Docker Compose, `erp_test` veritabanını yalnızca veritabanı birimi (`pgdata`) ilk oluşturulurken otomatik oluşturur. Birim bu özellik eklenmeden önce oluşturulduysa veritabanını bir kez elle oluşturun:
