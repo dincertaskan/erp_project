@@ -15,12 +15,15 @@ from app.controllers import (
     demand_controller,
     forecast_controller,
     health_controller,
+    notification_controller,
     order_controller,
     product_controller,
+    purchase_order_controller,
     report_controller,
     shop_controller,
     stock_controller,
     stock_count_controller,
+    supplier_controller,
     user_controller,
 )
 from app.core.config import settings
@@ -71,6 +74,8 @@ def create_app() -> FastAPI:
     application.include_router(product_controller.router)
     application.include_router(stock_controller.router)
     application.include_router(stock_count_controller.router)
+    application.include_router(supplier_controller.router)
+    application.include_router(purchase_order_controller.router)
     application.include_router(customer_controller.router)
     application.include_router(order_controller.router)
     application.include_router(dashboard_controller.router)
@@ -79,6 +84,7 @@ def create_app() -> FastAPI:
     application.include_router(demand_controller.router)
     application.include_router(report_controller.router)
     application.include_router(audit_controller.router)
+    application.include_router(notification_controller.router)
     application.include_router(forecast_controller.router)
 
     return application

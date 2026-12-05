@@ -237,4 +237,61 @@ describe('CriticalStockPage', () => {
     expect(dialog).toHaveTextContent('Kablosuz Mouse');
     expect(within(dialog).getByText('Giriş').closest('.ant-segmented-item')).toHaveClass('ant-segmented-item-selected');
   });
+
+  it('creates purchase drafts from the selected products with the shortage as quantity', async () => {
+    signIn('admin');
+    mockGet(1);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({
+      data: { orders: [{ id: 31, code: 'SAT-2026-000031', supplier: { id: 4, name: 'Anadolu' } }], skipped: [] },
+    });
+    const { router } = renderRoutes(
+      [
+        { path: '/stock/critical', element: <CriticalStockPage /> },
+        { path: '/purchase-orders/:id', element: <p>Taslak ekranı</p> },
+      ],
+      '/stock/critical',
+    );
+
+    const row = (await screen.findByRole('link', { name: 'Kablosuz Mouse' })).closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Satın Alma Taslağı Oluştur \(1\)/ }));
+
+    expect(await screen.findByText('Taslak ekranı')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/purchase-orders/drafts', {
+      items: [{ product_id: 7, quantity: 8 }],
+      note: 'Kritik stok sayfasından oluşturuldu.',
+    });
+    expect(router.state.location.pathname).toBe('/purchase-orders/31');
+  });
+
+  it('lists products skipped for lacking a default supplier', async () => {
+    signIn('admin');
+    mockGet(1);
+    vi.spyOn(api, 'post').mockResolvedValue({
+      data: {
+        orders: [{ id: 31, code: 'SAT-2026-000031', supplier: { id: 4, name: 'Anadolu' } }],
+        skipped: [{ id: 8, sku: 'ELK-0002', name: 'Klavye' }],
+      },
+    });
+    renderPage();
+
+    const row = (await screen.findByRole('link', { name: 'Kablosuz Mouse' })).closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: /Satın Alma Taslağı Oluştur/ }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('1 satın alma taslağı oluşturuldu');
+    expect(dialog).toHaveTextContent('SAT-2026-000031 (Anadolu)');
+    expect(dialog).toHaveTextContent('ELK-0002');
+  });
+
+  it('does not offer purchase drafts to warehouse staff', async () => {
+    signIn('warehouse');
+    mockGet(1);
+    renderPage();
+
+    await screen.findByRole('link', { name: 'Kablosuz Mouse' });
+    expect(screen.queryByRole('button', { name: /Satın Alma Taslağı/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
 });

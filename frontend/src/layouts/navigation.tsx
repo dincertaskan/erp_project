@@ -5,6 +5,8 @@ import {
   DashboardOutlined,
   HistoryOutlined,
   InboxOutlined,
+  ShopOutlined,
+  ShoppingOutlined,
   ShoppingCartOutlined,
   SwapOutlined,
   TagsOutlined,
@@ -54,6 +56,19 @@ export const adminNavigation: NavGroup[] = [
       { path: '/stock/movements', name: 'Stok Hareketleri', icon: <SwapOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/stock/critical', name: 'Kritik Stok', icon: <WarningOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/stock/counts', name: 'Stok Sayımı', icon: <AuditOutlined />, roles: ['admin', 'warehouse'] },
+    ],
+  },
+  {
+    key: 'purchasing',
+    title: 'Satın Alma',
+    items: [
+      {
+        path: '/purchase-orders',
+        name: 'Satın Alma Siparişleri',
+        icon: <ShoppingOutlined />,
+        roles: ['admin', 'warehouse'],
+      },
+      { path: '/suppliers', name: 'Tedarikçiler', icon: <ShopOutlined />, roles: ['admin', 'warehouse'] },
     ],
   },
   {

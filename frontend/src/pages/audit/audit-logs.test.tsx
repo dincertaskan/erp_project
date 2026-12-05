@@ -127,4 +127,36 @@ describe('AuditLogsPage', () => {
     expect(typeof lastParams()?.from).toBe('string');
     expect(typeof lastParams()?.to).toBe('string');
   });
+
+  it('shows purchase order receipts and sends with readable values', async () => {
+    mockGet([
+      {
+        ...base,
+        id: 8,
+        created_at: '2026-12-02T10:00:00Z',
+        event_type: 'purchase_order_received',
+        entity_type: 'purchase_order',
+        entity_id: 12,
+        entity_label: 'SAT-2026-000012',
+        new_value: { status: 'partially_received', lines: [{ sku: 'ELK-0001', quantity: 6 }], quantity: 6 },
+      },
+      {
+        ...base,
+        id: 7,
+        created_at: '2026-12-01T10:00:00Z',
+        event_type: 'purchase_order_sent',
+        entity_type: 'purchase_order',
+        entity_id: 12,
+        entity_label: 'SAT-2026-000012',
+        new_value: { order_date: '2026-12-01', expected_date: '2026-12-08' },
+      },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('Durum: Kısmen Teslim Alındı')).toBeInTheDocument();
+    expect(screen.getByText('Teslim alınan: ELK-0001 × 6')).toBeInTheDocument();
+    expect(screen.getByText('Beklenen teslim: 08.12.2026')).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'SAT-2026-000012' })[0]).toHaveAttribute('href', '/purchase-orders/12');
+    expect(screen.getByText('Satın Alma Teslimi')).toBeInTheDocument();
+  });
 });

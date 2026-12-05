@@ -131,6 +131,14 @@ docker compose exec backend python -m app.reorder_points --lead-time 10 --servic
 
 Eşik yalnızca `DYNAMIC_REORDER_POINT=true` iken kullanılır (varsayılan `false`; kapalıyken davranış değişmez). Eşiği hesaplanmamış ürünlerde (ilk satışından bu yana tedarik süresinin iki katından az gün geçmiş ya da hiç satılmamış) minimum stok geçerlidir. Satış verisi değiştikçe komut yeniden çalıştırılmalıdır (ör. her gece). Ayarlar ve varsayılanları `backend/.env.example` dosyasındadır.
 
+## Bildirimler
+
+Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Beklenen teslim tarihi geçen satın alma siparişlerinin bildirimleri için komut zamanlanmış olarak (cron, ör. her sabah) çalıştırılmalıdır (PBI-51):
+
+```bash
+docker compose exec backend python -m app.notifications
+```
+
 ## Birlikte alınan ürünler
 
 Müşteri ürün sayfasındaki "Bunu alanlar bunları da aldı" bölümü (PBI-55), iptal edilmemiş siparişlerden (uygulama ve Olist) çıkarılan birliktelik kurallarını kullanır. Kurallar `product_associations` ve `category_associations` tablolarına komutla yazılır; komut eski kuralları silip yenilerini tek işlemde ekler, tekrar çalıştırılabilir:

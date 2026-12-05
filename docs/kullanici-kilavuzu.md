@@ -10,7 +10,8 @@ Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın
 
 ### Ekran düzeni
 
-- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
+- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIN ALMA", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
+- **Bildirim zili (Yönetici ve Depo Personeli):** kullanıcı düğmesinin solundadır; okunmamış bildirim sayısı rozette görünür ve dakikada bir yenilenir. Zile tıklayınca son 10 bildirim açılır (okunmamışlar vurgulu). Bir bildirime tıklayınca okundu sayılır ve ilgili sayfa (ürün, satın alma siparişi) açılır; "Tümünü okundu işaretle" hepsini kapatır. Bildirimler: bir stok hareketi ürünü kritik eşiğin altına indirdiğinde "Kritik stok" (ürün yeniden eşiğe çıkınca kendiliğinden okundu sayılır), beklenen teslim tarihi geçen satın alma siparişleri için "Geciken satın alma" (sipariş başına bir kez) ve onay bekleyen stok önerileri için "Onay bekleyen öneri" (yalnızca yönetici). Aynı durum için okunmamış bildirim varken yenisi gelmez.
 - **Dar ekranda (telefon, tablet):** sol menü gizlenir. Sol üstteki "Menüyü aç" düğmesi (üç çizgi simgesi) aynı menüyü soldan açılan bir panelde gösterir; bir sayfa seçilince panel kapanır.
 - **Mağaza (Müşteri):** sol menü yoktur. Üst çubukta "Ürünler" ve "Siparişlerim" bağlantıları, sepet simgesi ve kullanıcı düğmesi bulunur.
 - **Kullanıcı düğmesi:** sağ üstte adınızın baş harflerini gösteren yuvarlak simge, adınız ve rolünüzdür (dar ekranda yalnızca baş harfler görünür). Tıklayınca "Profilim", "Şifre Değiştir" ve "Çıkış Yap" seçenekleri açılır.
@@ -84,7 +85,7 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ## Depo Personeli
 
-Sol menü grupları: "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
+Sol menü grupları: "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı"), "SATIN ALMA" ("Satın Alma Siparişleri", "Tedarikçiler") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
 
 ### Stok girişi ve çıkışı
 
@@ -123,6 +124,7 @@ Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış
 1. "Kritik Stok" sayfası, kritik durumdaki aktif ürünleri en kritik olan önce listeler.
 2. "Eksik Miktar" ve "Son 30 Gün Satış" sütunları ne kadar giriş gerektiğine karar vermeye yardımcı olur.
 3. Satırdaki "Stok Girişi" butonuyla doğrudan giriş yapın. Liste boşsa "Kritik stokta ürün yok." mesajı görünür.
+4. Yönetici, ürünleri soldaki kutucuklarla seçip "Satın Alma Taslağı Oluştur" butonuyla tedarikçiye sipariş taslağı açabilir. Her ürün için eksik miktar (kritik eşik − stok) önerilir; ürünler varsayılan tedarikçilerine göre ayrı taslaklara bölünür. Varsayılan tedarikçisi olmayan ürünler taslağa eklenmez ve pencerede listelenir.
 
 ![Kritik stok](images/23-depo-kritik-stok.jpg)
 
@@ -138,6 +140,16 @@ Raftaki miktarı sistemdeki stokla karşılaştırmak için sayım yapın.
 Bir üründe sayılan miktar hazırlanan siparişlerin ihtiyacından azsa sayım tamamlanmaz ve hangi ürünlerin eksik olduğu gösterilir. Bu durumda rafı yeniden sayın ya da ilgili siparişleri kontrol edin.
 
 Sayım açıkken stok değişmez. Tamamlanan sayım değiştirilemez; vazgeçerseniz "Sayımı İptal Et" ile sayımı stoğa dokunmadan kapatın. Sayımdan doğan hareketler "Stok Hareketleri" sayfasında "Sayım Fazlası" ya da "Sayım Eksiği" türüyle görünür.
+
+### Satın alma siparişini teslim alma
+
+Tedarikçiden gelen ürünleri stok girişi yerine satın alma siparişi üzerinden alın; böylece hangi siparişle geldiği kayıtlı kalır.
+
+1. "SATIN ALMA" grubundan "Satın Alma Siparişleri" sayfasını açın. Beklenen tarihi geçen siparişler kırmızı "Gecikti" notuyla görünür; "Geciken" filtresiyle yalnızca bunları listeleyebilirsiniz.
+2. Siparişi açıp "Teslim Al" butonuna basın. Pencerede her ürün için gelen miktar kalanın tamamıyla dolu gelir; eksik gelen ürünlerde miktarı düzeltin ya da 0 yazın.
+3. "Teslim Al" ile onaylayın. Miktarlar "Satın Alma Girişi" türüyle ve "Satın alma siparişi SAT-…" açıklamasıyla stoğa eklenir. Hepsi geldiyse sipariş "Teslim Alındı", eksik kaldıysa "Kısmen Teslim Alındı" olur; kalanlar geldiğinde yeniden "Teslim Al" deyin.
+
+Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayfasında tedarikçilerin iletişim bilgilerini görebilirsiniz.
 
 ### Siparişleri kargolama
 
@@ -156,7 +168,8 @@ Sol menü grupları:
 |---|---|
 | GENEL | "Genel Bakış", "Raporlar" |
 | KATALOG | "Ürünler", "Kategoriler" |
-| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok" |
+| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı" |
+| SATIN ALMA | "Satın Alma Siparişleri", "Tedarikçiler" |
 | SATIŞ | "Siparişler", "Müşteriler" |
 | YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
 
@@ -181,6 +194,14 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin
 ![Ürün detayı](images/33-yonetici-urun-detayi.jpg)
 
 ![Kategoriler](images/34-yonetici-kategoriler.jpg)
+
+### Tedarikçiler ve satın alma
+
+1. "SATIN ALMA" grubundan "Tedarikçiler" sayfasında "Yeni Tedarikçi" ile tedarikçi ekleyin (ad zorunlu; yetkili, telefon, e-posta, adres ve not isteğe bağlı). Kullanılmayan tedarikçiyi "Pasife Al" ile kapatın; pasif tedarikçiye yeni sipariş verilemez.
+2. Ürün formunda "Varsayılan Tedarikçi" ve "Tedarik Süresi (gün)" alanlarını doldurun. Taslaklar bu tedarikçiye açılır; beklenen teslim tarihi sipariş günü + en uzun tedarik süresidir (süre girilmemişse 7 gün).
+3. "Satın Alma Siparişleri" sayfasında "Yeni Satın Alma" ile tedarikçi, ürünler, miktar ve isteğe bağlı birim maliyet girerek taslak oluşturun (birim maliyet boşsa ürünün maliyeti kullanılır). Kritik stok sayfasından da taslak oluşturabilirsiniz.
+4. Taslağı "Düzenle" ile değiştirebilir, "Siparişi Gönder" ile tedarikçiye verilmiş sayabilirsiniz; gönderilen sipariş düzenlenemez. Gelmeyecek siparişi "İptal Et" ile kapatın; teslim alınmış miktarlar stokta kalır.
+5. Sipariş detayında ürünler, teslim alınan ve kalan miktarlar ile "Durum Geçmişi" (kim, ne zaman) görünür. Tedarikçi ve satın alma işlemleri "İşlem Geçmişi" sayfasına da yazılır.
 
 ### Sipariş onaylama
 

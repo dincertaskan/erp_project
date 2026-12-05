@@ -5,13 +5,15 @@ import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { AuditLog } from '@/api/audit';
 import type { Page, User } from '@/api/types';
-import { formatCurrency, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateTime } from '@/utils/format';
 import {
   auditEventLabels,
   orderStatusLabels,
+  purchaseOrderStatusLabels,
   roleLabels,
   type AuditEvent,
   type OrderStatus,
+  type PurchaseOrderStatus,
   type UserRole,
 } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
@@ -36,9 +38,21 @@ const fieldLabels: Record<string, string> = {
   reason: 'Neden',
   tracking_number: 'Takip no',
   carrier: 'Kargo firması',
-  line_count: 'Sayılan ürün',
+  line_count: 'Ürün sayısı',
   difference_count: 'Farklı ürün',
   net_difference: 'Net fark',
+  name: 'Ad',
+  contact_name: 'Yetkili',
+  phone: 'Telefon',
+  email: 'E-posta',
+  address: 'Adres',
+  note: 'Not',
+  supplier: 'Tedarikçi',
+  total_cost: 'Toplam maliyet',
+  order_date: 'Sipariş tarihi',
+  expected_date: 'Beklenen teslim',
+  lines: 'Teslim alınan',
+  quantity: 'Toplam adet',
 };
 
 const failureReasons: Record<string, string> = {
@@ -51,9 +65,10 @@ const entityLinks: Partial<Record<AuditLog['entity_type'], string>> = {
   product: '/products',
   order: '/orders',
   stock_count: '/stock/counts',
+  purchase_order: '/purchase-orders',
 };
 
-function formatValue(key: string, value: unknown): string {
+function formatValue(row: AuditLog, key: string, value: unknown): string {
   if (value === null || value === undefined) return '–';
   switch (key) {
     case 'role':
@@ -62,9 +77,19 @@ function formatValue(key: string, value: unknown): string {
       return value ? 'Aktif' : 'Pasif';
     case 'sale_price':
     case 'cost_price':
+    case 'total_cost':
       return formatCurrency(value as string);
+    case 'order_date':
+    case 'expected_date':
+      return formatDate(value as string);
     case 'status':
-      return orderStatusLabels[value as OrderStatus] ?? String(value);
+      return row.entity_type === 'purchase_order'
+        ? (purchaseOrderStatusLabels[value as PurchaseOrderStatus] ?? String(value))
+        : (orderStatusLabels[value as OrderStatus] ?? String(value));
+    case 'lines':
+      return Array.isArray(value)
+        ? value.map((line: { sku?: string; quantity?: number }) => `${line.sku} × ${line.quantity}`).join(', ')
+        : String(value);
     case 'reason':
       return failureReasons[String(value)] ?? String(value);
     default:
@@ -80,9 +105,9 @@ function Change({ row }: { row: AuditLog }) {
     <Space direction="vertical" size={0}>
       {keys.map((key) => {
         const label = fieldLabels[key] ?? key;
-        const after = formatValue(key, row.new_value?.[key]);
+        const after = formatValue(row, key, row.new_value?.[key]);
         if (!row.old_value || !(key in row.old_value)) return <span key={key}>{`${label}: ${after}`}</span>;
-        return <span key={key}>{`${label}: ${formatValue(key, row.old_value[key])} → ${after}`}</span>;
+        return <span key={key}>{`${label}: ${formatValue(row, key, row.old_value[key])} → ${after}`}</span>;
       })}
     </Space>
   );

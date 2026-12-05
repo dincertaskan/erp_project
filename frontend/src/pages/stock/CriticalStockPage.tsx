@@ -1,8 +1,13 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, ShoppingOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
-import { Alert, Button, Result, Select, Space } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import { Alert, App, Button, Result, Select, Space } from 'antd';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/auth/useAuth';
+import { createDrafts, type DraftsResult } from '@/api/purchasing';
+import { queryKeys } from '@/api/queryKeys';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { useCategories } from '@/api/catalog';
 import { api } from '@/api/client';
 import { useCriticalCount } from '@/api/stock';
@@ -23,6 +28,44 @@ export function CriticalStockPage() {
   const { data: count, isPending } = useCriticalCount();
   const [categoryIds, setCategoryIds] = useState<number[]>([]);
   const [product, setProduct] = useState<MovementProduct | null>(null);
+  const [selected, setSelected] = useState<CriticalProduct[]>([]);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { modal } = App.useApp();
+
+  // Önerilen miktar eksik miktardır (kritik eşik − stok): sipariş gelince ürün kritik seviyeden çıkar.
+  const drafts = useApiMutation({
+    mutationFn: (rows: CriticalProduct[]) =>
+      createDrafts(
+        rows.map((row) => ({ product_id: row.id, quantity: Math.max(row.shortage, 1) })),
+        'Kritik stok sayfasından oluşturuldu.',
+      ),
+    onSuccess: (result: DraftsResult) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.purchaseOrders.all });
+      const target = result.orders.length === 1 ? `/purchase-orders/${result.orders[0].id}` : '/purchase-orders';
+      const created = result.orders.map((order) => `${order.code} (${order.supplier.name})`).join(', ');
+      if (result.skipped.length === 0) {
+        navigate(target);
+        return;
+      }
+      modal.info({
+        title: `${result.orders.length} satın alma taslağı oluşturuldu`,
+        content: (
+          <>
+            <p>{created}</p>
+            <p>
+              Varsayılan tedarikçisi olmadığı için eklenmeyen ürünler: {result.skipped.map((p) => p.sku).join(', ')}.
+              Ürün kartından tedarikçi seçebilirsiniz.
+            </p>
+          </>
+        ),
+        okText: 'Taslaklara Git',
+        onOk: () => navigate(target),
+      });
+    },
+  });
 
   const columns: ProColumns<CriticalProduct>[] = [
     {
@@ -77,6 +120,12 @@ export function CriticalStockPage() {
       render: (_, row) => formatNumber(row.sold_last_30_days),
     },
     {
+      title: 'Tedarikçi',
+      key: 'supplier',
+      width: 150,
+      render: (_, row) => row.supplier?.name ?? '–',
+    },
+    {
       title: 'Durum',
       key: 'status',
       width: 110,
@@ -120,7 +169,32 @@ export function CriticalStockPage() {
             pagination={tablePagination}
             params={{ categoryIds }}
             locale={{ emptyText: 'Bu kategoride kritik stokta ürün yok.' }}
+            rowSelection={
+              isAdmin
+                ? {
+                    selectedRowKeys: selected.map((row) => row.id),
+                    onChange: (_, rows) => setSelected(rows),
+                    preserveSelectedRowKeys: true,
+                  }
+                : false
+            }
+            tableAlertRender={false}
             toolBarRender={() => [
+              ...(isAdmin
+                ? [
+                    <Button
+                      key="draft"
+                      icon={<ShoppingOutlined />}
+                      disabled={selected.length === 0}
+                      loading={drafts.isPending}
+                      onClick={() => drafts.mutate(selected)}
+                    >
+                      {selected.length > 0
+                        ? `Satın Alma Taslağı Oluştur (${selected.length})`
+                        : 'Satın Alma Taslağı Oluştur'}
+                    </Button>,
+                  ]
+                : []),
               <Select
                 key="category"
                 mode="multiple"

@@ -65,6 +65,10 @@ function mockGet(products: Product[]) {
   return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
     if (url === '/categories') return { data: [electronics] };
     if (url === '/products') return { data: { items: products, total: products.length, page: 1, page_size: 20 } };
+    if (url === '/suppliers') {
+      const items = [{ id: 4, name: 'Anadolu Elektronik', is_active: true }];
+      return { data: { items, total: 1, page: 1, page_size: 100 } };
+    }
     throw new Error(`unexpected GET ${url}`);
   });
 }
@@ -152,6 +156,28 @@ describe('ProductFormModal', () => {
 
     const fieldError = await screen.findByText('Bu SKU kullanılıyor.');
     expect(fieldError.closest('.ant-form-item')).toHaveTextContent('SKU');
+  });
+
+  it('sends the default supplier and lead time', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    const onSaved = renderModal({ ...mouse, supplier: { id: 4, name: 'Anadolu Elektronik' }, lead_time_days: 6 });
+
+    expect(await screen.findByLabelText('Tedarik Süresi (gün)')).toHaveValue('6');
+    await screen.findByTitle('Anadolu Elektronik');
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(put.mock.calls[0][1]).toMatchObject({ supplier_id: 4, lead_time_days: 6 });
+  });
+
+  it('keeps a deactivated supplier selectable on the product', async () => {
+    signIn('admin');
+    mockGet([]);
+    renderModal({ ...mouse, supplier: { id: 9, name: 'Eski Tedarikçi' }, lead_time_days: null });
+
+    expect(await screen.findByTitle('Eski Tedarikçi (pasif)')).toBeInTheDocument();
   });
 
   it('asks for the initial stock only when adding', async () => {

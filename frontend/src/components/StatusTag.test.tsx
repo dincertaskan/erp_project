@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { MovementQuantity, MovementTypeTag, OrderStatusTag, StockStatusTag } from './StatusTag';
+import { MovementQuantity, MovementTypeTag, OrderStatusTag, PurchaseOrderStatusTag, StockStatusTag } from './StatusTag';
 
 describe('status tags', () => {
   it('labels order statuses in Turkish', () => {
@@ -23,6 +23,7 @@ describe('status tags', () => {
   it.each([
     ['count_in', '+3', 'Sayım Fazlası'],
     ['count_out', '−3', 'Sayım Eksiği'],
+    ['purchase_in', '+3', 'Satın Alma Girişi'],
   ] as const)('signs %s count adjustments by direction', (type, quantity, label) => {
     render(
       <>
@@ -33,5 +34,17 @@ describe('status tags', () => {
 
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.getByText(quantity)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['draft', 'Taslak'],
+    ['ordered', 'Sipariş Verildi'],
+    ['partially_received', 'Kısmen Teslim Alındı'],
+    ['received', 'Teslim Alındı'],
+    ['cancelled', 'İptal'],
+  ] as const)('labels the %s purchase order status', (status, label) => {
+    render(<PurchaseOrderStatusTag status={status} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
   });
 });

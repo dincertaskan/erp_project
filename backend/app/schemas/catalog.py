@@ -70,6 +70,11 @@ class CategoryRequest(RequestModel):
 # --- Ürünler ---
 
 
+class SupplierRef(ApiModel):
+    id: int
+    name: str
+
+
 class ProductOut(ApiModel):
     """Personelin gördüğü ürün bilgisi. Maliyet yalnızca yöneticiye gönderilir (karar 9)."""
 
@@ -85,6 +90,9 @@ class ProductOut(ApiModel):
     reorder_point: int | None = None
     critical_threshold: int
     stock_status: StockStatus
+    # Varsayılan tedarikçi ve tedarik süresi (gün, PBI-48)
+    supplier: SupplierRef | None = None
+    lead_time_days: int | None = None
     image_url: str | None
     is_active: bool
     created_at: datetime
@@ -118,6 +126,8 @@ class _ProductFields(RequestModel):
     sale_price: Decimal = Money
     cost_price: Decimal = Money
     min_stock: int = Field(0, ge=0)
+    supplier_id: int | None = None
+    lead_time_days: int | None = Field(None, ge=0, le=365)
     description: str | None = Field(None, max_length=2000)
     image_url: str | None = Field(None, max_length=500)
     is_active: bool = True

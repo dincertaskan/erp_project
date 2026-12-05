@@ -1,4 +1,5 @@
-"""Stok miktarını değiştiren tüm işlemlerin geçtiği tek yer (elle giriş/çıkış, sipariş onayı, iptal iadesi).
+"""Stok miktarını değiştiren tüm işlemlerin geçtiği tek yer (elle giriş/çıkış, sipariş onayı, iptal iadesi,
+sayım düzeltmesi, satın alma teslimi).
 
 Stratejiler (Deney 1, ayar: STOCK_STRATEGY):
 - pessimistic: ürün satırları SELECT ... FOR UPDATE ile kilitlenir; eşzamanlı işlemler sırayla çalışır.
@@ -22,6 +23,7 @@ from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.models import Product, StockMovement, StockMovementType
 from app.repositories.demand_repository import DemandRepository
+from app.services import notifications
 
 INITIAL_STOCK_DESCRIPTION = "Başlangıç stoğu"
 DECREASING = {StockMovementType.OUT, StockMovementType.ORDER_OUT, StockMovementType.COUNT_OUT}
@@ -79,6 +81,7 @@ def apply_movement(
     quantity: int,
     user_id: int,
     order_id: int | None = None,
+    purchase_order_id: int | None = None,
     description: str | None = None,
 ) -> StockMovement:
     """Ürünün stoğunu değiştirir ve hareketi kaydeder. Commit çağıranın işidir (commit_stock_changes)."""
@@ -91,6 +94,7 @@ def apply_movement(
         product_id=product.id,
         user_id=user_id,
         order_id=order_id,
+        purchase_order_id=purchase_order_id,
         movement_type=movement_type,
         quantity=quantity,
         previous_stock=product.stock,
@@ -107,6 +111,9 @@ def apply_movement(
     if delta > 0 and new_stock > 0:
         # Stoğa gelince haber ver (PBI-54): stoğu artıran her işlem açık talepleri aynı işlemde bildirir.
         DemandRepository(db).mark_notified(product.id)
+    # Bildirim merkezi (PBI-51): kritik eşiğin altına inişte personele bildirim, eşiğe dönüşte çözülme.
+    # Hareketle aynı işlemde yazılır; hareket geri alınırsa bildirim de yazılmaz.
+    notifications.on_stock_change(db, product, movement.previous_stock, new_stock)
     return movement
 
 

@@ -183,6 +183,12 @@ export function ProductDetailPage() {
                   <ActiveTag active={product.is_active} />
                 </Descriptions.Item>
                 <Descriptions.Item label="Oluşturma">{formatDateTime(product.created_at)}</Descriptions.Item>
+                <Descriptions.Item label="Tedarikçi">
+                  {product.supplier?.name ?? '–'}
+                  {product.lead_time_days !== null && product.lead_time_days !== undefined
+                    ? ` · ${product.lead_time_days} gün tedarik`
+                    : ''}
+                </Descriptions.Item>
                 <Descriptions.Item label="Açıklama" span={2}>
                   {product.description || '–'}
                 </Descriptions.Item>

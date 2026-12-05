@@ -74,6 +74,24 @@ export const queryKeys = {
     detail: (id: number | string) => ['stock-counts', String(id)] as const,
     products: (term: string | null) => ['stock-count-products', term] as const,
   },
+
+  suppliers: {
+    all: ['suppliers'] as const,
+    active: () => ['suppliers', 'active'] as const,
+  },
+
+  purchaseOrders: {
+    all: ['purchase-orders'] as const,
+    detail: (id: number | string) => ['purchase-orders', String(id)] as const,
+    products: (term: string | null) => ['purchase-order-products', term] as const,
+  },
+
+  notifications: {
+    all: ['notifications'] as const,
+    unreadCount: () => ['notifications', 'unread-count'] as const,
+    recent: () => ['notifications', 'recent'] as const,
+  },
+
   auth: {
     me: ['auth', 'me'] as const,
   },
