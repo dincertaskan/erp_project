@@ -109,6 +109,17 @@ docker compose exec backend python -m app.olist --data-dir data/olist --reset   
 
 Aktarım uygulamanın sipariş ve stok mantığını atlayıp verileri toplu yazar; Olist siparişleri için stok hareketi üretilmez. Olist'te olmayan alanlar sentetiktir: ürün adı (kategori + kısa kod), satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok (sabit tohumlu rastgele), müşteri adı ve e-postası (anonim). Sipariş tutarı kargo ücretini içermez. Olist siparişleri panelde salt okunurdur.
 
+## Haftalık tahminler
+
+Kategori bazlı haftalık talep tahminleri (`forecasts` tablosu) komutla üretilir; uygulama içinde zamanlayıcı yoktur, çünkü arka uç birden fazla worker ile çalıştığında her worker işi ayrı ayrı tetiklerdi. Komut tekrar çalıştırılabilir, aynı hafta için var olan tahminlerin üzerine yazar. Yönetici aynı işi `POST /forecasts/run` ile de tetikleyebilir.
+
+```bash
+docker compose exec backend python -m app.forecasts                        # bu hafta ve sonraki 3 hafta
+docker compose exec backend python -m app.forecasts --as-of 2018-08-20     # tarihleri kaydırılmamış Olist verisi için
+```
+
+Üretimde sunucunun zamanlayıcısına haftalık bir kayıt eklenir, ör. crontab: `0 3 * * 1 cd /srv/erp && docker compose -f docker-compose.prod.yml exec -T backend python -m app.forecasts`.
+
 ## Dinamik yeniden sipariş noktası
 
 Kritik stok eşiği, elle girilen minimum stok yerine satış geçmişinden de hesaplanabilir (PBI-47). Komut her aktif ürün için tedarik süresi boyunca beklenen talebin üst kantilini `products.reorder_point` sütununa yazar:

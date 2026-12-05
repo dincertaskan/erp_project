@@ -261,6 +261,7 @@ erDiagram
 - **products.version:** iyimser stok stratejisinde sürüm kontrolü için kullanılır.
 - **stock_movements:** her stok değişikliğinin değiştirilemez kaydı; türler `in`, `out`, `order_out`, `cancel_return`, `count_in`, `count_out` (sayım düzeltmesi).
 - **stock_counts / stock_count_lines:** stok sayımı oturumları ve ürün başına sayılan miktar; tamamlanınca satıra o anki sistem stoğu, Hazırlanıyor durumundaki siparişlerdeki miktar (`reserved_qty`; stoğu düşülmüş ama hâlâ rafta), fark (sayılan − stok − reserved) ve yazılan hareket (`movement_id`) kaydedilir.
+- **forecasts:** kategori bazlı haftalık talep tahminleri (`q10`, `q50`, `q90`); kategori, hafta, ufuk ve model başına tek satır. `python -m app.forecasts` komutuyla haftada bir üretilir, yeniden üretim satırın üzerine yazar.
 - **orders.status:** `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Fiyat sipariş anında `order_items.unit_price` alanına kopyalanır.
 - **audit_logs:** yönetim işlemlerinin ve başarısız girişlerin kaydı (İşlem Geçmişi sayfası). Önceki ve yeni değer JSON olarak saklanır; kullanıcı silinirse `actor_id` boşalır.
 - **login_attempts:** hatalı giriş denemeleri; e-posta ve IP bazlı giriş sınırı bu tablodan hesaplanır.

@@ -10,6 +10,7 @@ from app.models.enums import (
     StockMovementType,
     UserRole,
 )
+from app.models.forecast import Forecast
 from app.models.inventory import StockMovement
 from app.models.order import Order, OrderCodeCounter, OrderItem, OrderStatusHistory
 from app.models.stock_count import StockCount, StockCountLine
@@ -22,6 +23,7 @@ __all__ = [
     "CategoryAssociation",
     "Customer",
     "DemandRequest",
+    "Forecast",
     "LoginAttempt",
     "Order",
     "OrderCodeCounter",
