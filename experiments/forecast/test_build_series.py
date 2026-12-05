@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from build_series import add_demand, build_series, drop_incomplete_weeks, largest_gap_weeks
+from build_series import add_demand, build_series, data_end, drop_incomplete_weeks, largest_gap_weeks
 
 
 class BuildSeriesTest(unittest.TestCase):
@@ -87,28 +87,55 @@ class BuildSeriesTest(unittest.TestCase):
         })
 
     def test_trailing_weeks_far_below_median_are_dropped(self):
-        # Olist verisinin son 11 haftası: son üç hafta veri bitişinin kalıntısıdır.
+        # Olist verisinin son 11 haftası: oran kuralı yalnızca son iki haftayı yakalar.
         series = self._weekly([1620, 1349, 1085, 1842, 1904, 2254, 2263, 2043, 1218, 149, 1], start="2018-06-25")
 
         result, dropped = drop_incomplete_weeks(series)
 
+        self.assertEqual([str(w.date()) for w in dropped], ["2018-08-27", "2018-09-03"])
+        self.assertEqual(result["quantity"].iloc[-1], 1218)
+
+    def test_week_after_data_end_is_dropped(self):
+        series = self._weekly([1620, 1349, 1085, 1842, 1904, 2254, 2263, 2043, 1218, 149, 1], start="2018-06-25")
+
+        result, dropped = drop_incomplete_weeks(series, end=pd.Timestamp("2018-08-24"))
+
         self.assertEqual([str(w.date()) for w in dropped], ["2018-08-20", "2018-08-27", "2018-09-03"])
         self.assertEqual(result["quantity"].iloc[-1], 2043)
 
-    def test_week_not_closed_by_last_order_is_dropped(self):
-        series = self._weekly([100] * 10)
-        last_order = series["week"].max() + pd.Timedelta(days=3)
+    def test_data_end_skips_tapering_days(self):
+        days = pd.date_range("2018-07-01", "2018-08-23", freq="D")
+        normal = pd.DataFrame({"day": days, "orders": 250})
+        tail = pd.DataFrame({
+            "day": pd.to_datetime(["2018-08-24", "2018-08-25", "2018-08-28", "2018-09-03"]),
+            "orders": [106, 67, 45, 1],
+        })
 
-        result, dropped = drop_incomplete_weeks(series, last_order_at=last_order)
+        end = data_end(pd.concat([normal, tail], ignore_index=True))
+
+        self.assertEqual(end, pd.Timestamp("2018-08-24"))
+
+    def test_data_end_keeps_normal_last_day(self):
+        days = pd.date_range("2018-07-01", "2018-08-23", freq="D")
+
+        end = data_end(pd.DataFrame({"day": days, "orders": 250}))
+
+        self.assertEqual(end, pd.Timestamp("2018-08-24"))
+
+    def test_week_not_closed_by_data_end_is_dropped(self):
+        series = self._weekly([100] * 10)
+        end = series["week"].max() + pd.Timedelta(days=3)
+
+        result, dropped = drop_incomplete_weeks(series, end=end)
 
         self.assertEqual(dropped, [series["week"].max()])
         self.assertEqual(result["week"].nunique(), 9)
 
-    def test_week_closed_by_last_order_is_kept(self):
+    def test_week_closed_by_data_end_is_kept(self):
         series = self._weekly([100] * 10)
-        last_order = series["week"].max() + pd.Timedelta(days=7)
+        end = series["week"].max() + pd.Timedelta(days=7)
 
-        result, dropped = drop_incomplete_weeks(series, last_order_at=last_order)
+        result, dropped = drop_incomplete_weeks(series, end=end)
 
         self.assertEqual(dropped, [])
         self.assertEqual(len(result), len(series))
@@ -122,7 +149,7 @@ class BuildSeriesTest(unittest.TestCase):
         self.assertEqual(len(result), len(series))
 
     def test_trailing_week_above_threshold_is_kept(self):
-        series = self._weekly([100] * 9 + [70])
+        series = self._weekly([100] * 9 + [50])
 
         _, dropped = drop_incomplete_weeks(series)
 
