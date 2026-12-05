@@ -3,8 +3,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio.to_thread
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -29,7 +27,6 @@ from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.core.security_headers import SecurityHeadersMiddleware
-from app.services.forecast_service import run_scheduled_forecast_job
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -45,18 +42,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # Senkron uç noktalar iş parçacığı havuzunda çalışır. İş parçacığı sayısı bağlantı havuzu kapasitesine
     # eşitlenir; böylece iş parçacıkları bağlantı beklerken bloke olmaz, fazla istekler sırada bekler.
     anyio.to_thread.current_default_thread_limiter().total_tokens = settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW
-    scheduler = BackgroundScheduler()
-    scheduler.add_job(
-        run_scheduled_forecast_job,
-        trigger=CronTrigger(day_of_week="mon", hour=3, minute=0),
-        id="weekly_forecast_job",
-        replace_existing=True,
-    )
-    scheduler.start()
-    try:
-        yield
-    finally:
-        scheduler.shutdown(wait=False)
+    yield
 
 
 def create_app() -> FastAPI:
