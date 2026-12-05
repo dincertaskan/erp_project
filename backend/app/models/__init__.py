@@ -1,3 +1,4 @@
+from app.models.association import CategoryAssociation, ProductAssociation
 from app.models.audit import AuditEvent, AuditLog
 from app.models.catalog import Category, Product
 from app.models.demand import DemandRequest
@@ -19,6 +20,7 @@ __all__ = [
     "AuditEvent",
     "AuditLog",
     "Category",
+    "CategoryAssociation",
     "Customer",
     "DemandRequest",
     "Forecast",
@@ -30,6 +32,7 @@ __all__ = [
     "OrderStatusHistory",
     "PaymentMethod",
     "Product",
+    "ProductAssociation",
     "RecordSource",
     "StockCount",
     "StockCountLine",

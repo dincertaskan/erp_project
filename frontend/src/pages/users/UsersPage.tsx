@@ -1,3 +1,4 @@
+import { StatusToggle } from '@/components/StatusToggle';
 import {
   ModalForm,
   PageContainer,
@@ -6,7 +7,7 @@ import {
   type ActionType,
   type ProColumns,
 } from '@ant-design/pro-components';
-import { Alert, Popconfirm, Tooltip } from 'antd';
+import { Alert, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import { api } from '@/api/client';
 import type { Page, User } from '@/api/types';
@@ -116,22 +117,17 @@ export function UsersPage() {
               Pasife Al
             </span>
           </Tooltip>
-        ) : row.is_active ? (
-          <Popconfirm
+        ) : (
+          <StatusToggle
             key="status"
+            isActive={row.is_active}
             title="Hesap pasife alınsın mı?"
             description="Kullanıcı giriş yapamaz."
-            okText="Pasife Al"
-            cancelText="Vazgeç"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => setStatus(row, false)}
-          >
-            <ActionLink danger>Pasife Al</ActionLink>
-          </Popconfirm>
-        ) : (
-          <ActionLink key="status" onClick={() => setStatus(row, true)}>
-            Aktifleştir
-          </ActionLink>
+            onChange={async (active) => {
+              await setStatus(row, active);
+            }}
+            variant="link"
+          />
         );
         return [roleLink, statusLink];
       },

@@ -50,3 +50,5 @@ Thumbs.db
 # Forecast experiment
 .venv-forecast/
 experiments/forecast/series.parquet
+experiments/forecast/predictions.parquet
+experiments/forecast/category_costs.parquet

@@ -1,16 +1,19 @@
-import { ShoppingCartOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
-import { App, Breadcrumb, Button, Card, Col, InputNumber, Result, Row, Space, Spin, Typography } from 'antd';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
-import type { CatalogProductDetail } from '@/api/shop';
+import { api } from '@/api/client';
+import type { AlsoBoughtProduct, CatalogProductDetail } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
+import { DetailState } from '@/components/DetailState';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
+import { ShoppingCartOutlined } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
+import { App, Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AlsoBoughtSection } from './AlsoBoughtSection';
 import { DemandRequestButton } from './DemandRequestButton';
 import { AvailabilityText, ProductImage, ShopProductCard } from './ShopProductCard';
+import { queryKeys } from '@/api/queryKeys';
 
 /** E-31 Ürün Detayı (müşteri) */
 export function ShopProductPage() {
@@ -27,35 +30,28 @@ export function ShopProductPage() {
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ['catalog', 'product', id],
+    queryKey: queryKeys.catalog.product(id),
     queryFn: async () => (await api.get<CatalogProductDetail>(`/catalog/products/${id}`)).data,
+  });
+  // Öneriler ikincildir: yüklenemezse bölüm gösterilmez, sayfa çalışmaya devam eder.
+  const { data: alsoBought = [], isPending: suggestionsPending } = useQuery({
+    queryKey: queryKeys.catalog.alsoBought(id),
+    queryFn: async () => (await api.get<AlsoBoughtProduct[]>(`/catalog/products/${id}/also-bought`)).data,
   });
   usePageTitle(product?.name ?? 'Ürün');
 
-  if (isPending) {
+  if (isPending || error) {
     return (
-      <div style={{ textAlign: 'center', padding: 64 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-  if (error) {
-    const notFound = error instanceof ApiError && error.status === 404;
-    return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Bu ürün artık satışta değil.' : 'Ürün yüklenemedi'}
-        subTitle={notFound ? undefined : errorMessage(error)}
-        extra={
-          <Space>
-            {notFound ? null : (
-              <Button type="primary" onClick={() => void refetch()} loading={isFetching}>
-                Tekrar Dene
-              </Button>
-            )}
-            <Button onClick={() => navigate('/shop')}>Kataloğa Dön</Button>
-          </Space>
-        }
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Bu ürün artık satışta değil."
+        errorTitle="Ürün yüklenemedi"
+        backLabel="Kataloğa Dön"
+        onBack={() => navigate('/shop')}
+        onRetry={() => void refetch()}
+        isFetching={isFetching}
+        compact
       />
     );
   }
@@ -63,6 +59,10 @@ export function ShopProductPage() {
   const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const remaining = Math.max(product.available_qty - inCart, 0);
   const outOfStock = product.availability === 'out_of_stock';
+  // Aynı ürün iki listede birden görünmesin; öneri listesi önceliklidir. Öneriler gelene kadar liste
+  // gösterilmez, yoksa önerilen ürünler bir an iki listede birden görünürdü.
+  const suggested = new Set(alsoBought.map((item) => item.id));
+  const related = product.related.filter((item) => !suggested.has(item.id));
 
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
@@ -120,13 +120,15 @@ export function ShopProductPage() {
         </Row>
       </Card>
 
-      {product.related.length > 0 ? (
+      <AlsoBoughtSection items={alsoBought} />
+
+      {!suggestionsPending && related.length > 0 ? (
         <div>
           <Typography.Title level={5}>Aynı kategoriden ürünler</Typography.Title>
           <Row gutter={[16, 16]}>
-            {product.related.map((related) => (
-              <Col key={related.id} xs={24} sm={12} lg={6}>
-                <ShopProductCard product={related} />
+            {related.map((item) => (
+              <Col key={item.id} xs={24} sm={12} lg={6}>
+                <ShopProductCard product={item} />
               </Col>
             ))}
           </Row>

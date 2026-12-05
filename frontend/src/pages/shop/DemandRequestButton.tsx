@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { BellOutlined, CheckCircleOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, InputNumber, Space, Typography } from 'antd';
@@ -13,8 +14,8 @@ export function DemandRequestButton({ product }: { product: Pick<CatalogProductD
   const request = product.demand_request;
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ['catalog', 'product'] });
-    void queryClient.invalidateQueries({ queryKey: ['me', 'demand-requests'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.catalog.productPrefix });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.me.demandRequests });
   };
 
   const save = useApiMutation({

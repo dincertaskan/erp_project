@@ -5,11 +5,12 @@ from decimal import Decimal
 import pytest
 from sqlalchemy import delete, select
 
+from app.core.config import settings
 from app.core.errors import ConflictError
 from app.core.security import hash_password
 from app.models import Category, Product, StockMovement, StockMovementType, User, UserRole
 from app.repositories.catalog_repository import STOCK_STATUS_FILTERS
-from app.schemas.catalog import stock_status
+from app.schemas.catalog import critical_threshold, stock_status
 from app.schemas.stock import StockMovementRequest
 from app.services.stock_service import StockService
 from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique, unique_email
@@ -190,16 +191,26 @@ def test_critical_list_puts_the_most_critical_first(client, db, warehouse, make_
 
 # (stok, minimum) sınır durumları: tükendi, kritik ve yeterli arasındaki tüm geçişler.
 STOCK_CASES = [(0, 0), (0, 5), (1, 5), (4, 5), (5, 5), (6, 5), (3, 0)]
+# (stok, reorder_point) min_stock = 5 iken: eşik min_stock'tan küçük, büyük ve sıfır.
+REORDER_CASES = [(3, 2), (3, 8), (6, 8), (1, 0), (0, 2)]
 
 
-def test_stock_status_label_matches_repository_definitions(db, make_product):
-    # Ekrandaki etiket (stock_status) ile sorgulardaki tanımlar (stock_repository) aynı kuralı uygular.
+@pytest.mark.parametrize("dynamic", [False, True])
+def test_stock_status_label_matches_repository_definitions(db, make_product, monkeypatch, dynamic):
+    # Ekrandaki etiket (stock_status) ile sorgulardaki tanımlar (stock_repository) aynı kuralı uygular;
+    # dinamik eşik açıkken de (PBI-47) hesaplanmış ve hesaplanmamış ürünlerde.
+    monkeypatch.setattr(settings, "DYNAMIC_REORDER_POINT", dynamic)
     products = [make_product(stock=stock, min_stock=min_stock) for stock, min_stock in STOCK_CASES]
+    for stock, reorder_point in REORDER_CASES:
+        product = make_product(stock=stock, min_stock=5)
+        product.reorder_point = reorder_point
+        products.append(product)
+    db.flush()
     ids = [p.id for p in products]
 
     for status, condition in STOCK_STATUS_FILTERS.items():
-        matched = set(db.scalars(select(Product.id).where(Product.id.in_(ids), condition)))
-        expected = {p.id for p in products if stock_status(p.stock, p.min_stock) == status}
+        matched = set(db.scalars(select(Product.id).where(Product.id.in_(ids), condition())))
+        expected = {p.id for p in products if stock_status(p.stock, critical_threshold(p)) == status}
         assert matched == expected, status
 
 

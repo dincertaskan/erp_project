@@ -106,8 +106,9 @@ const stockStatusStyle: Record<StockStatus, { tone: Tone; icon?: ReactNode }> = 
   out_of_stock: { tone: tones.darkRed },
 };
 
-export function StockStatusTag({ stock, minStock }: { stock: number; minStock: number }) {
-  return <StockStatusLabel status={getStockStatus(stock, minStock)} />;
+/** threshold: ürünün critical_threshold değeri (min_stock ya da dinamik yeniden sipariş noktası) */
+export function StockStatusTag({ stock, threshold }: { stock: number; threshold: number }) {
+  return <StockStatusLabel status={getStockStatus(stock, threshold)} />;
 }
 
 export function StockStatusLabel({ status }: { status: StockStatus }) {

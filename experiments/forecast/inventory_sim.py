@@ -1,285 +1,413 @@
-﻿"""PBI-43: Maliyet tabanli envanter politikasi simulasyonu ve stoksuz kalma analizi."""
+"""PBI-43 ve PBI-44: tahmin aralıklarının kapsamı, kritik kantil ve envanter politikası simülasyonu.
+
+Girdiler `build_series.py` (series.parquet), `experiment.py` (predictions.parquet) ve bu betiğin
+`--build-costs` adımıyla (category_costs.parquet) üretilir.
+"""
 
 from __future__ import annotations
 
-import sys
+import argparse
+import math
 from pathlib import Path
+from statistics import NormalDist
 
-import kagglehub
 import numpy as np
 import pandas as pd
+
+from build_series import _query
 
 FORECAST_DIR = Path(__file__).resolve().parent
 SERIES_PATH = FORECAST_DIR / "series.parquet"
 PREDICTIONS_PATH = FORECAST_DIR / "predictions.parquet"
 COSTS_PATH = FORECAST_DIR / "category_costs.parquet"
-POLICY_CSV_PATH = FORECAST_DIR / "policy_comparison.csv"
-SENSITIVITY_CSV_PATH = FORECAST_DIR / "sensitivity_summary.csv"
+RESULTS_DIR = FORECAST_DIR.parent / "results"
+COVERAGE_CSV = RESULTS_DIR / "deney4-kapsam.csv"
+POLICY_CSV = RESULTS_DIR / "deney4-politika.csv"
+SENSITIVITY_CSV = RESULTS_DIR / "deney4-duyarlilik.csv"
 
-COST_RATIO = 0.60
-MARGIN_RATIO = 0.40
-WEEKLY_HOLDING_RATE = 0.02  # Haftalik elde tutma maliyeti = birim maliyetin %2'si
-COVER_WEEKS = 4
+REVIEW_PERIOD = 1
+LEAD_TIMES = (1, 2)
+# Haftalık elde tutma maliyeti: birim alış maliyetinin %2'si (depolama, sermaye, eskime).
+WEEKLY_HOLDING_RATE = 0.02
+# Stoksuz kalma maliyeti = kaybedilen kâr marjı (satış - alış) x çarpan. Duyarlılık için farklı çarpanlar denenir.
+STOCKOUT_MULTIPLIERS = (0.5, 1.0, 2.0, 4.0)
+# Sabit min_stock kuralı: test öncesi son 26 haftanın ortalama talebi; envanter pozisyonu 2 haftalık
+# talebin altına düşünce 4 haftalık talebe tamamlanır.
+BASELINE_WINDOW = 26
+BASELINE_REORDER_WEEKS = 2
+BASELINE_ORDER_UP_TO_WEEKS = 4
+BASELINE_NAME = "Sabit min_stock kuralı"
 
+_NORMAL = NormalDist()
+_Z90 = _NORMAL.inv_cdf(0.9)
 
-def load_category_costs(series: pd.DataFrame, costs_path: Path = COSTS_PATH) -> pd.DataFrame:
-    """Olist urun fiyatlarindan kategori bazli satis fiyati, birim maliyet ve stoksuz kalma maliyetini hesaplar."""
-    if costs_path.exists():
-        return pd.read_parquet(costs_path)
-
-    cats = series[["category_id", "category_name"]].drop_duplicates().sort_values("category_id")
-    try:
-        data_dir = Path(kagglehub.dataset_download("olistbr/brazilian-ecommerce"))
-        items = pd.read_csv(data_dir / "olist_order_items_dataset.csv", usecols=["product_id", "price"])
-        products = pd.read_csv(data_dir / "olist_products_dataset.csv", usecols=["product_id", "product_category_name"])
-        trans_path = data_dir / "product_category_name_translation.csv"
-        tdf = pd.read_csv(trans_path) if trans_path.exists() else pd.DataFrame()
-        trans = dict(zip(tdf.iloc[:, 0], tdf.iloc[:, 1])) if not tdf.empty else {}
-
-        sys.path.insert(0, str(FORECAST_DIR.parents[1] / "backend"))
-        from app.olist.categories import category_name
-
-        merged = items.merge(products, on="product_id", how="left")
-        merged["category_name"] = merged["product_category_name"].fillna("").map(lambda c: category_name(c or None, trans))
-        med = merged.groupby("category_name", as_index=False)["price"].median().rename(columns={"price": "sale_price"})
-        df = cats.merge(med, on="category_name", how="left")
-        df["sale_price"] = df["sale_price"].fillna(df["sale_price"].median())
-    except Exception:
-        df = cats.copy()
-        df["sale_price"] = 100.0
-
-    df["cost_price"] = (df["sale_price"] * COST_RATIO).round(2)
-    df["unit_stockout_cost"] = (df["sale_price"] * MARGIN_RATIO).round(2)
-    df["unit_holding_cost"] = (df["cost_price"] * WEEKLY_HOLDING_RATE).round(4)
-    df.to_parquet(costs_path, index=False)
-    return df
+COSTS_SQL = """
+SELECT
+    c.id AS category_id,
+    c.name AS category_name,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY p.sale_price) AS sale_price,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY p.cost_price) AS cost_price,
+    COUNT(*) AS product_count
+FROM products p
+JOIN categories c ON c.id = p.category_id
+WHERE p.sale_price > 0 AND p.cost_price > 0
+GROUP BY c.id, c.name
+ORDER BY c.id
+"""
 
 
-def compute_conformal_offsets(preds: pd.DataFrame, model_name: str, alpha: float = 0.90) -> dict[int, float]:
-    """Kalibrasyon kumesindeki (split=='calibration') pozitif artik hatalardan kategori bazli konformal tampon uretir."""
-    cal = preds[(preds["split"] == "calibration") & (preds["model"] == model_name)].copy()
-    if cal.empty:
-        return {}
+# --- PBI-43: kritik kantil ---------------------------------------------------------------------
 
-    # 4 haftalik pencere toplami uzerinden kalibrasyon hatasi
-    win = (
-        cal.groupby(["category_id", "origin_idx"], as_index=False)
-        .agg(y_sum=("y_true", "sum"), q50_sum=("q50", "sum"))
-    )
-    win["pos_err"] = np.maximum(0.0, win["y_sum"] - win["q50_sum"])
+def critical_quantile(holding_cost: float, shortage_cost: float) -> float:
+    """Kritik kantil q* = c_u / (c_u + c_o).
 
-    offsets: dict[int, float] = {}
-    for cid, grp in win.groupby("category_id"):
-        errs = grp["pos_err"].to_numpy(dtype=float)
-        n = len(errs)
-        # Sonlu orneklem konformal duzeltmesi: ceil((n + 1) * alpha) / n
-        q_level = min(1.0, np.ceil((n + 1) * alpha) / n)
-        offsets[int(cid)] = float(np.quantile(errs, q_level))
-    return offsets
-def _build_weekly_targets(
-    series: pd.DataFrame,
-    preds: pd.DataFrame,
-    costs: pd.DataFrame,
-    model_name: str | None,
-    policy_type: str,
-    conformal_offsets: dict[int, float] | None = None,
-    stockout_mult: float = 1.0,
-) -> pd.DataFrame:
-    """Test donemindeki tum 12 hafta (target_idx 93..104) icin kategori bazli hedef stok seviyelerini olusturur."""
-    weeks = sorted(series["week"].unique())
-    test_preds = preds[preds["split"] == "test"].copy()
-    test_target_indices = sorted(test_preds["target_idx"].unique())
-    piv = series.pivot(index="week", columns="category_id", values="quantity").loc[weeks]
-    cat_ids = sorted(piv.columns.astype(int).tolist())
+    c_o: elde kalan bir birimin bir dönemlik maliyeti (holding_cost),
+    c_u: karşılanamayan bir birimin maliyeti (shortage_cost).
+    """
+    if not (math.isfinite(holding_cost) and math.isfinite(shortage_cost)):
+        raise ValueError("Maliyetler sonlu sayı olmalıdır.")
+    if holding_cost < 0 or shortage_cost <= 0:
+        raise ValueError("Geçersiz maliyet: holding_cost >= 0 ve shortage_cost > 0 olmalıdır.")
+    return float(shortage_cost) / float(shortage_cost + holding_cost)
 
-    cost_map = costs.set_index("category_id").to_dict("index")
-    conformal_offsets = conformal_offsets or {}
 
-    if model_name is not None:
-        mp = test_preds[test_preds["model"] == model_name].copy()
-        max_origin = int(mp["origin_idx"].max())
-    else:
-        mp = pd.DataFrame()
-        max_origin = max(test_target_indices) - 1
+def quantile_at(q10, q50, q90, p: float) -> np.ndarray:
+    """q10/q50/q90 tahminlerinden p kantilini yaklaşık hesaplar.
+
+    Kantiller normal dağılımın z ölçeğinde parça parça doğrusal kabul edilir: p >= 0,5 için q50-q90,
+    p < 0,5 için q10-q50 aralığının eğimi kullanılır. p = 0,1 / 0,5 / 0,9 tam olarak q10 / q50 / q90'ı verir;
+    p > 0,9 için aynı eğimle dışa uzatılır (üst yarı normal dağılım varsayımı). Sonuç negatif olamaz.
+    """
+    if not 0.0 < p < 1.0:
+        raise ValueError("p (0, 1) aralığında olmalıdır.")
+    q10 = np.asarray(q10, dtype=float)
+    q50 = np.asarray(q50, dtype=float)
+    q90 = np.asarray(q90, dtype=float)
+    z = _NORMAL.inv_cdf(p)
+    spread = (q90 - q50) if z >= 0 else (q50 - q10)
+    return np.maximum(0.0, q50 + spread * z / _Z90)
+
+
+# --- PBI-43: aralık kapsamı ve conformal kalibrasyon --------------------------------------------
+
+def compute_interval_coverage(actuals, lower, upper) -> float:
+    """Gerçek değerin [lower, upper] aralığına düştüğü gözlem oranı."""
+    y = np.asarray(actuals, dtype=float)
+    lo = np.asarray(lower, dtype=float)
+    hi = np.asarray(upper, dtype=float)
+    if not (y.shape == lo.shape == hi.shape) or y.size == 0:
+        raise ValueError("Gerçek ve aralık dizileri aynı, boş olmayan boyutta olmalıdır.")
+    if np.any(lo > hi):
+        raise ValueError("Alt sınır üst sınırdan büyük olamaz.")
+    return float(np.mean((y >= lo) & (y <= hi)))
+
+
+def conformal_offset(cal_actuals, cal_lower, cal_upper, alpha: float) -> float:
+    """Split-conformal (CQR) düzeltmesi: aralık her iki yönde bu kadar genişletilince hedef kapsam 1 - alpha olur.
+
+    Uyumsuzluk skoru max(lower - y, y - upper); skorların ceil((n + 1)(1 - alpha)) / n kantili alınır.
+    Değer negatifse aralık daraltılır.
+    """
+    if not 0.0 < alpha < 1.0:
+        raise ValueError("alpha (0, 1) aralığında olmalıdır.")
+    y = np.asarray(cal_actuals, dtype=float)
+    lo = np.asarray(cal_lower, dtype=float)
+    hi = np.asarray(cal_upper, dtype=float)
+    if not (y.shape == lo.shape == hi.shape) or y.size == 0:
+        raise ValueError("Kalibrasyon dizileri aynı, boş olmayan boyutta olmalıdır.")
+    scores = np.maximum(lo - y, y - hi)
+    n = scores.size
+    level = min(1.0, math.ceil((n + 1) * (1.0 - alpha)) / n)
+    return float(np.quantile(scores, level, method="higher"))
+
+
+def coverage_table(preds: pd.DataFrame) -> pd.DataFrame:
+    """Model ve ufuk bazında test kapsamı: ham %80 (q10-q90) aralık ve conformal kalibre %80 / %90 aralıklar.
+
+    Düzeltme her model ve ufuk için kalibrasyon dönemindeki tahminlerden (split == "calibration") hesaplanır,
+    test dönemine uygulanır; test verisi kalibrasyonda kullanılmaz. "Tümü" satırı ufukların birleşimidir.
+    """
+    required = {"model", "split", "horizon", "y_true", "q10", "q90"}
+    missing = required - set(preds.columns)
+    if missing:
+        raise ValueError(f"Tahmin tablosunda eksik sütunlar: {sorted(missing)}")
+
+    adjusted = []
+    for (model, horizon), grp in preds.groupby(["model", "horizon"], sort=True):
+        cal = grp[grp["split"] == "calibration"]
+        test = grp[grp["split"] == "test"]
+        if cal.empty or test.empty:
+            raise ValueError(f"{model} / ufuk {horizon}: kalibrasyon ya da test tahmini yok.")
+        test = test[["model", "horizon", "y_true", "q10", "q90"]].copy()
+        for alpha, label in ((0.2, "80"), (0.1, "90")):
+            offset = conformal_offset(cal["y_true"], cal["q10"], cal["q90"], alpha)
+            test[f"q_hat_{label}"] = offset
+            test[f"lo_{label}"] = np.maximum(0.0, test["q10"] - offset)
+            test[f"hi_{label}"] = np.maximum(test[f"lo_{label}"], test["q90"] + offset)
+        adjusted.append(test)
+    test_all = pd.concat(adjusted, ignore_index=True)
+
+    def summarize(model, horizon, g):
+        return {
+            "model": model,
+            "ufuk": horizon,
+            "gozlem": len(g),
+            "ham_kapsam_80": compute_interval_coverage(g["y_true"], g["q10"], g["q90"]),
+            "ham_genislik_80": float((g["q90"] - g["q10"]).mean()),
+            "conformal_kapsam_80": compute_interval_coverage(g["y_true"], g["lo_80"], g["hi_80"]),
+            "conformal_kapsam_90": compute_interval_coverage(g["y_true"], g["lo_90"], g["hi_90"]),
+            "conformal_genislik_90": float((g["hi_90"] - g["lo_90"]).mean()),
+            "q_hat_80": float(g["q_hat_80"].mean()) if horizon != "Tümü" else np.nan,
+            "q_hat_90": float(g["q_hat_90"].mean()) if horizon != "Tümü" else np.nan,
+        }
 
     rows = []
-    for t_idx in test_target_indices:
-        origin_idx = min(t_idx - 1, max_origin)
-        min_h = t_idx - origin_idx  # origin_idx=100 icin t_idx=102 -> h=2..4
+    for model, g_model in test_all.groupby("model", sort=False):
+        rows.append(summarize(model, "Tümü", g_model))
+        for horizon, g in g_model.groupby("horizon", sort=True):
+            rows.append(summarize(model, str(horizon), g))
+    return pd.DataFrame(rows).round(4)
 
-        if policy_type == "erp_4w":
-            hist_4w = piv.iloc[max(0, t_idx - 4) : t_idx].mean(axis=0) * COVER_WEEKS
-            for cid in cat_ids:
-                rows.append({"target_idx": t_idx, "category_id": cid, "target_stock": float(np.ceil(hist_4w[cid]))})
-            continue
 
-        sub = mp[(mp["origin_idx"] == origin_idx) & (mp["horizon"] >= min_h)]
-        agg = sub.groupby("category_id", as_index=False).agg(
-            q10_sum=("q10", "sum"),
-            q50_sum=("q50", "sum"),
-            q90_sum=("q90", "sum"),
+# --- Kategori maliyetleri ----------------------------------------------------------------------
+
+def build_category_costs(database: str | None = None, output: Path = COSTS_PATH) -> pd.DataFrame:
+    """Kategori başına medyan satış ve alış fiyatını `products` tablosundan okur ve kaydeder."""
+    costs = _query(COSTS_SQL, database)
+    if costs.empty:
+        raise RuntimeError("products tablosunda fiyatı olan ürün bulunamadı.")
+    costs.to_parquet(output, index=False)
+    return costs
+
+
+def load_category_costs(category_ids, path: Path = COSTS_PATH,
+                        holding_rate: float = WEEKLY_HOLDING_RATE) -> pd.DataFrame:
+    """Maliyet tablosunu okur, birim elde tutma ve stoksuz kalma maliyetini ekler.
+
+    Dosya yoksa, bir kategorinin fiyatı eksikse ya da marjı pozitif değilse hata verir; varsayılan fiyat kullanılmaz.
+    """
+    if not Path(path).exists():
+        raise FileNotFoundError(
+            f"Maliyet dosyası yok: {path}. Önce `python experiments/forecast/inventory_sim.py "
+            "--build-costs --database <ad>` çalıştırılmalıdır."
         )
-        # Son 3 haftada ufuk kisaldigi icin kalan hafta sayisiyla orantila
-        rem_weeks = 4 - min_h + 1
-        scale = 4.0 / rem_weeks
+    costs = pd.read_parquet(path).set_index("category_id")
+    missing = sorted(set(int(c) for c in category_ids) - set(costs.index.astype(int)))
+    if missing:
+        raise ValueError(f"Maliyeti olmayan kategoriler: {missing}")
+    costs = costs.loc[sorted(set(int(c) for c in category_ids))].copy()
+    sale = costs["sale_price"].astype(float)
+    cost = costs["cost_price"].astype(float)
+    if not (np.isfinite(sale).all() and np.isfinite(cost).all()) or (cost <= 0).any() or (sale <= cost).any():
+        raise ValueError("Kategori fiyatları geçersiz: alış > 0 ve satış > alış olmalıdır.")
+    costs["unit_holding_cost"] = cost * holding_rate
+    costs["unit_stockout_cost"] = sale - cost
+    return costs
 
-        for r in agg.itertuples(index=False):
-            cid = int(r.category_id)
-            q10_4w = r.q10_sum * scale
-            q50_4w = r.q50_sum * scale
-            q90_4w = r.q90_sum * scale
 
-            if policy_type == "q50":
-                raw_s = q50_4w
-            elif policy_type == "q90":
-                raw_s = q90_4w
-            elif policy_type == "conformal":
-                raw_s = q50_4w + conformal_offsets.get(cid, 0.0)
-            elif policy_type == "newsvendor":
-                c_u = cost_map[cid]["unit_stockout_cost"] * stockout_mult
-                c_o = cost_map[cid]["unit_holding_cost"] * 2.0  # Ortalama 2 haftalik elde tutma ufku
-                tau = c_u / (c_u + c_o) if (c_u + c_o) > 0 else 0.5
-                if tau <= 0.5:
-                    w = tau / 0.5
-                    raw_s = (1.0 - w) * q10_4w + w * q50_4w
-                elif tau <= 0.9:
-                    w = (tau - 0.5) / 0.4
-                    raw_s = (1.0 - w) * q50_4w + w * q90_4w
-                else:
-                    # 0.90 uzerindeki kritik oranlar icin ust kuyruk genislemesi
-                    tail_step = max(0.0, q90_4w - q50_4w)
-                    raw_s = q90_4w + ((tau - 0.9) / 0.1) * 0.5 * tail_step
-            else:
-                raise ValueError(f"Bilinmeyen politika: {policy_type}")
+# --- PBI-44: envanter simülasyonu ---------------------------------------------------------------
 
-            rows.append({"target_idx": t_idx, "category_id": cid, "target_stock": float(np.ceil(max(0.0, raw_s)))})
+def simulate_inventory(demand, reorder_levels, order_up_to_levels, lead_time: int,
+                       initial_on_hand: float) -> pd.DataFrame:
+    """Tek kategori için haftalık periyodik gözden geçirme (R = 1), kayıp satış.
 
+    Karar k, hafta k başlamadan önce (hafta k - 1'in sonunda) verilir: envanter pozisyonu
+    (eldeki + yoldaki) reorder_levels[k]'nın altındaysa order_up_to_levels[k]'ya tamamlanır.
+    Sipariş, hafta k + lead_time başında gelir. NaN seviye o hafta karar verilmediği anlamına gelir.
+    Her hafta: gelen sipariş eklenir, talep eldeki stoktan karşılanır, karşılanamayan kısım kaybedilir.
+    """
+    demand = np.asarray(demand, dtype=float)
+    reorder_levels = np.asarray(reorder_levels, dtype=float)
+    order_up_to_levels = np.asarray(order_up_to_levels, dtype=float)
+    if lead_time < 0:
+        raise ValueError("lead_time >= 0 olmalıdır.")
+    if not (demand.shape == reorder_levels.shape == order_up_to_levels.shape):
+        raise ValueError("Talep ve seviye dizileri aynı uzunlukta olmalıdır.")
+
+    weeks = demand.size
+    arrivals = np.zeros(weeks + lead_time + 1)
+    on_hand = float(initial_on_hand)
+    rows = []
+    for k in range(weeks):
+        order = 0.0
+        if not np.isnan(order_up_to_levels[k]):
+            position = on_hand + arrivals[k:].sum()
+            if position < reorder_levels[k]:
+                order = max(0.0, order_up_to_levels[k] - position)
+                arrivals[k + lead_time] += order
+        received = arrivals[k]
+        on_hand += received
+        sold = min(on_hand, demand[k])
+        lost = demand[k] - sold
+        on_hand -= sold
+        rows.append({
+            "week": k, "order": order, "received": received, "demand": demand[k],
+            "sold": sold, "lost": lost, "ending_on_hand": on_hand,
+        })
     return pd.DataFrame(rows)
-def simulate_policy(
-    series: pd.DataFrame,
-    targets_df: pd.DataFrame,
-    costs: pd.DataFrame,
-    policy_label: str,
-    stockout_mult: float = 1.0,
-    holding_mult: float = 1.0,
-) -> dict:
-    """12 haftalik sirali envanter simulasyonu (devreden stok + haftalik ikmal)."""
-    weeks = sorted(series["week"].unique())
-    piv = series.pivot(index="week", columns="category_id", values="quantity").loc[weeks]
-    test_indices = sorted(targets_df["target_idx"].unique())
-    cat_ids = sorted(piv.columns.astype(int).tolist())
-
-    cost_map = costs.set_index("category_id").to_dict("index")
-    target_lookup = {(int(r.target_idx), int(r.category_id)): r.target_stock for r in targets_df.itertuples(index=False)}
-
-    # Baslangic stogu: ilk test haftasi hedef stogu ile baslar (tum politikalar esit kosulda baslar)
-    inventory = {cid: target_lookup[(test_indices[0], cid)] for cid in cat_ids}
-
-    total_demand = 0.0
-    total_sold = 0.0
-    total_shortage = 0.0
-    total_holding_cost = 0.0
-    total_stockout_cost = 0.0
-    total_ending_inv = 0.0
-    stockout_weeks = 0
-    total_cat_weeks = 0
-
-    for step, t_idx in enumerate(test_indices):
-        demands = piv.iloc[t_idx]
-        for cid in cat_ids:
-            if step > 0:
-                desired = target_lookup[(t_idx, cid)]
-                if inventory[cid] < desired:
-                    inventory[cid] = desired
-
-            start_inv = inventory[cid]
-            d = float(demands[cid])
-            sold = min(start_inv, d)
-            shortage = max(0.0, d - start_inv)
-            end_inv = start_inv - sold
-            inventory[cid] = end_inv
-
-            c_short = cost_map[cid]["unit_stockout_cost"] * stockout_mult
-            c_hold = cost_map[cid]["unit_holding_cost"] * holding_mult
-
-            total_demand += d
-            total_sold += sold
-            total_shortage += shortage
-            total_stockout_cost += shortage * c_short
-            total_holding_cost += end_inv * c_hold
-            total_ending_inv += end_inv
-            total_cat_weeks += 1
-            if shortage > 0:
-                stockout_weeks += 1
-
-    total_cost = total_stockout_cost + total_holding_cost
-    fill_rate = (total_sold / total_demand * 100.0) if total_demand > 0 else 100.0
-    stockout_rate = (stockout_weeks / total_cat_weeks * 100.0) if total_cat_weeks > 0 else 0.0
-    avg_ending_inv = total_ending_inv / total_cat_weeks
-
-    return {
-        "Politika": policy_label,
-        "Toplam Maliyet (BRL)": round(total_cost, 2),
-        "Stoksuz Kalma Maliyeti (BRL)": round(total_stockout_cost, 2),
-        "Elde Tutma Maliyeti (BRL)": round(total_holding_cost, 2),
-        "Karsilanan Talep / Fill Rate (%)": round(fill_rate, 2),
-        "Stoksuz Hafta Orani (%)": round(stockout_rate, 2),
-        "Karsilanamayan Talep (Adet)": int(round(total_shortage)),
-        "Ort. Haftalik Kalan Stok (Adet)": round(avg_ending_inv, 2),
-    }
 
 
-def run_inventory_simulation() -> tuple[pd.DataFrame, pd.DataFrame]:
-    series = pd.read_parquet(SERIES_PATH)
-    series["week"] = pd.to_datetime(series["week"])
-    preds = pd.read_parquet(PREDICTIONS_PATH)
-    costs = load_category_costs(series)
+def _forecast_levels(model_preds: pd.DataFrame, category_id: int, decision_origins, lead_time: int,
+                     fractile: float) -> np.ndarray:
+    """Her karar anı için koruma dönemi (R + L hafta) talebinin kritik kantili, yukarı yuvarlanmış.
 
-    chronos_conf = compute_conformal_offsets(preds, "Chronos-2 (Zero-Shot)", alpha=0.90)
-    lgb_conf = compute_conformal_offsets(preds, "LightGBM (Kantil)", alpha=0.90)
+    Ufuk kantilleri toplanır (q10, q50, q90 ayrı ayrı); bu, haftalar arası hataların tam bağımlı olduğunu
+    varsayar ve aralığı geniş tutar. Ardından toplam kantillerden `quantile_at` ile kritik kantile geçilir.
+    """
+    protection = REVIEW_PERIOD + lead_time
+    cat = model_preds[(model_preds["category_id"] == category_id) & (model_preds["horizon"] <= protection)]
+    sums = cat.groupby("origin_idx")[["q10", "q50", "q90"]].sum()
+    counts = cat.groupby("origin_idx").size()
+    levels = np.full(len(decision_origins), np.nan)
+    for i, origin in enumerate(decision_origins):
+        if origin is None:
+            continue
+        if counts.get(origin, 0) != protection:
+            raise ValueError(f"Kategori {category_id}, başlangıç {origin}: {protection} ufuk tahmini yok.")
+        row = sums.loc[origin]
+        levels[i] = math.ceil(float(quantile_at(row["q10"], row["q50"], row["q90"], fractile)))
+    return levels
 
-    policies = [
-        ("Mevcut ERP Kurali (4H Ort.)", None, "erp_4w", None),
-        ("Gecen Haftanin Aynisi (q50)", "Gecen Haftanin Aynisi", "q50", None),
-        ("LightGBM - Nokta (q50)", "LightGBM (Kantil)", "q50", None),
-        ("LightGBM - Ust Kantil (q90)", "LightGBM (Kantil)", "q90", None),
-        ("LightGBM - Konformal (%90)", "LightGBM (Kantil)", "conformal", lgb_conf),
-        ("Chronos-2 - Nokta (q50)", "Chronos-2 (Zero-Shot)", "q50", None),
-        ("Chronos-2 - Ust Kantil (q90)", "Chronos-2 (Zero-Shot)", "q90", None),
-        ("Chronos-2 - Konformal (%90)", "Chronos-2 (Zero-Shot)", "conformal", chronos_conf),
-        ("Chronos-2 - Newsvendor Optimal", "Chronos-2 (Zero-Shot)", "newsvendor", None),
-    ]
 
-    results = []
-    cached_targets = {}
-    for label, model_name, ptype, conf in policies:
-        tdf = _build_weekly_targets(series, preds, costs, model_name, ptype, conf)
-        cached_targets[label] = (tdf, model_name, ptype, conf)
-        results.append(simulate_policy(series, tdf, costs, label))
+def simulation_window(test_start_idx: int, last_origin_idx: int, lead_times=LEAD_TIMES) -> tuple[int, int]:
+    """Bütün teslim süreleri için politikaların kontrol ettiği ortak hafta aralığı (dahil).
 
-    summary_df = pd.DataFrame(results).sort_values("Toplam Maliyet (BRL)").reset_index(drop=True)
-    summary_df.to_csv(POLICY_CSV_PATH, index=False)
+    Başlangıç: ilk siparişin en geç geldiği hafta. Bitiş: son tahmin başlangıcından verilen siparişin
+    en erken kapsadığı son hafta (başlangıç + R + min L).
+    """
+    start = test_start_idx + max(lead_times)
+    end = last_origin_idx + REVIEW_PERIOD + min(lead_times)
+    if end < start:
+        raise ValueError("Simülasyon penceresi boş.")
+    return start, end
 
-    # Maliyet duyarlilik analizi (stoksuz kalma cezasi carpani: 0.5x, 1.0x, 2.0x, 3.0x)
-    sens_rows = []
-    for mult in [0.5, 1.0, 2.0, 3.0]:
-        for label, model_name, ptype, conf in policies:
-            tdf = _build_weekly_targets(series, preds, costs, model_name, ptype, conf, stockout_mult=mult)
-            res = simulate_policy(series, tdf, costs, label, stockout_mult=mult)
-            sens_rows.append(
-                {
-                    "Stoksuz Kalma Carpani": f"{mult:.1f}x",
-                    "Politika": label,
-                    "Toplam Maliyet (BRL)": res["Toplam Maliyet (BRL)"],
-                    "Fill Rate (%)": res["Karsilanan Talep / Fill Rate (%)"],
-                }
-            )
-    sens_df = pd.DataFrame(sens_rows)
-    sens_df.to_csv(SENSITIVITY_CSV_PATH, index=False)
-    return summary_df, sens_df
+
+def run_simulation(series: pd.DataFrame, preds: pd.DataFrame, costs: pd.DataFrame,
+                   lead_times=LEAD_TIMES, stockout_multiplier: float = 1.0) -> pd.DataFrame:
+    """Her politika, teslim süresi ve kategori için test haftalarında simülasyon; kategori-hafta satırları döner.
+
+    Politikalar: her modelin tahminiyle kritik kantilde hedef stok (order-up-to) ve sabit min_stock kuralı.
+    Bütün politikalar aynı talebi, aynı maliyetleri ve aynı başlangıç stokunu kullanır.
+    """
+    weeks = sorted(pd.to_datetime(series["week"]).unique())
+    piv = series.assign(week=pd.to_datetime(series["week"])).pivot(
+        index="week", columns="category_id", values="quantity").loc[weeks]
+    test = preds[preds["split"] == "test"]
+    test_start = int(test["target_idx"].min())
+    last_origin = int(test["origin_idx"].max())
+    window_start, window_end = simulation_window(test_start, last_origin, lead_times)
+    sim_weeks = list(range(test_start, window_end + 1))
+
+    history = piv.iloc[test_start - BASELINE_WINDOW:test_start]
+    avg_demand = history.mean(axis=0)
+    rows = []
+    for lead_time in lead_times:
+        # Karar k, hafta sim_weeks[k] öncesinde, yani başlangıç sim_weeks[k] - 1'de verilir.
+        # Siparişi pencere bitişinden sonra gelecek kararlar alınmaz.
+        decision_origins = [
+            (w - 1) if w + lead_time <= window_end else None for w in sim_weeks
+        ]
+        decided = np.array([o is not None for o in decision_origins])
+        for category_id in piv.columns:
+            demand = piv[category_id].iloc[sim_weeks].to_numpy(dtype=float)
+            avg = float(avg_demand[category_id])
+            initial = math.ceil((REVIEW_PERIOD + lead_time) * avg)
+            unit_holding = float(costs.loc[category_id, "unit_holding_cost"])
+            unit_stockout = float(costs.loc[category_id, "unit_stockout_cost"]) * stockout_multiplier
+            fractile = critical_quantile(unit_holding, unit_stockout)
+
+            policies = {}
+            for model, model_preds in test.groupby("model", sort=False):
+                levels = _forecast_levels(model_preds, category_id, decision_origins, lead_time, fractile)
+                policies[model] = (levels, levels)
+            base_s = np.where(decided, math.ceil(BASELINE_REORDER_WEEKS * avg), np.nan)
+            base_S = np.where(decided, math.ceil(BASELINE_ORDER_UP_TO_WEEKS * avg), np.nan)
+            policies[BASELINE_NAME] = (base_s, base_S)
+
+            for policy, (reorder, order_up_to) in policies.items():
+                sim = simulate_inventory(demand, reorder, order_up_to, lead_time, initial)
+                sim["week_idx"] = sim_weeks
+                sim = sim[sim["week_idx"] >= window_start].copy()
+                sim["policy"] = policy
+                sim["lead_time"] = lead_time
+                sim["category_id"] = int(category_id)
+                sim["holding_cost"] = sim["ending_on_hand"] * unit_holding
+                sim["stockout_cost"] = sim["lost"] * unit_stockout
+                rows.append(sim)
+    return pd.concat(rows, ignore_index=True)
+
+
+def summarize_simulation(detail: pd.DataFrame) -> pd.DataFrame:
+    """Politika ve teslim süresi bazında toplam maliyet, stoksuz kalınan kategori-hafta, ortalama stok, fill rate."""
+    grouped = detail.groupby(["lead_time", "policy"], sort=False)
+    summary = grouped.agg(
+        elde_tutma_maliyeti=("holding_cost", "sum"),
+        stoksuz_kalma_maliyeti=("stockout_cost", "sum"),
+        stoksuz_kategori_hafta=("lost", lambda s: int((s > 0).sum())),
+        kategori_hafta=("lost", "size"),
+        ortalama_stok=("ending_on_hand", "mean"),
+        talep=("demand", "sum"),
+        satis=("sold", "sum"),
+        kayip_satis=("lost", "sum"),
+    ).reset_index()
+    summary.insert(2, "toplam_maliyet", summary["elde_tutma_maliyeti"] + summary["stoksuz_kalma_maliyeti"])
+    summary["fill_rate"] = np.where(summary["talep"] > 0, summary["satis"] / summary["talep"], 1.0)
+    summary = summary.sort_values(["lead_time", "toplam_maliyet"]).reset_index(drop=True)
+    return summary.round(4)
+
+
+# --- Uçtan uca çalıştırma -----------------------------------------------------------------------
+
+def load_inputs(series_path: Path = SERIES_PATH, predictions_path: Path = PREDICTIONS_PATH,
+                costs_path: Path = COSTS_PATH) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    for path, step in ((series_path, "build_series.py"), (predictions_path, "experiment.py")):
+        if not Path(path).exists():
+            raise FileNotFoundError(f"{path} yok; önce {step} çalıştırılmalıdır.")
+    series = pd.read_parquet(series_path)
+    preds = pd.read_parquet(predictions_path)
+    costs = load_category_costs(series["category_id"].unique(), costs_path)
+    return series, preds, costs
+
+
+def run_all(write: bool = True) -> dict[str, pd.DataFrame]:
+    series, preds, costs = load_inputs()
+    coverage = coverage_table(preds)
+    detail = run_simulation(series, preds, costs)
+    policy = summarize_simulation(detail)
+
+    sensitivity_rows = []
+    for multiplier in STOCKOUT_MULTIPLIERS:
+        summary = summarize_simulation(run_simulation(series, preds, costs, stockout_multiplier=multiplier))
+        summary.insert(0, "stoksuz_kalma_carpani", multiplier)
+        sensitivity_rows.append(summary[["stoksuz_kalma_carpani", "lead_time", "policy", "toplam_maliyet",
+                                         "stoksuz_kategori_hafta", "ortalama_stok", "fill_rate"]])
+    sensitivity = pd.concat(sensitivity_rows, ignore_index=True)
+
+    if write:
+        RESULTS_DIR.mkdir(exist_ok=True)
+        coverage.to_csv(COVERAGE_CSV, index=False)
+        policy.to_csv(POLICY_CSV, index=False)
+        sensitivity.to_csv(SENSITIVITY_CSV, index=False)
+    return {"costs": costs, "coverage": coverage, "policy": policy, "sensitivity": sensitivity, "detail": detail}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build-costs", action="store_true",
+                        help="category_costs.parquet dosyasını products tablosundan yeniden üret")
+    parser.add_argument("--database", help="Veritabanı adı (varsayılan: db servisinin POSTGRES_DB değeri)")
+    args = parser.parse_args()
+
+    if args.build_costs:
+        costs = build_category_costs(args.database)
+        print(f"Kategori maliyetleri: {len(costs)} kategori -> {COSTS_PATH}")
+
+    results = run_all()
+    pd.set_option("display.width", 200)
+    print(results["coverage"][results["coverage"]["ufuk"] == "Tümü"].to_string(index=False))
+    print()
+    print(results["policy"].to_string(index=False))
 
 
 if __name__ == "__main__":
-    summary, _ = run_inventory_simulation()
-    print("=== PBI-43: ENVANTER POLITIKASI MALIYET KARSILASTIRMASI (SON 12 HAFTA) ===")
-    print(summary.to_string(index=False))
+    main()

@@ -77,6 +77,17 @@ class CatalogProductDetail(CatalogProduct):
     demand_request: DemandRequestOut | None = None
 
 
+class SuggestionReason(StrEnum):
+    BOUGHT_TOGETHER = "birlikte_alinan"  # Ürün düzeyi birliktelik kuralı
+    CATEGORY = "kategori"  # Birlikte alınan kategoriden ya da aynı kategoriden (veri yetmediğinde)
+
+
+class AlsoBoughtProduct(CatalogProduct):
+    """ "Bunu alanlar bunları da aldı" önerisi (PBI-55) ve neden önerildiği."""
+
+    reason: SuggestionReason
+
+
 class CatalogPage(Page[CatalogProduct]):
     min_price: Decimal | None
     max_price: Decimal | None

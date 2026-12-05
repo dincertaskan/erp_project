@@ -1,4 +1,4 @@
-﻿"""PBI-42: Talep tahmini deneyi (Referanslar, LightGBM Kantil, Chronos-2 Zero-Shot)."""
+"""PBI-42: Talep tahmini deneyi (Referanslar, LightGBM Kantil, Chronos-2 Zero-Shot)."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ HORIZON = 4
 TEST_WEEKS = 12
 CALIB_WEEKS = 12
 QUANTILES = [0.1, 0.5, 0.9]
+CHRONOS_MODEL = "amazon/chronos-2"
+# Model sürümü sabitlenir; Hugging Face deposu güncellense de sonuçlar değişmez.
+CHRONOS_REVISION = "29ec3766d36d6f73f0696f85560a422f50e8498c"
 
 FORECAST_DIR = Path(__file__).resolve().parent
 SERIES_PATH = FORECAST_DIR / "series.parquet"
@@ -38,7 +41,7 @@ def mae(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 def smape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
     denom = np.abs(y_true) + np.abs(y_pred)
     diff = np.abs(y_true - y_pred)
-    ratio = np.where(denom == 0, 0.0, 2.0 * diff / denom)
+    ratio = np.divide(2.0 * diff, denom, out=np.zeros_like(denom, dtype=float), where=denom != 0)
     return float(np.mean(ratio) * 100.0)
 
 
@@ -139,7 +142,7 @@ def predict_baselines(series: pd.DataFrame, targets: pd.DataFrame) -> pd.DataFra
         for row in grp.itertuples(index=False):
             c_idx = cat_to_col[row.category_id]
             base = row._asdict()
-            naive_rows.append({**base, "model": "Gecen Haftanin Aynisi", "q10": float(n_q10[c_idx]), "q50": float(n_q50[c_idx]), "q90": float(n_q90[c_idx])})
+            naive_rows.append({**base, "model": "Geçen Haftanın Aynısı", "q10": float(n_q10[c_idx]), "q50": float(n_q50[c_idx]), "q90": float(n_q90[c_idx])})
             ma_rows.append({**base, "model": "Hareketli Ortalama (4H)", "q10": float(m_q10[c_idx]), "q50": float(m_q50[c_idx]), "q90": float(m_q90[c_idx])})
 
     return pd.DataFrame(naive_rows + ma_rows)
@@ -267,10 +270,6 @@ def predict_chronos2(series: pd.DataFrame, targets: pd.DataFrame, pipeline: Chro
 def run_experiment(series_path: Path = SERIES_PATH) -> tuple[pd.DataFrame, pd.DataFrame]:
     set_seed(SEED)
     series = pd.read_parquet(series_path)
-    for _col in ('week', 'week_start', 'ds', 'date', 'order_purchase_timestamp'):
-        if _col in series.columns:
-            series = series[series[_col].astype(str).str[:10] <= '2018-08-20'].copy()
-            break
     series["week"] = pd.to_datetime(series["week"])
     series = series.sort_values(["category_id", "week"]).reset_index(drop=True)
 
@@ -283,16 +282,16 @@ def run_experiment(series_path: Path = SERIES_PATH) -> tuple[pd.DataFrame, pd.Da
     test_targets = build_rolling_targets(series, test_start_idx, n_weeks - 1, "test")
     all_targets = pd.concat([calib_targets, test_targets], ignore_index=True)
 
-    print(f"Toplam hafta: {n_weeks} | Egitim: 0..{calib_start_idx - 1} | Kalibrasyon: {calib_start_idx}..{test_start_idx - 1} | Test: {test_start_idx}..{n_weeks - 1}")
-    print("1/3 Referans modeller calistiriliyor...")
+    print(f"Toplam hafta: {n_weeks} | Eğitim: 0..{calib_start_idx - 1} | Kalibrasyon: {calib_start_idx}..{test_start_idx - 1} | Test: {test_start_idx}..{n_weeks - 1}")
+    print("1/3 Referans modeller çalıştırılıyor...")
     base_preds = predict_baselines(series, all_targets)
 
-    print("2/3 LightGBM kantil modelleri egitiliyor...")
+    print("2/3 LightGBM kantil modelleri eğitiliyor...")
     lgb_calib = predict_lightgbm(series, calib_targets, max_train_idx=calib_start_idx - 1)
     lgb_test = predict_lightgbm(series, test_targets, max_train_idx=test_start_idx - 1)
 
-    print("3/3 Chronos-2 (amazon/chronos-2) zero-shot modeli yukleniyor...")
-    pipeline = Chronos2Pipeline.from_pretrained("amazon/chronos-2", device_map="cpu")
+    print("3/3 Chronos-2 (amazon/chronos-2) zero-shot modeli yükleniyor...")
+    pipeline = Chronos2Pipeline.from_pretrained(CHRONOS_MODEL, revision=CHRONOS_REVISION, device_map="cpu")
     chronos_preds = predict_chronos2(series, all_targets, pipeline)
 
     all_preds = pd.concat([base_preds, lgb_calib, lgb_test, chronos_preds], ignore_index=True)
@@ -305,5 +304,5 @@ def run_experiment(series_path: Path = SERIES_PATH) -> tuple[pd.DataFrame, pd.Da
 
 if __name__ == "__main__":
     _, summary = run_experiment()
-    print("\n=== TEST DONEMI (SON 12 HAFTA) KARSILASTIRMA TABLOSU ===")
+    print("\n=== TEST DÖNEMİ (SON 12 HAFTA) KARŞILAŞTIRMA TABLOSU ===")
     print(summary.to_string(index=False))
