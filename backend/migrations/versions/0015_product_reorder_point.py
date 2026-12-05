@@ -3,8 +3,8 @@
 Dinamik yeniden sipariş noktası (PBI-47): ürünün satış geçmişinden hesaplanan kritik stok eşiği.
 Boş değer "hesaplanmadı" demektir; o üründe elle girilen min_stock kullanılır.
 
-Revision ID: 0014
-Revises: 0013
+Revision ID: 0015
+Revises: 0014
 """
 
 from collections.abc import Sequence
@@ -12,8 +12,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0014"
-down_revision: str | Sequence[str] | None = "0013"
+revision: str = "0015"
+down_revision: str | Sequence[str] | None = "0014"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
