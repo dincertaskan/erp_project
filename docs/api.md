@@ -211,6 +211,17 @@ Tüm raporlar `from` ve `to` (tarih, iki uç dahil, İstanbul saati) alır. `for
 | GET | `/reports/stock` | Yönetici | Dönem başı/sonu stok, dönem içi giriş-çıkış ve stok değeri (`category_id`) | `INVALID_RANGE` (400) |
 | GET | `/reports/orders` | Yönetici | Sipariş raporu (`status`; JSON sayfalı, `page_size` en fazla 200; Excel en fazla 10.000 satır; kesilirse dosyadaki not satırı bunu belirtir) | `INVALID_RANGE` (400) |
 
+## Tahminler
+
+Kategori bazlı haftalık talep tahminleri (PBI-45). Haftalar İstanbul saatiyle Pazartesi başlar; `forecast_week` tahmin edilen haftanın Pazartesi'sidir. `horizon` tahminin üretildiği haftadan kaçıncı hafta olduğunu verir (1 = üretildiği hafta); aynı hafta için farklı haftalarda üretilmiş tahminler ayrı satırlardır. `q10`, `q50`, `q90` haftalık satış adedinin %10, %50 ve %90 kantilleridir. Model (`model_name`: `moving_average_4w`): medyan son 4 tamamlanmış haftanın ortalaması, alt ve üst sınır bu yöntemin son 8 haftadaki hatalarının kantilleridir; satış ciroya giren siparişlerden (Hazırlanıyor, Kargolandı, Tamamlandı) sayılır. Yalnızca aktif kategoriler için üretilir. Kategori silinirse tahminleri de silinir.
+
+Tahminler haftada bir `python -m app.forecasts` komutuyla üretilir (`--weeks-ahead`, `--as-of`); uygulama içinde zamanlayıcı yoktur. Aynı hafta için yeniden üretmek kaydın üzerine yazar.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/forecasts` | Yönetici | Tahminler, en yeni hafta önce (sayfalı; `category_id`, `from`, `to`: tahmin edilen haftanın tarihi, iki uç dahil) | |
+| POST | `/forecasts/run` | Yönetici | Tahminleri hemen üretir (`weeks_ahead` 1–12, varsayılan 4); hafta, kategori ve satır sayısını döner | |
+
 ## Mağaza
 
 Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş anında sepeti yeniden doğrular.
@@ -220,6 +231,7 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | GET | `/catalog/categories` | Müşteri | İçinde satışta ürün bulunan aktif kategoriler | |
 | GET | `/catalog/products` | Müşteri | Katalog (sayfalı; `search`, `category_id`, `min_price`, `max_price`, `in_stock`, `sort`); maliyet dönmez | |
 | GET | `/catalog/products/{product_id}` | Müşteri | Ürün detayı | `PRODUCT_UNAVAILABLE` (404) |
+| GET | `/catalog/products/{product_id}/also-bought` | Müşteri | "Bunu alanlar bunları da aldı": en fazla `limit` (1–12, varsayılan 4) görünür ve stokta ürün; her biri `reason` ile (`birlikte_alinan`: ürün düzeyi birliktelik kuralı, `kategori`: birlikte alınan kategori ya da aynı kategori). Sıra: kurallar (confidence, lift) → birlikte alınan kategorilerin en çok satanları → aynı kategori | `PRODUCT_UNAVAILABLE` (404) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |

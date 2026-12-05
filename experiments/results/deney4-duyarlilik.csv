@@ -1,0 +1,41 @@
+stoksuz_kalma_carpani,lead_time,policy,toplam_maliyet,stoksuz_kategori_hafta,ortalama_stok,fill_rate
+0.5,1,Chronos-2 (Zero-Shot),19635.8039,29,23.5068,0.9834
+0.5,1,Hareketli Ortalama (4H),19826.9481,45,18.8598,0.9656
+0.5,1,LightGBM (Kantil),22031.2454,29,22.4206,0.9674
+0.5,1,Geçen Haftanın Aynısı,25428.7466,46,20.375,0.9504
+0.5,1,Sabit min_stock kuralı,31563.0911,69,38.6284,0.9671
+0.5,2,Hareketli Ortalama (4H),26702.5492,35,32.6064,0.9723
+0.5,2,Chronos-2 (Zero-Shot),30370.3406,21,38.5811,0.9788
+0.5,2,LightGBM (Kantil),32859.1021,25,36.4679,0.9611
+0.5,2,Geçen Haftanın Aynısı,35326.396,45,31.6689,0.932
+0.5,2,Sabit min_stock kuralı,67585.7304,146,22.8209,0.7882
+1.0,1,Chronos-2 (Zero-Shot),22610.0247,19,27.8919,0.9914
+1.0,1,Hareketli Ortalama (4H),25311.4155,36,22.2669,0.9755
+1.0,1,LightGBM (Kantil),28613.4192,26,26.6199,0.9746
+1.0,1,Geçen Haftanın Aynısı,30955.3369,36,23.1182,0.9677
+1.0,1,Sabit min_stock kuralı,39551.4461,69,38.6284,0.9671
+1.0,2,Hareketli Ortalama (4H),31520.8106,26,38.0693,0.9834
+1.0,2,Chronos-2 (Zero-Shot),35637.8878,13,45.7618,0.9876
+1.0,2,Geçen Haftanın Aynısı,41925.1658,35,36.1909,0.9571
+1.0,2,LightGBM (Kantil),42122.0234,19,43.0963,0.9702
+1.0,2,Sabit min_stock kuralı,121430.2904,146,22.8209,0.7882
+2.0,1,Chronos-2 (Zero-Shot),25638.7028,11,32.0895,0.9953
+2.0,1,Hareketli Ortalama (4H),30935.169,31,25.4223,0.9832
+2.0,1,LightGBM (Kantil),37302.7444,20,30.5642,0.98
+2.0,1,Geçen Haftanın Aynısı,38330.3213,25,26.022,0.9774
+2.0,1,Sabit min_stock kuralı,55528.1561,69,38.6284,0.9671
+2.0,2,Hareketli Ortalama (4H),36321.0546,20,43.1757,0.9905
+2.0,2,Chronos-2 (Zero-Shot),41227.183,10,52.5372,0.9918
+2.0,2,Geçen Haftanın Aynısı,48882.7431,24,40.6892,0.9735
+2.0,2,LightGBM (Kantil),54474.0784,13,49.3361,0.9762
+2.0,2,Sabit min_stock kuralı,229119.4104,146,22.8209,0.7882
+4.0,1,Chronos-2 (Zero-Shot),29484.9329,8,35.9966,0.9969
+4.0,1,Hareketli Ortalama (4H),37569.7229,23,28.4054,0.9888
+4.0,1,Geçen Haftanın Aynısı,46305.1211,21,28.7213,0.9844
+4.0,1,LightGBM (Kantil),51303.8494,15,34.3041,0.9832
+4.0,1,Sabit min_stock kuralı,87481.5761,69,38.6284,0.9671
+4.0,2,Hareketli Ortalama (4H),41217.0405,17,47.9966,0.9947
+4.0,2,Chronos-2 (Zero-Shot),46391.8923,9,58.8226,0.9946
+4.0,2,Geçen Haftanın Aynısı,62337.2897,22,45.1486,0.9808
+4.0,2,LightGBM (Kantil),72136.4075,12,55.0794,0.9804
+4.0,2,Sabit min_stock kuralı,444497.6504,146,22.8209,0.7882

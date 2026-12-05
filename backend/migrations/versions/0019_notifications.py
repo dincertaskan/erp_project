@@ -3,8 +3,8 @@
 Bildirim merkezi (PBI-51, FR-25): alıcı kullanıcı başına bildirim satırı ve kişisel okundu işareti (read_at).
 Kısmi tekil indeks aynı kayıt için kullanıcı başına tek okunmamış bildirime izin verir.
 
-Revision ID: 0017
-Revises: 0016
+Revision ID: 0019
+Revises: 0018
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0017"
-down_revision: str | Sequence[str] | None = "0016"
+revision: str = "0019"
+down_revision: str | Sequence[str] | None = "0018"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

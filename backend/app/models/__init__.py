@@ -1,3 +1,4 @@
+from app.models.association import CategoryAssociation, ProductAssociation
 from app.models.audit import AuditEvent, AuditLog
 from app.models.catalog import Category, Product
 from app.models.demand import DemandRequest
@@ -12,6 +13,7 @@ from app.models.enums import (
     StockMovementType,
     UserRole,
 )
+from app.models.forecast import Forecast
 from app.models.inventory import StockMovement
 from app.models.notification import Notification
 from app.models.order import Order, OrderCodeCounter, OrderItem, OrderStatusHistory
@@ -30,8 +32,10 @@ __all__ = [
     "AuditEvent",
     "AuditLog",
     "Category",
+    "CategoryAssociation",
     "Customer",
     "DemandRequest",
+    "Forecast",
     "LoginAttempt",
     "Notification",
     "NotificationType",
@@ -42,6 +46,7 @@ __all__ = [
     "OrderStatusHistory",
     "PaymentMethod",
     "Product",
+    "ProductAssociation",
     "PurchaseOrder",
     "PurchaseOrderCodeCounter",
     "PurchaseOrderLine",

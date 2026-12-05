@@ -56,6 +56,7 @@ export const queryKeys = {
     products: (filters: unknown) => ['catalog', 'products', filters] as const,
     productPrefix: ['catalog', 'product'] as const,
     product: (id: string | undefined) => ['catalog', 'product', id] as const,
+    alsoBought: (id: string | undefined) => ['catalog', 'product', id, 'also-bought'] as const,
   },
 
   me: {

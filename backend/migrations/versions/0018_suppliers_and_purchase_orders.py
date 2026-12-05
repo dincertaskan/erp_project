@@ -4,8 +4,8 @@ Tedarikçi ve satın alma siparişi (PBI-48): tedarikçiler, ürünün varsayıl
 satın alma siparişleri, satırları ve durum geçmişi, yıl bazlı SAT-YYYY-NNNNNN sayacı. Teslim alınan miktarlar
 stoğa yeni "purchase_in" hareket türüyle işlenir; hareket purchase_order_id ile siparişe bağlanır.
 
-Revision ID: 0016
-Revises: 0015
+Revision ID: 0018
+Revises: 0017
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0016"
-down_revision: str | Sequence[str] | None = "0015"
+revision: str = "0018"
+down_revision: str | Sequence[str] | None = "0017"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

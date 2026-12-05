@@ -13,6 +13,7 @@ from app.controllers import (
     customer_controller,
     dashboard_controller,
     demand_controller,
+    forecast_controller,
     health_controller,
     notification_controller,
     order_controller,
@@ -84,6 +85,7 @@ def create_app() -> FastAPI:
     application.include_router(report_controller.router)
     application.include_router(audit_controller.router)
     application.include_router(notification_controller.router)
+    application.include_router(forecast_controller.router)
 
     return application
 
