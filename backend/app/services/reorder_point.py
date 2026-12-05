@@ -35,6 +35,8 @@ def lead_time_demand_quantile(daily: Sequence[int], lead_time: int, level: float
     Kantil gözlenmiş bir değerdir ve yukarı yuvarlanır: 20 pencerede %95, en büyük 19. değer değil 19. sıradaki
     değerdir (ceil(0,95 x 20) = 19). Böylece eşik hiçbir zaman geçmişte görülmemiş bir sayı olmaz.
     """
+    if not 0 < level < 1:
+        raise ValueError("Kantil düzeyi 0 ile 1 arasında olmalıdır.")
     if lead_time < 1:
         raise ValueError("Tedarik süresi en az 1 gün olmalıdır.")
     if len(daily) < lead_time:
