@@ -1,7 +1,7 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, App, Button, Card, Col, Descriptions, Result, Row, Space, Steps, Table, Typography } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Result, Row, Space, Steps, Table, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, api, errorMessage } from '@/api/client';
@@ -15,6 +15,7 @@ import { ShipmentModal } from '@/components/ShipmentModal';
 import { MovementQuantity, MovementTypeTag, OrderStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const FLOW: OrderStatus[] = ['pending', 'preparing', 'shipped', 'completed'];
@@ -55,7 +56,6 @@ export function OrderDetailPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
-  const { message } = App.useApp();
   const queryKey = ['orders', id];
   const [editingShipment, setEditingShipment] = useState(false);
 
@@ -66,6 +66,18 @@ export function OrderDetailPage() {
   } = useQuery({
     queryKey,
     queryFn: async () => (await api.get<OrderDetail>(`/orders/${id}`)).data,
+  });
+
+  // Hata kargo penceresinde gösterilir; bu yüzden mutateAsync ile çağırana iletilir.
+  const shipmentUpdate = useApiMutation({
+    mutationFn: async (shipment: ShipmentInput) =>
+      (await api.put<OrderDetail>(`/orders/${id}/shipment`, shipment)).data,
+    successMessage: (data) => `${data.order_code}: Kargo bilgisi güncellendi.`,
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKey, data);
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+    onError: () => true,
   });
 
   usePageTitle(order ? `Sipariş ${order.order_code}` : 'Sipariş Detayı');
@@ -88,10 +100,7 @@ export function OrderDetailPage() {
   const canEditShipment = order.status === 'shipped' && order.source === 'app';
 
   const saveShipment = async (shipment: ShipmentInput) => {
-    const { data } = await api.put<OrderDetail>(`/orders/${order.id}/shipment`, shipment);
-    queryClient.setQueryData(queryKey, data);
-    void queryClient.invalidateQueries({ queryKey: ['orders'] });
-    message.success(`${order.order_code}: Kargo bilgisi güncellendi.`);
+    await shipmentUpdate.mutateAsync(shipment);
   };
   const shortageById = new Map(order.shortages.map((s) => [s.product_id, s]));
 

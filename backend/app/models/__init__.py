@@ -11,7 +11,7 @@ from app.models.enums import (
 )
 from app.models.forecast import Forecast
 from app.models.inventory import StockMovement
-from app.models.order import Order, OrderItem, OrderStatusHistory
+from app.models.order import Order, OrderCodeCounter, OrderItem, OrderStatusHistory
 from app.models.stock_count import StockCount, StockCountLine
 from app.models.user import Customer, LoginAttempt, User
 
@@ -24,6 +24,7 @@ __all__ = [
     "Forecast",
     "LoginAttempt",
     "Order",
+    "OrderCodeCounter",
     "OrderItem",
     "OrderStatus",
     "OrderStatusHistory",

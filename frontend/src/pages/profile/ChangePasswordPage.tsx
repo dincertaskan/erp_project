@@ -1,5 +1,5 @@
 import { PageContainer } from '@ant-design/pro-components';
-import { Alert, App, Button, Card, Form, Input, Space } from 'antd';
+import { Alert, Button, Card, Form, Input, Space } from 'antd';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,8 +7,8 @@ import { api, tokenStorage } from '@/api/client';
 import type { TokenResponse } from '@/api/types';
 import { ME_QUERY_KEY } from '@/auth/context';
 import { PasswordStrength } from '@/components/PasswordStrength';
-import { applyServerErrors } from '@/utils/forms';
 import { confirmRules, passwordRules } from '@/utils/password';
+import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface PasswordForm {
@@ -20,29 +20,29 @@ interface PasswordForm {
 /** E-04 Şifre Değiştir */
 export function ChangePasswordPage() {
   usePageTitle('Şifre Değiştir');
-  const { message } = App.useApp();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<PasswordForm>();
   const newPassword = Form.useWatch('new_password', form);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
-  const onFinish = async ({ current_password, new_password }: PasswordForm) => {
-    setError(null);
-    setSaving(true);
-    try {
-      const { data } = await api.post<TokenResponse>('/auth/me/password', { current_password, new_password });
+  const change = useApiMutation({
+    mutationFn: async ({ current_password, new_password }: PasswordForm) =>
+      (await api.post<TokenResponse>('/auth/me/password', { current_password, new_password })).data,
+    successMessage: 'Şifreniz güncellendi. Diğer cihazlardaki oturumlarınız kapatıldı.',
+    onSuccess: (data) => {
       // Şifre değişince sunucu tüm eski token'ları geçersiz kılar; bu oturum yanıttaki yeni token'la sürer.
       tokenStorage.set(data.access_token);
       queryClient.setQueryData(ME_QUERY_KEY, data.user);
       form.resetFields();
-      message.success('Şifreniz güncellendi. Diğer cihazlardaki oturumlarınız kapatıldı.');
-    } catch (err) {
-      setError(applyServerErrors(form, err));
-    } finally {
-      setSaving(false);
-    }
+    },
+    form,
+    showError: setError,
+  });
+
+  const onFinish = (values: PasswordForm) => {
+    setError(null);
+    change.mutate(values);
   };
 
   return (
@@ -90,7 +90,7 @@ export function ChangePasswordPage() {
           </Form.Item>
           <Space style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <Button onClick={() => navigate('/profile')}>Vazgeç</Button>
-            <Button type="primary" htmlType="submit" loading={saving}>
+            <Button type="primary" htmlType="submit" loading={change.isPending}>
               Şifreyi Güncelle
             </Button>
           </Space>
