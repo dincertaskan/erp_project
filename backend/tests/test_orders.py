@@ -1,9 +1,12 @@
 import threading
+from datetime import datetime
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import delete, select
 
+from app.core.clock import BUSINESS_TZ
 from app.core.config import settings
 from app.core.errors import ConflictError
 from app.core.security import hash_password
@@ -11,6 +14,7 @@ from app.models import (
     Category,
     Customer,
     Order,
+    OrderCodeCounter,
     OrderItem,
     OrderStatus,
     OrderStatusHistory,
@@ -21,7 +25,9 @@ from app.models import (
     User,
     UserRole,
 )
+from app.repositories.order_repository import OrderRepository
 from app.schemas.order import OrderAction
+from app.services import order_builder
 from app.services.order_service import OrderService
 from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique, unique_email
 
@@ -83,6 +89,64 @@ def test_order_codes_are_sequential(client, admin, customer, make_product):
     second = create_order(client, admin, customer, [(product, 1)]).json()["order_code"]
 
     assert int(second[-6:]) == int(first[-6:]) + 1
+
+
+def test_order_code_sequence_restarts_every_year(client, admin, customer, make_product, monkeypatch):
+    """PBI-10 kararı: yıl İstanbul saatine göre belirlenir ve sıra her yıl 000001'den başlar."""
+    product = make_product()
+
+    def create_at(*moment):
+        fake_clock = SimpleNamespace(now=lambda: datetime(*moment, tzinfo=BUSINESS_TZ))
+        monkeypatch.setattr(order_builder, "clock", fake_clock)
+        return create_order(client, admin, customer, [(product, 1)]).json()["order_code"]
+
+    codes = [
+        create_at(2031, 12, 31, 23, 58),
+        create_at(2031, 12, 31, 23, 59),
+        create_at(2032, 1, 1, 0, 0),  # UTC'de hâlâ 2031 ama iş yerinde yeni yıl
+        create_at(2032, 1, 1, 0, 1),
+    ]
+
+    assert codes == ["SIP-2031-000001", "SIP-2031-000002", "SIP-2032-000001", "SIP-2032-000002"]
+
+
+def test_rolled_back_order_does_not_consume_a_number(db):
+    orders = OrderRepository(db)
+    assert orders.next_code(2033) == "SIP-2033-000001"
+
+    savepoint = db.begin_nested()
+    orders.next_code(2033)
+    savepoint.rollback()
+
+    assert orders.next_code(2033) == "SIP-2033-000002"
+
+
+def test_concurrent_order_codes_never_collide():
+    """Aynı yıl için eşzamanlı istekler sayaç satırında sıraya girer; her biri farklı numara alır."""
+    year, workers = 2034, 6
+    barrier = threading.Barrier(workers, timeout=THREAD_JOIN_TIMEOUT)
+    codes: list[str] = []
+
+    def clear_counter():
+        with ConcurrentSession() as session:
+            session.execute(delete(OrderCodeCounter).where(OrderCodeCounter.year == year))
+            session.commit()
+
+    def take_code():
+        with ConcurrentSession() as session:
+            barrier.wait()
+            codes.append(OrderRepository(session).next_code(year))
+            session.commit()
+
+    clear_counter()  # yarıda kalmış önceki bir çalışmadan satır kalmışsa
+    threads = [threading.Thread(target=take_code) for _ in range(workers)]
+    try:
+        for thread in threads:
+            thread.start()
+        join_threads(threads)
+        assert sorted(codes) == [f"SIP-{year}-{n:06d}" for n in range(1, workers + 1)]
+    finally:
+        clear_counter()
 
 
 def test_client_prices_are_ignored(client, admin, customer, make_product):
