@@ -5,12 +5,21 @@ const paths = (groups: NavGroup[]): string[] => groups.flatMap((group) => group.
 describe('navigationForRole', () => {
   it('shows every module to admins', () => {
     expect(paths(navigationForRole(adminNavigation, 'admin'))).toEqual(
-      expect.arrayContaining(['/dashboard', '/categories', '/customers', '/reports', '/users', '/stock/critical']),
+      expect.arrayContaining([
+        '/dashboard',
+        '/assistant',
+        '/categories',
+        '/customers',
+        '/reports',
+        '/users',
+        '/stock/critical',
+      ]),
     );
   });
 
   it('limits warehouse staff to products, stock, purchasing and orders', () => {
     expect(paths(navigationForRole(adminNavigation, 'warehouse'))).toEqual([
+      '/assistant',
       '/products',
       '/stock',
       '/stock/movements',
@@ -24,6 +33,7 @@ describe('navigationForRole', () => {
 
   it('hides groups left without items', () => {
     expect(navigationForRole(adminNavigation, 'warehouse').map((group) => group.key)).toEqual([
+      'general',
       'catalog',
       'stock',
       'purchasing',
