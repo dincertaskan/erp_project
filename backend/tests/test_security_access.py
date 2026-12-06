@@ -22,6 +22,9 @@ ANY_ROLE_ROUTES = {
     ("PATCH", "/auth/me"),
     ("POST", "/auth/me/password"),
     ("POST", "/auth/logout"),
+    ("POST", "/assistant/query"),
+    ("POST", "/assistant/confirm"),
+    ("POST", "/assistant/validate"),
 }
 STAFF_PREFIXES = (
     "/users",
