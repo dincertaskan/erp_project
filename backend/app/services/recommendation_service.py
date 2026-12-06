@@ -212,8 +212,8 @@ class RecommendationService:
                 [DraftItem(product_id=rec.product_id, quantity=order_qty)],
                 note=payload.note or f"Öneri #{rec.id} onayından oluşturuldu",
             )
-            drafts_created = len(draft_res.created)
-            draft_codes = [d.code for d in draft_res.created if getattr(d, "code", None)]
+            drafts_created = len(draft_res.orders)
+            draft_codes = [d.code for d in draft_res.orders if getattr(d, "code", None)]
             skipped = [s.model_dump() if hasattr(s, "model_dump") else dict(s) for s in draft_res.skipped]
 
         self.db.commit()
