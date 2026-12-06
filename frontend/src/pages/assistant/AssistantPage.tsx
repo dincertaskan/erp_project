@@ -205,7 +205,7 @@ export function AssistantPage() {
                 message="Bu aksiyon onay gerektirir"
                 description={
                   <Space direction="vertical" size="small">
-                    <span>??lem onays?z ?al??t?r?lmad?. Onaylamak istiyor musunuz?</span>
+                    İşlem onaysız çalıştırılmadı. Onaylamak istiyor musunuz?
                     <Button
                       type="primary"
                       size="small"
