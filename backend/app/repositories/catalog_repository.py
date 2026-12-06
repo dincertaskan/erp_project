@@ -8,13 +8,13 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models import Category, Product, StockMovement, StockMovementType
 from app.repositories.search import contains_pattern, escape_like
-from app.repositories.stock_repository import CRITICAL, OUT_OF_STOCK, SUFFICIENT
+from app.repositories.stock_repository import critical, out_of_stock, sufficient
 from app.schemas.catalog import ProductSort, StockStatus
 
 STOCK_STATUS_FILTERS = {
-    StockStatus.OUT_OF_STOCK: OUT_OF_STOCK,
-    StockStatus.CRITICAL: CRITICAL,
-    StockStatus.SUFFICIENT: SUFFICIENT,
+    StockStatus.OUT_OF_STOCK: out_of_stock,
+    StockStatus.CRITICAL: critical,
+    StockStatus.SUFFICIENT: sufficient,
 }
 
 
@@ -55,7 +55,11 @@ class ProductRepository:
         self.db = db
 
     def get(self, product_id: int) -> Product | None:
-        return self.db.scalar(select(Product).options(joinedload(Product.category)).where(Product.id == product_id))
+        return self.db.scalar(
+            select(Product)
+            .options(joinedload(Product.category), joinedload(Product.supplier))
+            .where(Product.id == product_id)
+        )
 
     def get_by_sku(self, sku: str) -> Product | None:
         return self.db.scalar(select(Product).where(Product.sku == sku))
@@ -84,13 +88,16 @@ class ProductRepository:
         if is_active is not None:
             query = query.where(Product.is_active.is_(is_active))
         if stock_status is not None:
-            query = query.where(STOCK_STATUS_FILTERS[stock_status])
+            query = query.where(STOCK_STATUS_FILTERS[stock_status]())
 
         total = self.db.scalar(select(func.count()).select_from(query.subquery()))
         column = getattr(Product, sort.value)
         order = column.desc() if descending else column.asc()
         products = self.db.scalars(
-            query.options(joinedload(Product.category)).order_by(order, Product.id).offset(offset).limit(limit)
+            query.options(joinedload(Product.category), joinedload(Product.supplier))
+            .order_by(order, Product.id)
+            .offset(offset)
+            .limit(limit)
         ).all()
         return list(products), total
 

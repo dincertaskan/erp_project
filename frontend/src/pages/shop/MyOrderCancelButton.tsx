@@ -1,3 +1,4 @@
+import { queryKeys } from '@/api/queryKeys';
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Button } from 'antd';
 import { ApiError, api } from '@/api/client';
@@ -14,7 +15,7 @@ export function MyOrderCancelButton({
 }) {
   const { modal } = App.useApp();
   const queryClient = useQueryClient();
-  const refreshOrders = () => void queryClient.invalidateQueries({ queryKey: ['me', 'orders'] });
+  const refreshOrders = () => void queryClient.invalidateQueries({ queryKey: queryKeys.me.orders.all });
   const cancelOrder = useApiMutation({
     mutationFn: async () => (await api.post<MyOrderDetail>(`/me/orders/${order.id}/cancel`)).data,
     successMessage: 'Siparişiniz iptal edildi.',

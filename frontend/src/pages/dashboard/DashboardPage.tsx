@@ -30,7 +30,6 @@ import { Link } from 'react-router-dom';
 import { api, errorMessage } from '@/api/client';
 import { StatIcon } from '@/components/StatIcon';
 import {
-  DASHBOARD_KEY,
   changePercent,
   useDashboardSummary,
   useSalesTrend,
@@ -39,13 +38,13 @@ import {
   type Period,
 } from '@/api/dashboard';
 import type { OrderListItem, OrderPage } from '@/api/orders';
-import { STOCK_KEY } from '@/api/stock';
 import type { CriticalProduct, Page } from '@/api/types';
 import { ProductThumb } from '@/components/ProductThumb';
 import { OrderStatusTag, StockStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDateTime, formatNumber, formatRelative } from '@/utils/format';
 import { SalesTrendChart } from './SalesTrendChart';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { queryKeys } from '@/api/queryKeys';
 
 const periodOptions = [
   { label: 'Bugün', value: 'today' },
@@ -93,19 +92,19 @@ export function DashboardPage() {
   const trend = useSalesTrend(granularity);
   const top = useTopProducts(period);
   const critical = useQuery({
-    queryKey: [...STOCK_KEY, 'critical', 'top5'],
+    queryKey: queryKeys.stock.criticalTop5(),
     queryFn: async () =>
       (await api.get<Page<CriticalProduct>>('/stock/critical', { params: { page_size: 5 } })).data.items,
   });
   const recent = useQuery({
-    queryKey: ['orders', 'recent'],
+    queryKey: queryKeys.orders.recent(),
     queryFn: async () => (await api.get<OrderPage>('/orders', { params: { page_size: 10 } })).data.items,
   });
 
   const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: DASHBOARD_KEY });
-    void queryClient.invalidateQueries({ queryKey: STOCK_KEY });
-    void queryClient.invalidateQueries({ queryKey: ['orders', 'recent'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orders.recent() });
   };
 
   const s = summary.data;
@@ -269,11 +268,11 @@ export function DashboardPage() {
                     },
                     { title: 'SKU', dataIndex: 'sku' },
                     { title: 'Stok', dataIndex: 'stock', align: 'right', render: formatNumber },
-                    { title: 'Min.', dataIndex: 'min_stock', align: 'right', render: formatNumber },
+                    { title: 'Eşik', dataIndex: 'critical_threshold', align: 'right', render: formatNumber },
                     {
                       title: 'Durum',
                       key: 'status',
-                      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+                      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
                     },
                   ]}
                 />

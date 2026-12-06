@@ -138,6 +138,9 @@ sequenceDiagram
 Ayrıntılar:
 
 - **Sipariş kilidi:** `OrderRepository.lock` sipariş satırını `FOR UPDATE` ile kilitler; aynı siparişe gelen eşzamanlı istekler (ör. iki kez onay) sırayla çalışır. İkinci istek siparişi artık Hazırlanıyor durumunda bulur ve 409 `INVALID_TRANSITION` alır.
+- **Bildirim merkezi (PBI-51):** `notifications` tablosunda alıcı başına bir satır tutulur (rol hedefli tek satır yerine); okundu işareti kişisel kalır ve "okunmamış" sorguları kullanıcı indeksiyle hızlıdır. Kritik stok bildirimi stok defterinde (`stock_ledger.apply_movement` → `services.notifications.on_stock_change`), stoğa gelince haber ver talepleriyle birlikte, hareketle aynı işlemde yazılır; eşik geçişi yoksa sorgu çalışmaz. Alıcılar tek `INSERT … SELECT … ON CONFLICT DO NOTHING` ifadesiyle eklenir; `(user_id, type, entity_type, entity_id) WHERE read_at IS NULL` kısmi tekil indeksi aynı açık durumun tekrar bildirilmesini önler. Geciken satın alma bildirimleri `python -m app.notifications` komutuyla (cron) üretilir; uygulama içinde zamanlayıcı yoktur. Önyüzdeki zil okunmamış sayısını dakikada bir yoklar.
+- **Dinamik yeniden sipariş noktası (PBI-47):** `python -m app.reorder_points` her aktif ürün için tedarik süresi (`REORDER_LEAD_TIME_DAYS`, varsayılan 7 gün) boyunca beklenen talebin üst kantilini (`REORDER_SERVICE_LEVEL`, varsayılan 0,95) son `REORDER_HISTORY_DAYS` günün satışından hesaplar ve `products.reorder_point` sütununa yazar. Satış, ciro kuralıyla aynı siparişlerden ve sipariş gününe göre sayılır; geçmiş ürünün ilk satışından başlar, tedarik süresinin iki katından kısaysa eşik boş kalır. `DYNAMIC_REORDER_POINT=true` iken kritik stok tanımı (`stock_repository.critical_threshold`) `coalesce(reorder_point, min_stock)` kullanır; kapalıyken eski davranış (`min_stock`) sürer. Komut satış verisi değiştikçe (ör. her gece) yeniden çalıştırılmalıdır.
+- **Birlikte alınan ürünler (PBI-55):** `python -m app.associations` iptal edilmemiş siparişleri sepet sayıp ürün ve kategori çiftlerini veritabanında sayar (`AssociationRepository.basket_counts`), support / confidence / lift ile kuralları çıkarır (`app/domain/associations.py`) ve `product_associations`, `category_associations` tablolarını tek işlemde baştan yazar. Ürün sayfasının `GET /catalog/products/{id}/also-bought` ucu (`CatalogService.also_bought`) önce ürün kurallarını, sonra birlikte alınan kategorilerin en çok satan ürünlerini, en son aynı kategori listesini kullanır; görünürlük ve stok her istekte yeniden süzülür.
 - **Stok kilidi:** `STOCK_STRATEGY=pessimistic` (varsayılan) ürün satırlarını kimlik sırasıyla kilitler; böylece çok ürünlü siparişler birbirini kilitlemez. `optimistic` modda kilit alınmaz, güncelleme `version` sütunuyla yapılır; araya başka bir yazma girerse commit `StockConflictError` verir ve işlem baştan (en fazla 3 kez) denenir. Denemeler tükenirse 409 `STOCK_CONFLICT` döner. `none` yalnızca deney referansıdır, üretimde kullanılmaz.
 - **Yazılanlar:** her kalem için ürün stoğu düşülür ve `stock_movements` tablosuna `order_out` hareketi (önceki ve yeni stokla) eklenir; siparişin durumu Hazırlanıyor olur, `approved_at` doldurulur ve `order_status_history` tablosuna bir satır eklenir. Hepsi tek commit'tedir.
 - **İşlem geçmişi:** onay `audit_logs` tablosuna yazılmaz; aynı akıştaki sipariş iptali yazılır (iptal Hazırlanıyor durumundaki siparişte stoğu `cancel_return` hareketiyle geri ekler).
@@ -161,6 +164,13 @@ erDiagram
     users |o--o{ orders : "oluşturan"
     users |o--o{ order_status_history : "değiştiren"
     users |o--o{ audit_logs : "yapan"
+    suppliers |o--o{ products : "varsayılan tedarikçi"
+    suppliers ||--o{ purchase_orders : "sipariş verilir"
+    purchase_orders ||--|{ purchase_order_lines : "satırlar"
+    products ||--o{ purchase_order_lines : "satın alınır"
+    purchase_orders ||--o{ purchase_order_status_history : "durum geçmişi"
+    purchase_orders |o--o{ stock_movements : "teslim alma"
+    users ||--o{ notifications : "alıcı"
 
     users {
         int id PK
@@ -195,6 +205,9 @@ erDiagram
         decimal cost_price
         int stock
         int min_stock
+        int reorder_point
+        int supplier_id FK
+        int lead_time_days
         int version
         enum source "app, olist"
     }
@@ -203,6 +216,7 @@ erDiagram
         int product_id FK
         int user_id FK
         int order_id FK
+        int purchase_order_id FK
         enum movement_type
         int quantity
         int previous_stock
@@ -245,6 +259,52 @@ erDiagram
         jsonb new_value
         string ip_address
     }
+    suppliers {
+        int id PK
+        string name UK
+        string contact_name
+        string phone
+        string email
+        bool is_active
+    }
+    purchase_orders {
+        int id PK
+        string code UK
+        int supplier_id FK
+        enum status
+        date order_date
+        date expected_date
+        int created_by_id FK
+        datetime sent_at
+        datetime received_at
+        datetime cancelled_at
+    }
+    purchase_order_lines {
+        int id PK
+        int purchase_order_id FK
+        int product_id FK
+        int quantity
+        decimal unit_cost
+        int received_qty
+    }
+    purchase_order_status_history {
+        int id PK
+        int purchase_order_id FK
+        enum from_status
+        enum to_status
+        int changed_by_id FK
+        datetime changed_at
+    }
+    notifications {
+        bigint id PK
+        int user_id FK
+        enum type
+        string title
+        string link
+        string entity_type
+        int entity_id
+        datetime read_at
+    }
     login_attempts {
         bigint id PK
         string email
@@ -256,9 +316,13 @@ erDiagram
 - **users / customers:** giriş yapan herkes `users` tablosundadır; rol `admin`, `warehouse` ya da `customer` olur. `customers` iş kaydıdır; müşteri hesabı olan kayıt `user_id` ile kullanıcıya bağlanır, yöneticinin eklediği müşterinin hesabı olmayabilir. Davet kodu özet olarak (`invite_code_digest`) ve son geçerlilik zamanıyla saklanır.
 - **token_version:** çıkışta ve şifre değişikliğinde artırılır; eski token'lar geçersiz olur.
 - **products.version:** iyimser stok stratejisinde sürüm kontrolü için kullanılır.
-- **stock_movements:** her stok değişikliğinin değiştirilemez kaydı; türler `in`, `out`, `order_out`, `cancel_return`, `count_in`, `count_out` (sayım düzeltmesi).
+- **stock_movements:** her stok değişikliğinin değiştirilemez kaydı; türler `in`, `out`, `order_out`, `cancel_return`, `count_in`, `count_out` (sayım düzeltmesi), `purchase_in` (satın alma teslimi; `purchase_order_id` ile siparişe bağlı).
+- **suppliers / products.supplier_id / products.lead_time_days:** tedarikçi kartları ve ürünün varsayılan tedarikçisi ile tedarik süresi (PBI-48). Ürün başına tek tedarikçi tutulur (ayrı ürün–tedarikçi tablosu yok); tedarik süresi bu yüzden üründedir. Tedarikçi silinmez, pasife alınır.
+- **purchase_orders / purchase_order_lines / purchase_order_status_history:** satın alma siparişleri (`draft` → `ordered` → `partially_received` → `received`, ya da `cancelled`), satırlar (miktar, birim maliyet, teslim alınan miktar; `received_qty ≤ quantity` kısıtı) ve kimin ne zaman durum değiştirdiği. Kodlar yıllık `purchase_order_code_counters` sayacından gelir (`SAT-YYYY-NNNNNN`). Teslim alma stok defterinden (`stock_ledger.apply_movement`) geçer; sipariş satırı kilitlenerek aynı miktarın iki kez stoğa girmesi engellenir.
 - **stock_counts / stock_count_lines:** stok sayımı oturumları ve ürün başına sayılan miktar; tamamlanınca satıra o anki sistem stoğu, Hazırlanıyor durumundaki siparişlerdeki miktar (`reserved_qty`; stoğu düşülmüş ama hâlâ rafta), fark (sayılan − stok − reserved) ve yazılan hareket (`movement_id`) kaydedilir.
+- **forecasts:** kategori bazlı haftalık talep tahminleri (`q10`, `q50`, `q90`); kategori, hafta, ufuk ve model başına tek satır. `python -m app.forecasts` komutuyla haftada bir üretilir, yeniden üretim satırın üzerine yazar.
 - **orders.status:** `pending` (Onay Bekliyor), `preparing` (Hazırlanıyor), `shipped` (Kargolandı), `completed` (Tamamlandı), `cancelled` (İptal). Fiyat sipariş anında `order_items.unit_price` alanına kopyalanır.
 - **audit_logs:** yönetim işlemlerinin ve başarısız girişlerin kaydı (İşlem Geçmişi sayfası). Önceki ve yeni değer JSON olarak saklanır; kullanıcı silinirse `actor_id` boşalır.
+- **notifications:** uygulama içi bildirimler (PBI-51); türler `critical_stock`, `recommendation_pending`, `purchase_order_late`. Alıcı başına satır, `read_at` okundu işareti; aynı kayıt için kullanıcı başına tek okunmamış bildirim (kısmi tekil indeks). Kullanıcı silinirse bildirimleri de silinir.
 - **login_attempts:** hatalı giriş denemeleri; e-posta ve IP bazlı giriş sınırı bu tablodan hesaplanır.
 - **source / external_id:** Olist'ten aktarılan kayıtları uygulamada oluşturulanlardan ayırır.

@@ -251,6 +251,38 @@ body {
   gap: 8px;
 }
 
+/* Bildirim zili açılır penceresi (PBI-51) */
+.notification-panel {
+  width: min(360px, calc(100vw - 32px));
+}
+
+.notification-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.notification-panel .ant-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.notification-item {
+  cursor: pointer;
+  border-radius: 6px;
+  padding-inline: 8px !important;
+}
+
+.notification-item:hover,
+.notification-item:focus-visible {
+  background: var(--c-surface-hover);
+}
+
+.notification-item--unread {
+  background: var(--c-primary-soft);
+}
+
 .ant-btn.app-topbar__menu-button {
   display: none;
 }

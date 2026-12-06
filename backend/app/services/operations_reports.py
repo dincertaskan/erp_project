@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.models import OrderStatus
 from app.repositories.report_repository import ReportRepository
-from app.schemas.catalog import stock_status
+from app.schemas.catalog import critical_threshold, stock_status
 from app.schemas.report import (
     OrderReport,
     OrderReportRow,
@@ -65,7 +65,7 @@ class StockReportService:
                     stock_out=stock_out,
                     closing_stock=closing,
                     stock_value=(product.cost_price * closing).quantize(Decimal("0.01")),
-                    status=STOCK_STATUS_TR[stock_status(closing, product.min_stock).value],
+                    status=STOCK_STATUS_TR[stock_status(closing, critical_threshold(product)).value],
                 )
             )
         totals = StockReportTotals(

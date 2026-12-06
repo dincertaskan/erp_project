@@ -1,3 +1,5 @@
+import { queryKeys } from '@/api/queryKeys';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   ModalForm,
@@ -9,10 +11,9 @@ import {
   type ProColumns,
 } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, ColorPicker, Form, Popconfirm, Space, Typography } from 'antd';
+import { Button, ColorPicker, Form, Space, Typography } from 'antd';
 import type { FormInstance } from 'antd';
 import { useRef, useState } from 'react';
-import { CATEGORIES_KEY } from '@/api/catalog';
 import { api } from '@/api/client';
 import type { Category } from '@/api/types';
 import { ColorDot } from '@/components/CategoryTag';
@@ -41,7 +42,7 @@ export function CategoriesPage() {
 
   const refresh = () => {
     actionRef.current?.reload();
-    void queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
   };
 
   const openModal = (category: Category | null) => {
@@ -91,27 +92,20 @@ export function CategoriesPage() {
         <ActionLink key="edit" onClick={() => openModal(row)}>
           Düzenle
         </ActionLink>,
-        row.is_active ? (
-          <Popconfirm
-            key="status"
-            title="Kategori pasife alınsın mı?"
-            description={
-              row.product_count > 0
-                ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
-                : 'Pasif kategoriye yeni ürün eklenemez.'
-            }
-            okText="Pasife Al"
-            cancelText="Vazgeç"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => setStatus(row, false)}
-          >
-            <ActionLink danger>Pasife Al</ActionLink>
-          </Popconfirm>
-        ) : (
-          <ActionLink key="status" onClick={() => setStatus(row, true)}>
-            Aktifleştir
-          </ActionLink>
-        ),
+        <StatusToggle
+          key="status"
+          isActive={row.is_active}
+          title="Kategori pasife alınsın mı?"
+          description={
+            row.product_count > 0
+              ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
+              : 'Pasif kategoriye yeni ürün eklenemez.'
+          }
+          onChange={async (active) => {
+            await setStatus(row, active);
+          }}
+          variant="link"
+        />,
       ],
     },
   ];

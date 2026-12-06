@@ -3,6 +3,7 @@ import {
   CheckCircleOutlined,
   ClockCircleOutlined,
   CloseCircleOutlined,
+  EditOutlined,
   SyncOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -13,10 +14,12 @@ import {
   incomingMovementTypes,
   movementTypeLabels,
   orderStatusLabels,
+  purchaseOrderStatusLabels,
   roleLabels,
   stockCountStatusLabels,
   stockStatusLabels,
   type OrderStatus,
+  type PurchaseOrderStatus,
   type StockCountStatus,
   type StockMovementType,
   type StockStatus,
@@ -106,8 +109,9 @@ const stockStatusStyle: Record<StockStatus, { tone: Tone; icon?: ReactNode }> = 
   out_of_stock: { tone: tones.darkRed },
 };
 
-export function StockStatusTag({ stock, minStock }: { stock: number; minStock: number }) {
-  return <StockStatusLabel status={getStockStatus(stock, minStock)} />;
+/** threshold: ürünün critical_threshold değeri (min_stock ya da dinamik yeniden sipariş noktası) */
+export function StockStatusTag({ stock, threshold }: { stock: number; threshold: number }) {
+  return <StockStatusLabel status={getStockStatus(stock, threshold)} />;
 }
 
 export function StockStatusLabel({ status }: { status: StockStatus }) {
@@ -126,6 +130,7 @@ const movementTone: Record<StockMovementType, Tone> = {
   cancel_return: tones.blue,
   count_in: tones.cyan,
   count_out: tones.purple,
+  purchase_in: tones.navy,
 };
 
 export function MovementTypeTag({ type }: { type: StockMovementType }) {
@@ -154,6 +159,23 @@ const stockCountTone: Record<StockCountStatus, Tone> = {
 
 export function StockCountStatusTag({ status }: { status: StockCountStatus }) {
   return <ToneTag tone={stockCountTone[status]}>{stockCountStatusLabels[status]}</ToneTag>;
+}
+
+const purchaseOrderStyle: Record<PurchaseOrderStatus, { tone: Tone; icon: ReactNode }> = {
+  draft: { tone: tones.gray, icon: <EditOutlined /> },
+  ordered: { tone: tones.blue, icon: <ClockCircleOutlined /> },
+  partially_received: { tone: tones.amber, icon: <SyncOutlined /> },
+  received: { tone: tones.green, icon: <CheckCircleOutlined /> },
+  cancelled: { tone: tones.red, icon: <CloseCircleOutlined /> },
+};
+
+export function PurchaseOrderStatusTag({ status }: { status: PurchaseOrderStatus }) {
+  const { tone, icon } = purchaseOrderStyle[status];
+  return (
+    <ToneTag tone={tone} icon={icon}>
+      {purchaseOrderStatusLabels[status]}
+    </ToneTag>
+  );
 }
 
 export function ActiveTag({ active }: { active: boolean }) {

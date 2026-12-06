@@ -5,7 +5,8 @@ from enum import StrEnum
 
 from pydantic import Field, field_validator
 
-from app.models import StockMovementType
+from app.core.config import settings
+from app.models import Product, StockMovementType
 from app.schemas.common import ApiModel, RequestModel
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -19,14 +20,21 @@ class StockStatus(StrEnum):
     OUT_OF_STOCK = "out_of_stock"
 
 
-def stock_status(stock: int, min_stock: int) -> StockStatus:
-    """stock_repository'deki tanımların Python karşılığı: stok 0 ise tükendi, 0 < stok < minimum ise kritik.
+def critical_threshold(product: Product) -> int:
+    """stock_repository.critical_threshold'un Python karşılığı: ayar açıksa hesaplanmış eşik, yoksa min_stock."""
+    if settings.DYNAMIC_REORDER_POINT and product.reorder_point is not None:
+        return product.reorder_point
+    return product.min_stock
 
-    Önyüzdeki getStockStatus de aynı kuralı uygular.
+
+def stock_status(stock: int, threshold: int) -> StockStatus:
+    """stock_repository'deki tanımların Python karşılığı: stok 0 ise tükendi, 0 < stok < eşik ise kritik.
+
+    Eşik critical_threshold ile bulunur. Önyüzdeki getStockStatus de aynı kuralı uygular.
     """
     if stock <= 0:
         return StockStatus.OUT_OF_STOCK
-    if stock < min_stock:
+    if stock < threshold:
         return StockStatus.CRITICAL
     return StockStatus.SUFFICIENT
 
@@ -62,6 +70,11 @@ class CategoryRequest(RequestModel):
 # --- Ürünler ---
 
 
+class SupplierRef(ApiModel):
+    id: int
+    name: str
+
+
 class ProductOut(ApiModel):
     """Personelin gördüğü ürün bilgisi. Maliyet yalnızca yöneticiye gönderilir (karar 9)."""
 
@@ -73,7 +86,13 @@ class ProductOut(ApiModel):
     sale_price: Decimal
     stock: int
     min_stock: int
+    # Hesaplanmış yeniden sipariş noktası (PBI-47) ve stok durumunu belirleyen eşik.
+    reorder_point: int | None = None
+    critical_threshold: int
     stock_status: StockStatus
+    # Varsayılan tedarikçi ve tedarik süresi (gün, PBI-48)
+    supplier: SupplierRef | None = None
+    lead_time_days: int | None = None
     image_url: str | None
     is_active: bool
     created_at: datetime
@@ -107,6 +126,8 @@ class _ProductFields(RequestModel):
     sale_price: Decimal = Money
     cost_price: Decimal = Money
     min_stock: int = Field(0, ge=0)
+    supplier_id: int | None = None
+    lead_time_days: int | None = Field(None, ge=0, le=365)
     description: str | None = Field(None, max_length=2000)
     image_url: str | None = Field(None, max_length=500)
     is_active: bool = True

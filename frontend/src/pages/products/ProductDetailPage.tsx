@@ -1,14 +1,16 @@
+import { queryKeys } from '@/api/queryKeys';
+import { DetailState } from '@/components/DetailState';
+import { StatusToggle } from '@/components/StatusToggle';
 import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Col, Descriptions, Popconfirm, Result, Row, Space, Statistic, Typography } from 'antd';
+import { Button, Card, Col, Descriptions, Row, Space, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, ApiError, errorMessage } from '@/api/client';
+import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
 import type { Page, ProductDetail, StockMovement } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
-import { FullPageSpinner } from '@/auth/guards';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
 import { StockMovementModal } from '@/components/StockMovementModal';
@@ -45,7 +47,7 @@ export function ProductDetailPage() {
   const queryClient = useQueryClient();
   const [editOpen, setEditOpen] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
-  const queryKey = ['products', id];
+  const queryKey = queryKeys.products.detail(id);
 
   const {
     data: product,
@@ -65,14 +67,14 @@ export function ProductDetailPage() {
 
   usePageTitle(product?.name ?? 'Ürün Detayı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !product) {
-    const notFound = error instanceof ApiError && error.status === 404;
+  if (isPending || error || !product) {
     return (
-      <Result
-        status={notFound ? '404' : 'error'}
-        title={notFound ? 'Ürün bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/products')}>Ürünlere Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Ürün bulunamadı"
+        backLabel="Ürünlere Dön"
+        onBack={() => navigate('/products')}
       />
     );
   }
@@ -142,23 +144,15 @@ export function ProductDetailPage() {
               <Button key="edit" onClick={() => setEditOpen(true)}>
                 Düzenle
               </Button>,
-              product.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title={DEACTIVATE_PRODUCT_TITLE}
-                  description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(false)}
-                >
-                  <Button danger>Pasife Al</Button>
-                </Popconfirm>
-              ) : (
-                <Button key="status" onClick={() => setStatus(true)}>
-                  Aktifleştir
-                </Button>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={product.is_active}
+                title={DEACTIVATE_PRODUCT_TITLE}
+                description={DEACTIVATE_PRODUCT_DESCRIPTION}
+                onChange={async (active) => {
+                  await setStatus(active);
+                }}
+              />,
             ]
           : []),
       ]}
@@ -189,6 +183,12 @@ export function ProductDetailPage() {
                   <ActiveTag active={product.is_active} />
                 </Descriptions.Item>
                 <Descriptions.Item label="Oluşturma">{formatDateTime(product.created_at)}</Descriptions.Item>
+                <Descriptions.Item label="Tedarikçi">
+                  {product.supplier?.name ?? '–'}
+                  {product.lead_time_days !== null && product.lead_time_days !== undefined
+                    ? ` · ${product.lead_time_days} gün tedarik`
+                    : ''}
+                </Descriptions.Item>
                 <Descriptions.Item label="Açıklama" span={2}>
                   {product.description || '–'}
                 </Descriptions.Item>
@@ -204,7 +204,7 @@ export function ProductDetailPage() {
                 title={
                   <Space size={8}>
                     Mevcut Stok
-                    <StockStatusTag stock={product.stock} minStock={product.min_stock} />
+                    <StockStatusTag stock={product.stock} threshold={product.critical_threshold} />
                   </Space>
                 }
                 value={product.stock}
@@ -215,6 +215,11 @@ export function ProductDetailPage() {
           <Col xs={12} lg={{ flex: '20%' }}>
             <Card>
               <Statistic title="Minimum Stok" value={product.min_stock} groupSeparator="." />
+              {product.critical_threshold !== product.min_stock && (
+                <Typography.Text type="secondary">
+                  Satış geçmişine göre kritik eşik: {formatNumber(product.critical_threshold)}
+                </Typography.Text>
+              )}
             </Card>
           </Col>
           <Col xs={12} lg={{ flex: '20%' }}>

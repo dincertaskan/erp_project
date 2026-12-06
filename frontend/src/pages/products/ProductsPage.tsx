@@ -1,7 +1,8 @@
+import { StatusToggle } from '@/components/StatusToggle';
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Popconfirm } from 'antd';
+import { Button } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toSortParam, useCategories } from '@/api/catalog';
@@ -168,7 +169,7 @@ export function ProductsPage() {
       key: 'stock_status_tag',
       search: false,
       width: 120,
-      render: (_, row) => <StockStatusTag stock={row.stock} minStock={row.min_stock} />,
+      render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'Durum',
@@ -191,23 +192,16 @@ export function ProductsPage() {
               <ActionLink key="edit" onClick={() => openModal(row)}>
                 Düzenle
               </ActionLink>,
-              row.is_active ? (
-                <Popconfirm
-                  key="status"
-                  title={DEACTIVATE_PRODUCT_TITLE}
-                  description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                  okText="Pasife Al"
-                  cancelText="Vazgeç"
-                  okButtonProps={{ danger: true }}
-                  onConfirm={() => setStatus(row, false)}
-                >
-                  <ActionLink danger>Pasife Al</ActionLink>
-                </Popconfirm>
-              ) : (
-                <ActionLink key="status" onClick={() => setStatus(row, true)}>
-                  Aktifleştir
-                </ActionLink>
-              ),
+              <StatusToggle
+                key="status"
+                isActive={row.is_active}
+                title={DEACTIVATE_PRODUCT_TITLE}
+                description={DEACTIVATE_PRODUCT_DESCRIPTION}
+                onChange={async (active) => {
+                  await setStatus(row, active);
+                }}
+                variant="link"
+              />,
             ]
           : []),
       ],

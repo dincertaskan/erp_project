@@ -10,6 +10,7 @@ import { formatCurrency, formatDateTime } from '@/utils/format';
 import { MyOrderCancelButton } from './MyOrderCancelButton';
 import { ProductImage } from './ShopProductCard';
 import { StockArrivalNotice } from './StockArrivalNotice';
+import { queryKeys } from '@/api/queryKeys';
 
 type Tab = StatusGroup | 'all';
 
@@ -84,7 +85,7 @@ export function MyOrdersPage() {
     });
 
   const { data, isPending, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ['me', 'orders', { tab, search, page }],
+    queryKey: queryKeys.me.orders.list({ tab, search, page }),
     queryFn: async () =>
       (
         await api.get<Page<MyOrderSummary>>('/me/orders', {

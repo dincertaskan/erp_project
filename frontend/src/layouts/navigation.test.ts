@@ -9,13 +9,15 @@ describe('navigationForRole', () => {
     );
   });
 
-  it('limits warehouse staff to products, stock and orders', () => {
+  it('limits warehouse staff to products, stock, purchasing and orders', () => {
     expect(paths(navigationForRole(adminNavigation, 'warehouse'))).toEqual([
       '/products',
       '/stock',
       '/stock/movements',
       '/stock/critical',
       '/stock/counts',
+      '/purchase-orders',
+      '/suppliers',
       '/orders',
     ]);
   });
@@ -24,6 +26,7 @@ describe('navigationForRole', () => {
     expect(navigationForRole(adminNavigation, 'warehouse').map((group) => group.key)).toEqual([
       'catalog',
       'stock',
+      'purchasing',
       'sales',
     ]);
   });

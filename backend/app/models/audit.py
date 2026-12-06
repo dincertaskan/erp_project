@@ -18,6 +18,12 @@ class AuditEvent(StrEnum):
     ORDER_CANCELLED = "order_cancelled"
     ORDER_SHIPMENT_UPDATED = "order_shipment_updated"
     STOCK_COUNT_COMPLETED = "stock_count_completed"
+    SUPPLIER_CREATED = "supplier_created"
+    SUPPLIER_UPDATED = "supplier_updated"
+    PURCHASE_ORDER_CREATED = "purchase_order_created"
+    PURCHASE_ORDER_SENT = "purchase_order_sent"
+    PURCHASE_ORDER_RECEIVED = "purchase_order_received"
+    PURCHASE_ORDER_CANCELLED = "purchase_order_cancelled"
     LOGIN_FAILED = "login_failed"
     LOGIN_THROTTLED = "login_throttled"
 

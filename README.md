@@ -109,6 +109,55 @@ docker compose exec backend python -m app.olist --data-dir data/olist --reset   
 
 Aktarım uygulamanın sipariş ve stok mantığını atlayıp verileri toplu yazar; Olist siparişleri için stok hareketi üretilmez. Olist'te olmayan alanlar sentetiktir: ürün adı (kategori + kısa kod), satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok (sabit tohumlu rastgele), müşteri adı ve e-postası (anonim). Sipariş tutarı kargo ücretini içermez. Olist siparişleri panelde salt okunurdur.
 
+## Haftalık tahminler
+
+Kategori bazlı haftalık talep tahminleri (`forecasts` tablosu) komutla üretilir; uygulama içinde zamanlayıcı yoktur, çünkü arka uç birden fazla worker ile çalıştığında her worker işi ayrı ayrı tetiklerdi. Komut tekrar çalıştırılabilir, aynı hafta için var olan tahminlerin üzerine yazar. Yönetici aynı işi `POST /forecasts/run` ile de tetikleyebilir.
+
+```bash
+docker compose exec backend python -m app.forecasts                        # bu hafta ve sonraki 3 hafta
+docker compose exec backend python -m app.forecasts --as-of 2018-08-20     # tarihleri kaydırılmamış Olist verisi için
+```
+
+Üretimde sunucunun zamanlayıcısına haftalık bir kayıt eklenir, ör. crontab: `0 3 * * 1 cd /srv/erp && docker compose -f docker-compose.prod.yml exec -T backend python -m app.forecasts`.
+
+## Dinamik yeniden sipariş noktası
+
+Kritik stok eşiği, elle girilen minimum stok yerine satış geçmişinden de hesaplanabilir (PBI-47). Komut her aktif ürün için tedarik süresi boyunca beklenen talebin üst kantilini `products.reorder_point` sütununa yazar:
+
+```bash
+docker compose exec backend python -m app.reorder_points                     # REORDER_* ayarlarıyla
+docker compose exec backend python -m app.reorder_points --lead-time 10 --service-level 0.9 --history-days 365
+```
+
+Eşik yalnızca `DYNAMIC_REORDER_POINT=true` iken kullanılır (varsayılan `false`; kapalıyken davranış değişmez). Eşiği hesaplanmamış ürünlerde (ilk satışından bu yana tedarik süresinin iki katından az gün geçmiş ya da hiç satılmamış) minimum stok geçerlidir. Satış verisi değiştikçe komut yeniden çalıştırılmalıdır (ör. her gece). Ayarlar ve varsayılanları `backend/.env.example` dosyasındadır.
+
+## Bildirimler
+
+Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Beklenen teslim tarihi geçen satın alma siparişlerinin bildirimleri için komut zamanlanmış olarak (cron, ör. her sabah) çalıştırılmalıdır (PBI-51):
+
+```bash
+docker compose exec backend python -m app.notifications
+```
+
+## Birlikte alınan ürünler
+
+Müşteri ürün sayfasındaki "Bunu alanlar bunları da aldı" bölümü (PBI-55), iptal edilmemiş siparişlerden (uygulama ve Olist) çıkarılan birliktelik kurallarını kullanır. Kurallar `product_associations` ve `category_associations` tablolarına komutla yazılır; komut eski kuralları silip yenilerini tek işlemde ekler, tekrar çalıştırılabilir:
+
+```bash
+docker compose exec backend python -m app.associations                       # varsayılan eşikler
+docker compose exec backend python -m app.associations --min-pair-count 3 --min-category-pair-count 5 --min-lift 1.0
+```
+
+Her sipariş bir sepettir. A → B kuralı için support = birlikte sipariş / tüm siparişler, confidence = birlikte sipariş / A'lı siparişler, lift = confidence / (B'li siparişler / tüm siparişler). Varsayılan eşikler:
+
+| Eşik | Varsayılan | Neden |
+|---|---|---|
+| `--min-pair-count` | 2 | Ürün çifti en az 2 siparişte birlikte geçmeli; tek siparişteki rastlantı kural sayılmaz |
+| `--min-category-pair-count` | 3 | Farklı kategoriler en az 3 siparişte birlikte geçmeli |
+| `--min-lift` | 1,0 | Yalnızca tesadüften sık birlikte alınanlar (lift > 1) |
+
+Olist verisinde siparişlerin yalnızca %3,3'ü birden çok ürün içerir; varsayılan eşiklerle 412 ürün kuralı (206 çift) çıkar ve ürünlerin %0,95'i (312 / 32.959) en az bir kurala sahiptir; kategori kuralı 4 tanedir (ölçüm: `experiments/README.md`, Birliktelik analizi). Bu yüzden öneri listesi şu sırayla doldurulur: ürün kuralları (confidence, sonra lift) → ürünün kategorisiyle birlikte alınan kategorilerin (lift sırasıyla) en çok siparişe giren ürünleri → aynı kategoriden ürünler (ürün sayfasındaki eski liste). Yalnızca aktif kategorideki aktif ve stokta ürünler önerilir, ürünün kendisi hiç önerilmez. Komut sipariş verisi değiştikçe (Olist aktarımından sonra ve ör. her gece) yeniden çalıştırılmalıdır; kural tabloları boşsa sayfa aynı kategori önerilerine düşer.
+
 ## Testler ve kod denetimi
 
 Testler `TEST_DATABASE_URL` ile gösterilen ayrı bir veritabanında çalışır. Docker Compose, `erp_test` veritabanını yalnızca veritabanı birimi (`pgdata`) ilk oluşturulurken otomatik oluşturur. Birim bu özellik eklenmeden önce oluşturulduysa veritabanını bir kez elle oluşturun:

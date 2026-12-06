@@ -13,6 +13,7 @@ import type { FormInstance } from 'antd';
 import { useRef } from 'react';
 import { toMoney, useCategories } from '@/api/catalog';
 import { api } from '@/api/client';
+import { useActiveSuppliers } from '@/api/purchasing';
 import { invalidateStock } from '@/api/stock';
 import type { Product } from '@/api/types';
 import { useApiMutation } from '@/hooks/useApiMutation';
@@ -25,6 +26,8 @@ interface ProductForm {
   cost_price?: number;
   initial_stock?: number;
   min_stock?: number;
+  supplier_id?: number | null;
+  lead_time_days?: number | null;
   description?: string;
   image_url?: string;
   is_active: boolean;
@@ -50,12 +53,18 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
   const formRef = useRef<FormInstance<ProductForm>>(null);
   const skuTouched = useRef(false);
   const { data: categories = [] } = useCategories();
+  const { data: suppliers = [] } = useActiveSuppliers(open);
   const isEdit = product !== null;
 
   // Yeni atamada yalnızca aktif kategoriler; düzenlenen ürünün mevcut (pasif olabilen) kategorisi de listede kalır.
   const categoryOptions = categories
     .filter((c) => c.is_active || c.id === product?.category.id)
     .map((c) => ({ label: c.is_active ? c.name : `${c.name} (pasif)`, value: c.id }));
+  // Tedarikçide de aynı kural: ürünün mevcut (sonradan pasife alınmış) tedarikçisi seçili kalabilir.
+  const supplierOptions = suppliers.map((s) => ({ label: s.name, value: s.id }));
+  if (product?.supplier && !supplierOptions.some((o) => o.value === product.supplier?.id)) {
+    supplierOptions.push({ label: `${product.supplier.name} (pasif)`, value: product.supplier.id });
+  }
 
   const suggestSku = async (categoryId: number) => {
     if (isEdit || skuTouched.current) return;
@@ -76,6 +85,8 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
         sale_price: toMoney(values.sale_price),
         cost_price: toMoney(values.cost_price),
         min_stock: values.min_stock ?? 0,
+        supplier_id: values.supplier_id ?? null,
+        lead_time_days: values.lead_time_days ?? null,
         description: values.description || null,
         image_url: values.image_url || null,
         is_active: values.is_active,
@@ -103,6 +114,8 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
         sale_price: Number(product.sale_price),
         cost_price: Number(product.cost_price ?? 0),
         min_stock: product.min_stock,
+        supplier_id: product.supplier?.id ?? null,
+        lead_time_days: product.lead_time_days ?? null,
         description: product.description ?? '',
         image_url: product.image_url ?? '',
         is_active: product.is_active,
@@ -220,6 +233,28 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
             placeholder="0"
             fieldProps={{ precision: 0, style: { width: '100%' } }}
             rules={[{ required: true, message: 'Minimum stok zorunludur.' }]}
+          />
+        </Col>
+        <Col xs={24} md={12}>
+          <ProFormSelect
+            name="supplier_id"
+            label="Varsayılan Tedarikçi"
+            placeholder="Tedarikçi seçin"
+            options={supplierOptions}
+            showSearch
+            allowClear
+            extra="Satın alma taslakları bu tedarikçiye açılır."
+          />
+        </Col>
+        <Col xs={24} md={12}>
+          <ProFormDigit
+            name="lead_time_days"
+            label="Tedarik Süresi (gün)"
+            min={0}
+            max={365}
+            placeholder="Varsayılan"
+            fieldProps={{ precision: 0, style: { width: '100%' } }}
+            extra="Beklenen teslim tarihi sipariş günü + bu süre."
           />
         </Col>
         <Col span={24}>

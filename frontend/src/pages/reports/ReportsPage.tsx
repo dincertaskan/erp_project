@@ -14,6 +14,7 @@ import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRa
 import { StockReportTab } from './StockReportTab';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useTheme } from '@/hooks/useTheme';
+import { queryKeys } from '@/api/queryKeys';
 
 type GroupBy = 'day' | 'week' | 'month' | 'product' | 'category';
 
@@ -68,7 +69,7 @@ export function ReportsPage() {
   const [downloading, setDownloading] = useState(false);
 
   const report = useQuery({
-    queryKey: ['reports', 'sales', toParams(applied)],
+    queryKey: queryKeys.reports.sales(toParams(applied)),
     queryFn: async () => (await api.get<SalesReport>('/reports/sales', { params: toParams(applied) })).data,
   });
 

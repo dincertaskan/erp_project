@@ -1,12 +1,14 @@
+import { queryKeys } from '@/api/queryKeys';
+import { OrderTimeline } from '@/components/OrderTimeline';
+import { DetailState } from '@/components/DetailState';
 import { PageContainer } from '@ant-design/pro-components';
 import { EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, Descriptions, Result, Row, Space, Steps, Table, Typography } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ApiError, api, errorMessage } from '@/api/client';
-import type { OrderDetail, OrderItem, ShipmentInput, StatusHistory } from '@/api/orders';
-import { FullPageSpinner } from '@/auth/guards';
+import { api } from '@/api/client';
+import type { OrderDetail, OrderItem, ShipmentInput } from '@/api/orders';
 import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
 import { ProductThumb } from '@/components/ProductThumb';
@@ -14,39 +16,9 @@ import { ShipmentInfo } from '@/components/ShipmentInfo';
 import { ShipmentModal } from '@/components/ShipmentModal';
 import { MovementQuantity, MovementTypeTag, OrderStatusTag } from '@/components/StatusTag';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
-import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
+import { paymentMethodLabels } from '@/utils/labels';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
-
-const FLOW: OrderStatus[] = ['pending', 'preparing', 'shipped', 'completed'];
-
-function timelineItems(order: OrderDetail) {
-  const reached = (status: OrderStatus): StatusHistory | undefined => order.history.find((h) => h.to_status === status);
-  const describe = (entry?: StatusHistory) =>
-    entry
-      ? `${formatDateTime(entry.changed_at)}${entry.changed_by ? ` · ${entry.changed_by.full_name}` : ''}`
-      : undefined;
-
-  if (order.status === 'cancelled') {
-    const steps = FLOW.filter((status) => reached(status)).map((status) => ({
-      title: orderStatusLabels[status],
-      description: describe(reached(status)),
-      status: 'finish' as const,
-    }));
-    return [...steps, { title: 'İptal', description: describe(reached('cancelled')), status: 'error' as const }];
-  }
-  const current = FLOW.indexOf(order.status);
-  return FLOW.map((status, index) => ({
-    title: orderStatusLabels[status],
-    description: describe(reached(status)),
-    status:
-      index < current || order.status === 'completed'
-        ? ('finish' as const)
-        : index === current
-          ? ('process' as const)
-          : ('wait' as const),
-  }));
-}
 
 /** E-20 Sipariş Detayı */
 export function OrderDetailPage() {
@@ -56,7 +28,7 @@ export function OrderDetailPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
-  const queryKey = ['orders', id];
+  const queryKey = queryKeys.orders.detail(id);
   const [editingShipment, setEditingShipment] = useState(false);
 
   const {
@@ -75,21 +47,22 @@ export function OrderDetailPage() {
     successMessage: (data) => `${data.order_code}: Kargo bilgisi güncellendi.`,
     onSuccess: (data) => {
       queryClient.setQueryData(queryKey, data);
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
     },
     onError: () => true,
   });
 
   usePageTitle(order ? `Sipariş ${order.order_code}` : 'Sipariş Detayı');
 
-  if (isPending) return <FullPageSpinner />;
-  if (error || !order) {
-    const status = error instanceof ApiError ? error.status : 0;
+  if (isPending || error || !order) {
     return (
-      <Result
-        status={status === 404 ? '404' : status === 403 ? '403' : 'error'}
-        title={status === 404 ? 'Sipariş bulunamadı' : errorMessage(error)}
-        extra={<Button onClick={() => navigate('/orders')}>Siparişlere Dön</Button>}
+      <DetailState
+        isPending={isPending}
+        error={error}
+        notFoundTitle="Sipariş bulunamadı"
+        backLabel="Siparişlere Dön"
+        onBack={() => navigate('/orders')}
+        showForbidden
       />
     );
   }
@@ -127,7 +100,15 @@ export function OrderDetailPage() {
         ) : null}
 
         <Card>
-          <Steps items={timelineItems(order)} size="small" />
+          <OrderTimeline
+            status={order.status}
+            entries={order.history.map((entry) => ({
+              status: entry.to_status,
+              at: entry.changed_at,
+              actor: entry.changed_by?.full_name,
+            }))}
+            showActor
+          />
         </Card>
 
         <Row gutter={[24, 24]}>

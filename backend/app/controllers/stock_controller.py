@@ -15,11 +15,14 @@ from app.schemas.stock import (
     StockMovementResult,
     StockSummary,
 )
+from app.schemas.stock_anomaly import AnomalyBenchmarkReportOut, StockAnomalyItem
+from app.services.stock_anomaly_service import StockAnomalyService
 from app.services.stock_service import StockService
 
 router = APIRouter(prefix="/stock", tags=["Stok"], route_class=SessionReleasingRoute)
 
 staff = require_roles(UserRole.ADMIN, UserRole.WAREHOUSE)
+admin_only = require_roles(UserRole.ADMIN)
 
 
 @router.post("/movements", response_model=StockMovementResult, status_code=201)
@@ -70,3 +73,35 @@ def critical_count(_: User = Depends(staff), db: Session = Depends(get_db)):
 @router.get("/summary", response_model=StockSummary)
 def stock_summary(_: User = Depends(staff), db: Session = Depends(get_db)):
     return StockService(db).summary()
+
+
+@router.get("/anomalies", response_model=Page[StockAnomalyItem])
+def list_stock_anomalies(
+    page: PageParams = Depends(),
+    date_from: BusinessDateTime | None = Query(None, alias="from"),
+    date_to: BusinessDateTime | None = Query(None, alias="to"),
+    product_id: int | None = None,
+    min_score: float = Query(0.0, ge=0.0, le=1.0),
+    only_anomalies: bool = Query(True),
+    _: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Beklenmedik buyuklukteki ya da mesai disi saatteki stok cikislarini skorlar."""
+    return StockAnomalyService(db).list_anomalies(
+        page,
+        product_id=product_id,
+        date_from=date_from,
+        date_to=date_to,
+        min_score=min_score,
+        only_anomalies=only_anomalies,
+    )
+
+
+@router.get("/anomalies/benchmark", response_model=AnomalyBenchmarkReportOut)
+def stock_anomaly_benchmark(
+    seed: int = Query(42, ge=0, le=100_000),
+    _: User = Depends(admin_only),
+    db: Session = Depends(get_db),
+):
+    """Yapay hata eklenmis sentetik stok verisinde anomali yakalama oranini raporlar."""
+    return StockAnomalyService(db).benchmark_report(seed=seed)

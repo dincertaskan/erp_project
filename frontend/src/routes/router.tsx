@@ -69,6 +69,9 @@ const appRoutes: RouteObject[] = [
           { path: '/stock/counts/:id', element: lazyPage(loadAdminPages, 'StockCountDetailPage') },
           { path: '/orders', element: lazyPage(loadAdminPages, 'OrdersPage') },
           { path: '/orders/:id', element: lazyPage(loadAdminPages, 'OrderDetailPage') },
+          { path: '/purchase-orders', element: lazyPage(loadAdminPages, 'PurchaseOrdersPage') },
+          { path: '/purchase-orders/:id', element: lazyPage(loadAdminPages, 'PurchaseOrderDetailPage') },
+          { path: '/suppliers', element: lazyPage(loadAdminPages, 'SuppliersPage') },
           {
             element: (
               <RequireAuth roles={ADMIN_ONLY}>
