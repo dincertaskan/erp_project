@@ -131,3 +131,11 @@ def test_role_enforcement_and_write_confirmation(monkeypatch):
     assert res_write["requires_confirmation"] is True
     assert res_write["status"] == "confirmation_required"
     assert res_write["data"] is None
+
+
+def test_confirm_action_endpoint_logic() -> None:
+    svc = AssistantService(db=None)  # type: ignore[arg-type]
+    admin = SimpleNamespace(role="ADMIN", email="admin@erp.local")
+    res = svc.confirm_action(admin, "create_purchase_draft", "Kritik ?r?nler i?in sipari? tasla?? olu?tur")
+    assert res["status"] == "confirmed"
+    assert res["requires_confirmation"] is False

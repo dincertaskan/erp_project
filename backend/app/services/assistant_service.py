@@ -186,3 +186,19 @@ class AssistantService:
         if tool_name == "sales_report":
             return "Sat?? raporu verileri getirildi."
         return "Sorgu tamamland?."
+
+    def confirm_action(self, user: Any, tool: str, query: str) -> dict[str, Any]:
+        role = getattr(user, "role", "")
+        if hasattr(role, "value"):
+            role = role.value
+        normalized_role = str(role).upper()
+        if normalized_role not in {"ADMIN", "WAREHOUSE"}:
+            raise ForbiddenError("Bu islem icin yetkiniz bulunmuyor.")
+        actor_label = getattr(user, "email", None) or getattr(user, "username", None) or normalized_role
+        return {
+            "status": "confirmed",
+            "requires_confirmation": False,
+            "tool": tool,
+            "message": f"'{query}' istegi ({tool}) kullanici onayina alindi ve isleme hazirlandi.",
+            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool},
+        }
