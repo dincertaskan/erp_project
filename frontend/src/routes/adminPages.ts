@@ -18,4 +18,5 @@ export { StockCountDetailPage } from '@/pages/stock/StockCountDetailPage';
 export { StockCountsPage } from '@/pages/stock/StockCountsPage';
 export { StockMovementsPage } from '@/pages/stock/StockMovementsPage';
 export { StockPage } from '@/pages/stock/StockPage';
+export { StockRecommendationsPage } from '@/pages/stock/StockRecommendationsPage';
 export { UsersPage } from '@/pages/users/UsersPage';
