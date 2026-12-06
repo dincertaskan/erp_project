@@ -24,6 +24,7 @@ from app.models.purchasing import (
     PurchaseOrderStatusHistory,
     Supplier,
 )
+from app.models.recommendation import RecommendationStatus, StockRecommendation
 from app.models.stock_count import StockCount, StockCountLine
 from app.models.user import Customer, LoginAttempt, User
 
@@ -46,6 +47,7 @@ __all__ = [
     "OrderStatusHistory",
     "PaymentMethod",
     "Product",
+    "RecommendationStatus",
     "ProductAssociation",
     "PurchaseOrder",
     "PurchaseOrderCodeCounter",
@@ -58,6 +60,7 @@ __all__ = [
     "StockCountStatus",
     "StockMovement",
     "StockMovementType",
+    "StockRecommendation",
     "Supplier",
     "User",
     "UserRole",

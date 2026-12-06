@@ -162,3 +162,7 @@ def register_error_handlers(app: FastAPI) -> None:
         code = HTTP_STATUS_CODES.get(exc.status_code, "ERROR")
         message = exc.detail if isinstance(exc.detail, str) else "İstek işlenemedi."
         return JSONResponse(status_code=exc.status_code, content=error_body(code, message), headers=exc.headers)
+
+
+class ValidationError(ValueError):
+    pass

@@ -19,6 +19,7 @@ from app.controllers import (
     order_controller,
     product_controller,
     purchase_order_controller,
+    recommendation_controller,
     report_controller,
     shop_controller,
     stock_controller,
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
     application.include_router(stock_count_controller.router)
     application.include_router(supplier_controller.router)
     application.include_router(purchase_order_controller.router)
+    application.include_router(recommendation_controller.router)
     application.include_router(customer_controller.router)
     application.include_router(order_controller.router)
     application.include_router(dashboard_controller.router)
