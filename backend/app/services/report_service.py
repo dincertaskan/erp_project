@@ -87,8 +87,7 @@ class ReportService:
         report_rows: list[SalesRow] = []
         if group_by in TIME_GROUPS:
             found = {
-                (date.fromisoformat(row[0][:10]) if isinstance(row[0], str) else row[0].date()): row[1:]
-                for row in rows
+                (date.fromisoformat(row[0][:10]) if isinstance(row[0], str) else row[0].date()): row[1:] for row in rows
             }
             for period in _periods(date_from, date_to, group_by):
                 count, qty, rev, cst = found.get(period, (0, 0, ZERO, ZERO))
