@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.controllers import (
+    assistant_controller,
     audit_controller,
     auth_controller,
     category_controller,
@@ -69,6 +70,7 @@ def create_app() -> FastAPI:
     register_error_handlers(application)
 
     application.include_router(health_controller.router)
+    application.include_router(assistant_controller.router)
     application.include_router(auth_controller.router)
     application.include_router(user_controller.router)
     application.include_router(category_controller.router)

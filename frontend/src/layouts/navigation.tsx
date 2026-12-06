@@ -37,6 +37,7 @@ export const adminNavigation: NavGroup[] = [
     title: 'Genel',
     items: [
       { path: '/dashboard', name: 'Genel Bakış', icon: <DashboardOutlined />, roles: ['admin'] },
+      { path: '/assistant', name: 'ERP Asistan?', icon: <DashboardOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/reports', name: 'Raporlar', icon: <BarChartOutlined />, roles: ['admin'] },
     ],
   },
