@@ -22,13 +22,13 @@ class StockRecommendation(Base):
     __tablename__ = "stock_recommendations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), index=True)
     category_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
     forecast_week: Mapped[date] = mapped_column(Date)
     recommended_quantity: Mapped[int] = mapped_column(Integer)
     adjusted_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
     reason: Mapped[str] = mapped_column(String(255))
-    status: Mapped[str] = mapped_column(String(20), default=RecommendationStatus.PENDING.value)
+    status: Mapped[str] = mapped_column(String(20), default=RecommendationStatus.PENDING.value, index=True)
     decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -26,7 +26,25 @@ export function StockRecommendationsPage() {
       setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
     } catch { setMsg({ type: 'error', text: '?neriler y?klenemedi.' }); } finally { setLoading(false); }
   }, [statusFilter]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve().then(async () => {
+      if (cancelled) return;
+      setLoading(true);
+      try {
+        const res = await recommendationsApi.list({ status: statusFilter === 'all' ? undefined : statusFilter });
+        if (cancelled) return;
+        setItems(res.items ?? []);
+        setMetrics(res.metrics);
+        setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
+      } catch {
+        if (!cancelled) setMsg({ type: 'error', text: '?neriler y?klenemedi.' });
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [statusFilter]);
   const onGenerate = async () => { setLoading(true); try { await recommendationsApi.generate(); await load(); setMsg({ type: 'success', text: '?neriler ?retildi.' }); } catch { setMsg({ type: 'error', text: '?retim ba?ar?s?z.' }); } finally { setLoading(false); } };
   const onDecide = async (row: StockRecommendationItem, action: 'approve' | 'adjust' | 'reject') => {
     try {
