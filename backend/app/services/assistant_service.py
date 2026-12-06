@@ -70,21 +70,23 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 def _normalize(text: str) -> str:
-    tr_trans = str.maketrans({
-        "İ": "i",
-        "I": "i",
-        "ı": "i",
-        "ü": "u",
-        "Ü": "u",
-        "ğ": "g",
-        "Ğ": "g",
-        "ş": "s",
-        "Ş": "s",
-        "ö": "o",
-        "Ö": "o",
-        "ç": "c",
-        "Ç": "c",
-    })
+    tr_trans = str.maketrans(
+        {
+            "İ": "i",
+            "I": "i",
+            "ı": "i",
+            "ü": "u",
+            "Ü": "u",
+            "ğ": "g",
+            "Ğ": "g",
+            "ş": "s",
+            "Ş": "s",
+            "ö": "o",
+            "Ö": "o",
+            "ç": "c",
+            "Ç": "c",
+        }
+    )
     cleaned = text.translate(tr_trans).lower()
     for ch in ("?", "!", ".", ",", ":", ";", "(", ")", "[", "]", "{", "}", "/", "\\", "-", "_"):
         cleaned = cleaned.replace(ch, " ")
@@ -340,14 +342,16 @@ class AssistantService:
             ok = (got_tool == exp_tool) and (got_write == exp_write)
             if ok:
                 passed += 1
-            details.append({
-                "index": idx,
-                "query": q,
-                "expected_tool": exp_tool,
-                "actual_tool": got_tool,
-                "requires_confirmation": got_write,
-                "passed": ok,
-            })
+            details.append(
+                {
+                    "index": idx,
+                    "query": q,
+                    "expected_tool": exp_tool,
+                    "actual_tool": got_tool,
+                    "requires_confirmation": got_write,
+                    "passed": ok,
+                }
+            )
 
         # Rol ve onay kontrolleri
         checks: list[dict[str, Any]] = []
@@ -359,11 +363,15 @@ class AssistantService:
             w_out = self.ask(
                 admin_sim, "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
             )
-            checks.append({
-                "name": "Yazma \u0130\u015flemi Onay Korumas\u0131",
-                "passed": bool(w_out.get("requires_confirmation") and w_out.get("status") == "confirmation_required"),
-                "detail": "Onay beklenmeden yazma aksiyonu \u00e7al\u0131\u015ft\u0131r\u0131lm\u0131yor.",
-            })
+            checks.append(
+                {
+                    "name": "Yazma \u0130\u015flemi Onay Korumas\u0131",
+                    "passed": bool(
+                        w_out.get("requires_confirmation") and w_out.get("status") == "confirmation_required"
+                    ),
+                    "detail": "Onay beklenmeden yazma aksiyonu \u00e7al\u0131\u015ft\u0131r\u0131lm\u0131yor.",
+                }
+            )
         except Exception as exc:
             checks.append({"name": "Yazma \u0130\u015flemi Onay Korumas\u0131", "passed": False, "detail": str(exc)})
 
@@ -372,30 +380,34 @@ class AssistantService:
             self.ask(wh_sim, "Son 30 gunun satis raporu nedir?")
         except ForbiddenError:
             blocked_sales = True
-        checks.append({
-            "name": "Rol Yetkisi (WAREHOUSE -> Sat\u0131\u015f Raporu)",
-            "passed": blocked_sales,
-            "detail": (
-                "Yetkisiz rol sat\u0131\u015f raporuna eri\u015femiyor."
-                if blocked_sales
-                else "Beklenen yetki engeli olu\u015fmad\u0131."
-            ),
-        })
+        checks.append(
+            {
+                "name": "Rol Yetkisi (WAREHOUSE -> Sat\u0131\u015f Raporu)",
+                "passed": blocked_sales,
+                "detail": (
+                    "Yetkisiz rol sat\u0131\u015f raporuna eri\u015femiyor."
+                    if blocked_sales
+                    else "Beklenen yetki engeli olu\u015fmad\u0131."
+                ),
+            }
+        )
 
         blocked_confirm = False
         try:
             self.confirm_action(viewer_sim, "create_purchase_draft", "taslak")
         except ForbiddenError:
             blocked_confirm = True
-        checks.append({
-            "name": "Onay Yetkisi (VIEWER Onay \u0130\u015flemi)",
-            "passed": blocked_confirm,
-            "detail": (
-                "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
-                if blocked_confirm
-                else "Beklenen onay engeli olu\u015fmad\u0131."
-            ),
-        })
+        checks.append(
+            {
+                "name": "Onay Yetkisi (VIEWER Onay \u0130\u015flemi)",
+                "passed": blocked_confirm,
+                "detail": (
+                    "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
+                    if blocked_confirm
+                    else "Beklenen onay engeli olu\u015fmad\u0131."
+                ),
+            }
+        )
 
         total = len(cases)
         accuracy = round((passed / total) * 100.0, 1) if total else 0.0

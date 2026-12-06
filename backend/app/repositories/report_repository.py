@@ -28,9 +28,9 @@ class ReportRepository:
     def __init__(self, db: Session):
         self.db = db
 
-
     def _sqlite_bucket(self, unit: str, col):
         from sqlalchemy import func
+
         if unit == "year":
             return func.strftime("%Y-01-01", col)
         if unit == "month":
@@ -43,9 +43,9 @@ class ReportRepository:
         bind = getattr(self.db, "bind", None) or self.db.get_bind()
         return getattr(getattr(bind, "dialect", None), "name", "") == "sqlite"
 
-
     def _sqlite_bucket(self, unit: str, col):
         from sqlalchemy import func
+
         if unit == "year":
             return func.strftime("%Y-01-01", col)
         if unit == "month":
@@ -67,7 +67,7 @@ class ReportRepository:
         if group_by in TIME_GROUPS:
             local_time = func.timezone(clock.BUSINESS_TZ.key, Order.created_at)
             if self._is_sqlite():
-                grp = group_by.value if hasattr(group_by, 'value') else str(group_by)
+                grp = group_by.value if hasattr(group_by, "value") else str(group_by)
                 key = self._sqlite_bucket(grp, Order.created_at)
             else:
                 key = func.date_trunc(group_by.value, local_time)
