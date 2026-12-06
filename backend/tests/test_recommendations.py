@@ -51,13 +51,13 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     warehouse_headers = auth_headers(warehouse)
     admin_headers = auth_headers(admin)
 
-    forbidden_res = client.get("/api/stock/recommendations", headers=warehouse_headers)
+    forbidden_res = client.get("/stock/recommendations", headers=warehouse_headers)
     assert forbidden_res.status_code in (401, 403)
 
-    gen_res = client.post("/api/stock/recommendations/generate", headers=admin_headers)
+    gen_res = client.post("/stock/recommendations/generate", headers=admin_headers)
     assert gen_res.status_code in (200, 201)
 
-    list_res = client.get("/api/stock/recommendations", headers=admin_headers)
+    list_res = client.get("/stock/recommendations", headers=admin_headers)
     assert list_res.status_code == 200
     data = list_res.json()
     items = data["items"] if isinstance(data, dict) and "items" in data else data
@@ -65,7 +65,7 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
 
     rec_id = items[0]["id"]
     approve_res = client.post(
-        f"/api/stock/recommendations/{rec_id}/decide",
+        f"/stock/recommendations/{rec_id}/decide",
         json={"action": "approve", "note": "Onaylandi"},
         headers=admin_headers,
     )
