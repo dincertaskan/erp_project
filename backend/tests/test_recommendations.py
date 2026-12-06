@@ -7,7 +7,7 @@ from tests.conftest import auth_headers
 
 
 def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User):
-    cat = Category(name="Elektronik", slug="elektronik")
+    cat = Category(name="Elektronik")
     db.add(cat)
     db.flush()
 
