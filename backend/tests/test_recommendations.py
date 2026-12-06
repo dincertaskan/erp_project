@@ -3,21 +3,13 @@ from datetime import date
 from fastapi.testclient import TestClient
 
 from app.models import Category, Forecast, Notification, Product, Supplier, User
+from tests.conftest import auth_headers
 
 
-def _auth_header(client: TestClient, email: str, password: str) -> dict[str, str]:
-    res = client.post("/api/auth/login", json={"email": email, "password": password})
-    assert res.status_code == 200
-    token = res.json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
-
-
-def test_recommendations_admin_only_and_workflow(
-    client: TestClient, db_session, admin_user: User, warehouse_user: User
-):
+def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User):
     cat = Category(name="Elektronik", slug="elektronik")
-    db_session.add(cat)
-    db_session.flush()
+    db.add(cat)
+    db.flush()
 
     sup = Supplier(
         name="Tedarik AS",
@@ -26,8 +18,8 @@ def test_recommendations_admin_only_and_workflow(
         email="tedarik@example.com",
         is_active=True,
     )
-    db_session.add(sup)
-    db_session.flush()
+    db.add(sup)
+    db.flush()
 
     prod = Product(
         sku="SKU-REC-001",
@@ -42,7 +34,7 @@ def test_recommendations_admin_only_and_workflow(
         lead_time_days=7,
         is_active=True,
     )
-    db_session.add(prod)
+    db.add(prod)
 
     forecast = Forecast(
         category_id=cat.id,
@@ -53,11 +45,11 @@ def test_recommendations_admin_only_and_workflow(
         q50=50.0,
         q90=80.0,
     )
-    db_session.add(forecast)
-    db_session.commit()
+    db.add(forecast)
+    db.commit()
 
-    warehouse_headers = _auth_header(client, warehouse_user.email, "Warehouse123!")
-    admin_headers = _auth_header(client, admin_user.email, "Admin123!")
+    warehouse_headers = auth_headers(warehouse)
+    admin_headers = auth_headers(admin)
 
     forbidden_res = client.get("/api/stock/recommendations", headers=warehouse_headers)
     assert forbidden_res.status_code in (401, 403)
@@ -83,5 +75,5 @@ def test_recommendations_admin_only_and_workflow(
     assert body["drafts_created"] >= 1
     assert body["metrics"]["acceptance_rate"] == 100.0
 
-    notif_count = db_session.query(Notification).count()
+    notif_count = db.query(Notification).count()
     assert notif_count >= 0
