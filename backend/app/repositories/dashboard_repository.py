@@ -1,72 +1,60 @@
-from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, extract
-from app.models.erp import Product, Category, Order, Customer
-from datetime import datetime
+"""Yönetici paneli sorguları (FR-17). Satış sipariş tarihine (created_at) yazılır."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import Row, func, select
+from sqlalchemy.orm import Session
+
+from app.core import clock
+from app.domain.revenue import is_revenue
+from app.models import Order, OrderItem, OrderStatus, Product, RecordSource
+
 
 class DashboardRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_total_stock(self) -> int:
-        return self.db.query(func.coalesce(func.sum(Product.stock), 0)).scalar()
+    def sales(self, start: datetime, end: datetime) -> tuple[Decimal, int]:
+        """[start, end) aralığındaki ciro ve ciroya giren sipariş sayısı."""
+        amount, count = self.db.execute(
+            select(func.coalesce(func.sum(Order.total_amount), 0), func.count()).where(
+                is_revenue(), Order.created_at >= start, Order.created_at < end
+            )
+        ).one()
+        return Decimal(amount), count
 
-    def get_total_revenue(self) -> float:
-        # İptal edilmemiş ve ödenmiş siparişlerin toplam cirosu
-        total = self.db.query(func.coalesce(func.sum(Order.total_price), 0))\
-            .filter(
-                Order.payment_status == "Ödendi",
-                Order.order_status != "İptal"
-            )\
-            .scalar()
-        return float(total) if total else 0.0
-
-    def get_active_users_count(self) -> int:
-        return self.db.query(func.count(Customer.id)).filter(
-            Customer.is_active == True
-        ).scalar()
-
-    def get_critical_products(self):
-        return (
-            self.db.query(Product)
-            .options(joinedload(Product.category))
-            .filter(Product.stock <= Product.min_stock, Product.is_active == True)
-            .all()
+    def pending_app_orders(self) -> int:
+        # İş kuyruğu: Olist'ten aktarılan siparişler onaylanamaz, sayıya girmez.
+        return self.db.scalar(
+            select(func.count()).where(Order.status == OrderStatus.PENDING, Order.source == RecordSource.APP)
         )
 
-    def get_category_distribution(self):
-        return (
-            self.db.query(
-                Category.name, 
-                Category.color, 
-                func.coalesce(func.sum(Product.stock), 0).label("value")
-            )
-            .outerjoin(Product, Category.id == Product.category_id)
-            .group_by(Category.id, Category.name, Category.color)
-            .all()
+    def sales_by_bucket(self, unit: str, start: datetime) -> dict[date, tuple[Decimal, int]]:
+        """İstanbul saatine göre gün ya da ay (date_trunc birimi) başına ciro ve sipariş sayısı."""
+        local_time = func.timezone(clock.BUSINESS_TZ.key, Order.created_at)
+        bucket = func.date_trunc(unit, local_time).label("bucket")
+        rows = self.db.execute(
+            select(bucket, func.sum(Order.total_amount), func.count())
+            .where(is_revenue(), Order.created_at >= start)
+            .group_by(bucket)
+        ).all()
+        return {row[0].date(): (Decimal(row[1]), row[2]) for row in rows}
+
+    def top_products(self, since: datetime, limit: int) -> list[Row]:
+        """En çok satan ürünler: (id, SKU, ad, adet, ciro); adet, ciro ve id sırasıyla."""
+        quantity = func.sum(OrderItem.quantity).label("quantity")
+        revenue = func.sum(OrderItem.line_total).label("revenue")
+        return list(
+            self.db.execute(
+                select(Product.id, Product.sku, Product.name, quantity, revenue)
+                .join(OrderItem, OrderItem.product_id == Product.id)
+                .join(Order, Order.id == OrderItem.order_id)
+                .where(is_revenue(), Order.created_at >= since)
+                .group_by(Product.id)
+                .order_by(quantity.desc(), revenue.desc(), Product.id)
+                .limit(limit)
+            ).all()
         )
-
-    def get_sales_by_month(self):
-        current_year = datetime.now().year
-        month_expr = extract('month', Order.created_at)
-        
-        # Sadece iptal edilmemiş siparişlerin aylara göre cirosu hesaplanır
-        sales_data = (
-            self.db.query(
-                month_expr.label("month_num"),
-                func.coalesce(func.sum(Order.total_price), 0).label("ciro")
-            )
-            .filter(
-                extract('year', Order.created_at) == current_year,
-                Order.order_status != "İptal"  # İPTAL EDİLEN SİPARİŞLER GRAFİKTEN ÇIKARILDI
-            )
-            .group_by(month_expr)
-            .order_by(month_expr)
-            .all()
-        )
-        return sales_data
-
-    def get_all_categories(self):
-        return self.db.query(Category).all()
-
-    def get_all_products(self):
-        return self.db.query(Product).all()

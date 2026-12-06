@@ -1,57 +1,67 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from app.core import clock
 from app.repositories.dashboard_repository import DashboardRepository
+from app.repositories.stock_repository import StockRepository
+from app.schemas.dashboard import DashboardSummary, Granularity, Period, TopProduct, TrendPoint
+
+# Satış sipariş tarihine (created_at) yazılır; ciro kuralı app.domain.revenue'dadır (karar 6).
+TREND_DAYS = 30
+TREND_MONTHS = 12
+
 
 class DashboardService:
-    def __init__(self, dashboard_repo: DashboardRepository):
-        self.repo = dashboard_repo
+    """Yönetici paneli özetleri (FR-17). Gün sınırları İstanbul saatine göredir."""
 
-    def get_dashboard_summary(self):
-        total_stock = self.repo.get_total_stock()
-        total_revenue = self.repo.get_total_revenue()
-        active_customers = self.repo.get_active_users_count()
-        critical_products = self.repo.get_critical_products()
+    def __init__(self, db: Session, now: datetime | None = None):
+        self.db = db
+        self.now = (now or clock.now()).astimezone(clock.BUSINESS_TZ)
+        self.dashboard = DashboardRepository(db)
 
-        category_stats = self.repo.get_category_distribution()
-        category_data = [
-            {
-                "name": c.name, 
-                "value": int(c.value), 
-                "color": getattr(c, "color", "#6366f1") or "#6366f1"
-            } 
-            for c in category_stats
+    def summary(self) -> DashboardSummary:
+        today = clock.start_of_day(self.now)
+        month_start = clock.start_of_month(self.now)
+        today_sales, today_count = self.dashboard.sales(today, today + timedelta(days=1))
+        yesterday_sales, _ = self.dashboard.sales(today - timedelta(days=1), today)
+        month_sales, _ = self.dashboard.sales(month_start, self.now)
+        prev_month_sales, _ = self.dashboard.sales(clock.add_months(month_start, -1), clock.add_months(self.now, -1))
+        return DashboardSummary(
+            today_sales=today_sales,
+            today_order_count=today_count,
+            yesterday_sales=yesterday_sales,
+            month_sales=month_sales,
+            prev_month_sales=prev_month_sales,
+            pending_orders=self.dashboard.pending_app_orders(),
+            critical_stock_count=StockRepository(self.db).critical_count(),
+        )
+
+    def sales_trend(self, granularity: Granularity) -> list[TrendPoint]:
+        """Son 30 gün (günlük) ya da son 12 ay (aylık); satış olmayan dönemler 0 olarak döner."""
+        if granularity == Granularity.DAY:
+            start = clock.start_of_day(self.now) - timedelta(days=TREND_DAYS - 1)
+            buckets = [(start + timedelta(days=i)).date() for i in range(TREND_DAYS)]
+        else:
+            start = clock.add_months(clock.start_of_month(self.now), -(TREND_MONTHS - 1))
+            buckets = [clock.add_months(start, i).date() for i in range(TREND_MONTHS)]
+
+        totals = self.dashboard.sales_by_bucket(granularity.value, start)
+        return [
+            TrendPoint(date=day, amount=totals.get(day, (Decimal("0"), 0))[0], order_count=totals.get(day, (0, 0))[1])
+            for day in buckets
         ]
 
-        sales_by_month = self.repo.get_sales_by_month()
-        month_names = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Ekim", "Kas", "Ara"]
-        
-        sales_data = []
-        for m in sales_by_month:
-            if m.month_num is not None:
-                month_idx = int(m.month_num) - 1
-                if 0 <= month_idx < 12:
-                    sales_data.append({
-                        "month": month_names[month_idx],
-                        "ciro": float(m.ciro) if m.ciro is not None else 0.0
-                    })
+    def period_start(self, period: Period) -> datetime:
+        if period == Period.TODAY:
+            return clock.start_of_day(self.now)
+        if period == Period.WEEK:
+            return clock.start_of_week(self.now)
+        return clock.start_of_month(self.now)
 
-        critical_stock_list = [
-            {
-                "id": p.id,
-                "name": p.name,
-                "category": p.category.name if p.category else "Genel",
-                "stock": p.stock,
-                "min_stock": p.min_stock,
-                "image_url": p.image_url
-            }
-            for p in critical_products
-        ]
-
-        return {
-            "total_stock": int(total_stock),
-            "monthly_revenue": float(total_revenue),
-            "active_customers": int(active_customers),
-            "critical_stock_count": len(critical_products),
-            "sales_data": sales_data,
-            "category_data": category_data,
-            "critical_stock": critical_stock_list,
-            "recent_activities": []
-        }
+    def top_products(self, period: Period, limit: int) -> list[TopProduct]:
+        rows = self.dashboard.top_products(self.period_start(period), limit)
+        return [TopProduct(product_id=row[0], sku=row[1], name=row[2], quantity=row[3], revenue=row[4]) for row in rows]

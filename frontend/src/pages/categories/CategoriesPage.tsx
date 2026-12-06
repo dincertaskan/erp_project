@@ -1,0 +1,185 @@
+import { queryKeys } from '@/api/queryKeys';
+import { StatusToggle } from '@/components/StatusToggle';
+import { PlusOutlined } from '@ant-design/icons';
+import {
+  ModalForm,
+  PageContainer,
+  ProFormSwitch,
+  ProFormText,
+  ProTable,
+  type ActionType,
+  type ProColumns,
+} from '@ant-design/pro-components';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button, ColorPicker, Form, Space, Typography } from 'antd';
+import type { FormInstance } from 'antd';
+import { useRef, useState } from 'react';
+import { api } from '@/api/client';
+import type { Category } from '@/api/types';
+import { ColorDot } from '@/components/CategoryTag';
+import { ActiveTag } from '@/components/StatusTag';
+import { formatDate, formatNumber } from '@/utils/format';
+import { ActionLink } from '@/components/ActionLink';
+import { useApiMutation } from '@/hooks/useApiMutation';
+import { usePageTitle } from '@/hooks/usePageTitle';
+
+interface CategoryForm {
+  name: string;
+  color: string;
+  is_active: boolean;
+}
+
+const DEFAULT_COLOR = '#2563EB';
+
+/** E-14 Kategoriler (yalnızca yönetici). Kategoriler silinmez, pasife alınır. */
+export function CategoriesPage() {
+  usePageTitle('Kategoriler');
+  const queryClient = useQueryClient();
+  const actionRef = useRef<ActionType>(null);
+  const formRef = useRef<FormInstance<CategoryForm>>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const refresh = () => {
+    actionRef.current?.reload();
+    void queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
+  };
+
+  const openModal = (category: Category | null) => {
+    setEditing(category);
+    setModalOpen(true);
+  };
+
+  const statusChange = useApiMutation({
+    mutationFn: ({ category, isActive }: { category: Category; isActive: boolean }) =>
+      api.patch(`/categories/${category.id}/status`, { is_active: isActive }),
+    successMessage: (_, { isActive }) => (isActive ? 'Kategori aktifleştirildi.' : 'Kategori pasife alındı.'),
+    onSuccess: refresh,
+  });
+  const setStatus = (category: Category, isActive: boolean) => statusChange.run({ category, isActive });
+
+  const save = useApiMutation({
+    mutationFn: (values: CategoryForm) =>
+      editing ? api.put(`/categories/${editing.id}`, values) : api.post('/categories', values),
+    successMessage: 'Kategori kaydedildi.',
+    onSuccess: refresh,
+    form: formRef,
+  });
+
+  const columns: ProColumns<Category>[] = [
+    {
+      title: 'Renk',
+      dataIndex: 'color',
+      width: 72,
+      search: false,
+      render: (_, row) => <ColorDot color={row.color} size={16} />,
+    },
+    { title: 'Kategori Adı', dataIndex: 'name' },
+    {
+      title: 'Ürün Sayısı',
+      dataIndex: 'product_count',
+      align: 'right',
+      tooltip: 'Aktif ürünler',
+      render: (_, row) => <span className="tabular-nums">{formatNumber(row.product_count)}</span>,
+    },
+    { title: 'Durum', dataIndex: 'is_active', render: (_, row) => <ActiveTag active={row.is_active} /> },
+    { title: 'Oluşturma Tarihi', dataIndex: 'created_at', render: (_, row) => formatDate(row.created_at) },
+    {
+      title: 'İşlemler',
+      valueType: 'option',
+      width: 180,
+      render: (_, row) => [
+        <ActionLink key="edit" onClick={() => openModal(row)}>
+          Düzenle
+        </ActionLink>,
+        <StatusToggle
+          key="status"
+          isActive={row.is_active}
+          title="Kategori pasife alınsın mı?"
+          description={
+            row.product_count > 0
+              ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
+              : 'Pasif kategoriye yeni ürün eklenemez.'
+          }
+          onChange={async (active) => {
+            await setStatus(row, active);
+          }}
+          variant="link"
+        />,
+      ],
+    },
+  ];
+
+  return (
+    <PageContainer title="Kategoriler">
+      <ProTable<Category, { keyword?: string }>
+        rowKey="id"
+        actionRef={actionRef}
+        columns={columns}
+        search={false}
+        pagination={false}
+        options={{ search: { placeholder: 'Kategori ara', allowClear: true }, density: false, setting: false }}
+        request={async (params) => {
+          const { data } = await api.get<Category[]>('/categories', {
+            params: { search: params.keyword || undefined },
+          });
+          return { data, success: true, total: data.length };
+        }}
+        locale={{ emptyText: 'Henüz kategori yok.' }}
+        toolBarRender={() => [
+          <Button key="new" type="primary" icon={<PlusOutlined />} onClick={() => openModal(null)}>
+            Yeni Kategori
+          </Button>,
+        ]}
+      />
+
+      <ModalForm<CategoryForm>
+        title={editing ? 'Kategoriyi Düzenle' : 'Yeni Kategori'}
+        open={modalOpen}
+        formRef={formRef}
+        width={480}
+        modalProps={{ destroyOnHidden: true, onCancel: () => setModalOpen(false) }}
+        submitter={{ searchConfig: { submitText: 'Kaydet', resetText: 'Vazgeç' } }}
+        initialValues={editing ?? { name: '', color: DEFAULT_COLOR, is_active: true }}
+        onOpenChange={setModalOpen}
+        onFinish={save.run}
+      >
+        <ProFormText
+          name="name"
+          label="Kategori Adı"
+          placeholder="Örn: Elektronik"
+          rules={[
+            { required: true, whitespace: true, message: 'Kategori adı zorunludur.' },
+            { min: 2, message: 'Kategori adı en az 2 karakter olmalıdır.' },
+            { max: 100, message: 'Kategori adı en fazla 100 karakter olabilir.' },
+          ]}
+        />
+        <Form.Item
+          name="color"
+          label="Renk"
+          getValueFromEvent={(color: { toHexString: () => string }) => color.toHexString().toUpperCase()}
+          rules={[{ required: true, message: 'Renk zorunludur.' }]}
+        >
+          <ColorPicker
+            disabledAlpha
+            showText
+            presets={[
+              {
+                label: 'Önerilen',
+                colors: ['#2563EB', '#1E3A8A', '#0E7490', '#10B981', '#D97706', '#EC4899', '#7C3AED', '#4B5563'],
+              },
+            ]}
+          />
+        </Form.Item>
+        <ProFormSwitch name="is_active" label="Aktif" />
+        {editing && editing.product_count > 0 ? (
+          <Space>
+            <Typography.Text type="secondary">
+              Bu kategoride {formatNumber(editing.product_count)} aktif ürün var.
+            </Typography.Text>
+          </Space>
+        ) : null}
+      </ModalForm>
+    </PageContainer>
+  );
+}
