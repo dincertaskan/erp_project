@@ -23,11 +23,11 @@ import { ApiError } from '@/api/client';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const SAMPLE_QUERIES = [
-  'Genel stok ?zeti nedir?',
-  'Kritik stoktaki ?r?nleri listele',
+  'Genel stok özeti nedir?',
+  'Kritik stoktaki ürünleri listele',
   'Hangi kategoride gelecek ay stoksuz kalabiliriz?',
-  'Son 30 g?n?n sat?? raporu nedir?',
-  'Kritik ?r?nler i?in sipari? tasla?? olu?tur',
+  'Son 30 günün satış raporu nedir?',
+  'Kritik ürünler için sipariş taslağı oluştur',
 ];
 
 function extractScalarMetrics(data: Record<string, unknown>): Array<[string, string | number]> {
@@ -125,9 +125,9 @@ export function AssistantPage() {
           <Space align="center">
             <RobotOutlined style={{ fontSize: 22 }} />
             <Typography.Title level={4} style={{ margin: 0 }}>
-              Do?al Dil ERP Asistan?
+              Doğal Dil ERP Asistanı
             </Typography.Title>
-            <Tag color="blue">Salt Okunur Sorgu + Onay Korumas?</Tag>
+            <Tag color="blue">Salt Okunur Sorgu + Onay Koruması</Tag>
           </Space>
 
           <Typography.Text type="secondary">
@@ -137,7 +137,7 @@ export function AssistantPage() {
 
           <Space.Compact style={{ width: '100%' }}>
             <Input
-              placeholder="?rn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
+              placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onPressEnter={() => void handleAsk()}
@@ -178,7 +178,7 @@ export function AssistantPage() {
         <Card
           title={
             <Space>
-              <span>Yan?t</span>
+              <span>Yanıt</span>
               <Tag>{result.tool}</Tag>
               <Tag
                 color={
@@ -212,7 +212,7 @@ export function AssistantPage() {
                       loading={confirming}
                       onClick={() => void handleConfirm()}
                     >
-                      ??lemi Onayla
+                    İşlemi Onayla
                     </Button>
                   </Space>
                 }
