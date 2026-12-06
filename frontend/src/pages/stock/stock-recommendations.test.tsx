@@ -11,18 +11,72 @@ describe('StockRecommendationsPage', () => {
   beforeEach(() => vi.clearAllMocks());
   it('renders band, quantity, reason, rate and approves', async () => {
     vi.mocked(recommendationsApi.list).mockResolvedValue({
-      items: [{ id: 1, product_id: 10, product_name: 'Mouse', product_sku: 'MS-1', category_id: 2, category_name: 'Elektronik', forecast_week: '2026-12-14', recommended_quantity: 20, adjusted_quantity: null, final_quantity: 20, reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.', status: 'pending', decision_note: null, decided_at: null, created_at: '2026-12-06T10:00:00Z', forecast_band: [{ forecast_week: '2026-12-14', q10: 10, q50: 18, q90: 25, model_name: 'moving_average_4w' }] }],
-      metrics: { total_decided: 1, approved_count: 1, adjusted_count: 0, rejected_count: 0, accepted_count: 1, acceptance_rate: 100 },
+      items: [
+        {
+          id: 1,
+          product_id: 10,
+          product_name: 'Mouse',
+          product_sku: 'MS-1',
+          category_id: 2,
+          category_name: 'Elektronik',
+          forecast_week: '2026-12-14',
+          recommended_quantity: 20,
+          adjusted_quantity: null,
+          final_quantity: 20,
+          reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+          status: 'pending',
+          decision_note: null,
+          decided_at: null,
+          created_at: '2026-12-06T10:00:00Z',
+          forecast_band: [{ forecast_week: '2026-12-14', q10: 10, q50: 18, q90: 25, model_name: 'moving_average_4w' }],
+        },
+      ],
+      metrics: {
+        total_decided: 1,
+        approved_count: 1,
+        adjusted_count: 0,
+        rejected_count: 0,
+        accepted_count: 1,
+        acceptance_rate: 100,
+      },
     });
     vi.mocked(recommendationsApi.decide).mockResolvedValue({
-      recommendation: { id: 1, product_id: 10, product_name: 'Mouse', product_sku: 'MS-1', category_id: 2, category_name: 'Elektronik', forecast_week: '2026-12-14', recommended_quantity: 20, adjusted_quantity: null, final_quantity: 20, reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.', status: 'approved', decision_note: null, decided_at: '2026-12-06T10:05:00Z', created_at: '2026-12-06T10:00:00Z', forecast_band: [] },
-      drafts_created: 1, draft_codes: ['PO-0001'], skipped: [],
-      metrics: { total_decided: 2, approved_count: 2, adjusted_count: 0, rejected_count: 0, accepted_count: 2, acceptance_rate: 100 },
+      recommendation: {
+        id: 1,
+        product_id: 10,
+        product_name: 'Mouse',
+        product_sku: 'MS-1',
+        category_id: 2,
+        category_name: 'Elektronik',
+        forecast_week: '2026-12-14',
+        recommended_quantity: 20,
+        adjusted_quantity: null,
+        final_quantity: 20,
+        reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+        status: 'approved',
+        decision_note: null,
+        decided_at: '2026-12-06T10:05:00Z',
+        created_at: '2026-12-06T10:00:00Z',
+        forecast_band: [],
+      },
+      drafts_created: 1,
+      draft_codes: ['PO-0001'],
+      skipped: [],
+      metrics: {
+        total_decided: 2,
+        approved_count: 2,
+        adjusted_count: 0,
+        rejected_count: 0,
+        accepted_count: 2,
+        acceptance_rate: 100,
+      },
     });
     render(<StockRecommendationsPage />);
     expect(await screen.findByText('Mouse')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Tahmin band? grafi?i' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
-    await waitFor(() => expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }));
+    await waitFor(() =>
+      expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }),
+    );
   });
 });

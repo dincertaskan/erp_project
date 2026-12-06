@@ -1,11 +1,53 @@
 import { api } from './client';
-export interface ForecastBandPoint { forecast_week: string; q10: number; q50: number; q90: number; model_name: string; }
-export interface StockRecommendationItem { id: number; product_id: number; product_name: string; product_sku: string; category_id: number | null; category_name: string | null; forecast_week: string; recommended_quantity: number; adjusted_quantity: number | null; final_quantity: number; reason: string; status: string; decision_note: string | null; decided_at: string | null; created_at: string; forecast_band: ForecastBandPoint[]; }
-export interface AcceptanceMetrics { total_decided: number; approved_count: number; adjusted_count: number; rejected_count: number; accepted_count: number; acceptance_rate: number; }
-export interface RecommendationsListResponse { items: StockRecommendationItem[]; metrics: AcceptanceMetrics; }
-export interface DecisionResponse { recommendation: StockRecommendationItem; drafts_created: number; draft_codes: string[]; skipped: Array<Record<string, unknown>>; metrics: AcceptanceMetrics; }
+export interface ForecastBandPoint {
+  forecast_week: string;
+  q10: number;
+  q50: number;
+  q90: number;
+  model_name: string;
+}
+export interface StockRecommendationItem {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_sku: string;
+  category_id: number | null;
+  category_name: string | null;
+  forecast_week: string;
+  recommended_quantity: number;
+  adjusted_quantity: number | null;
+  final_quantity: number;
+  reason: string;
+  status: string;
+  decision_note: string | null;
+  decided_at: string | null;
+  created_at: string;
+  forecast_band: ForecastBandPoint[];
+}
+export interface AcceptanceMetrics {
+  total_decided: number;
+  approved_count: number;
+  adjusted_count: number;
+  rejected_count: number;
+  accepted_count: number;
+  acceptance_rate: number;
+}
+export interface RecommendationsListResponse {
+  items: StockRecommendationItem[];
+  metrics: AcceptanceMetrics;
+}
+export interface DecisionResponse {
+  recommendation: StockRecommendationItem;
+  drafts_created: number;
+  draft_codes: string[];
+  skipped: Array<Record<string, unknown>>;
+  metrics: AcceptanceMetrics;
+}
 export const recommendationsApi = {
-  list: (params?: { status?: string; category_id?: number }) => api.get<RecommendationsListResponse>('/stock/recommendations', { params }).then((x) => x.data),
-  generate: (payload?: Record<string, unknown>) => api.post<StockRecommendationItem[]>('/stock/recommendations/generate', payload ?? {}).then((x) => x.data),
-  decide: (id: number, payload: { action: 'approve' | 'adjust' | 'reject'; quantity?: number; note?: string }) => api.post<DecisionResponse>(`/stock/recommendations/${id}/decide`, payload).then((x) => x.data),
+  list: (params?: { status?: string; category_id?: number }) =>
+    api.get<RecommendationsListResponse>('/stock/recommendations', { params }).then((x) => x.data),
+  generate: (payload?: Record<string, unknown>) =>
+    api.post<StockRecommendationItem[]>('/stock/recommendations/generate', payload ?? {}).then((x) => x.data),
+  decide: (id: number, payload: { action: 'approve' | 'adjust' | 'reject'; quantity?: number; note?: string }) =>
+    api.post<DecisionResponse>(`/stock/recommendations/${id}/decide`, payload).then((x) => x.data),
 };
