@@ -141,7 +141,7 @@ export function StockRecommendationsPage() {
       <Row justify="space-between" align="middle">
         <Col>
           <Title level={3} style={{ margin: 0 }}>
-            Stok ?nerileri
+            Stok Önerileri
           </Title>
         </Col>
         <Col>

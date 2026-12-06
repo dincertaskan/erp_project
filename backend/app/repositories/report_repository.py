@@ -28,6 +28,36 @@ class ReportRepository:
     def __init__(self, db: Session):
         self.db = db
 
+
+    def _sqlite_bucket(self, unit: str, col):
+        from sqlalchemy import func
+        if unit == "year":
+            return func.strftime("%Y-01-01", col)
+        if unit == "month":
+            return func.strftime("%Y-%m-01", col)
+        if unit == "week":
+            return func.strftime("%Y-%m-%d", col, "weekday 0", "-6 days")
+        return func.strftime("%Y-%m-%d", col)
+
+    def _is_sqlite(self) -> bool:
+        bind = getattr(self.db, "bind", None) or self.db.get_bind()
+        return getattr(getattr(bind, "dialect", None), "name", "") == "sqlite"
+
+
+    def _sqlite_bucket(self, unit: str, col):
+        from sqlalchemy import func
+        if unit == "year":
+            return func.strftime("%Y-01-01", col)
+        if unit == "month":
+            return func.strftime("%Y-%m-01", col)
+        if unit == "week":
+            return func.strftime("%Y-%m-%d", col, "weekday 0", "-6 days")
+        return func.strftime("%Y-%m-%d", col)
+
+    def _is_sqlite(self) -> bool:
+        bind = getattr(self.db, "bind", None) or self.db.get_bind()
+        return getattr(getattr(bind, "dialect", None), "name", "") == "sqlite"
+
     def sales_rows(self, start: datetime, end: datetime, group_by: SalesGroupBy, category_id: int | None) -> list[Row]:
         """Ciroya giren sipariş kalemlerinin gruplanmış toplamları.
 
@@ -36,7 +66,10 @@ class ReportRepository:
         """
         if group_by in TIME_GROUPS:
             local_time = func.timezone(clock.BUSINESS_TZ.key, Order.created_at)
-            key = func.date_trunc(group_by.value, local_time)
+            if self._is_sqlite():
+                key = self._sqlite_bucket(group_by.value if hasattr(group_by, 'value') else str(group_by), Order.created_at)
+            else:
+                key = func.date_trunc(group_by.value, local_time)
             label_columns = [key]
         elif group_by == SalesGroupBy.PRODUCT:
             label_columns = [Product.id, Product.sku, Product.name]

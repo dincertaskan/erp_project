@@ -20,3 +20,4 @@ export { StockMovementsPage } from '@/pages/stock/StockMovementsPage';
 export { StockPage } from '@/pages/stock/StockPage';
 export { StockRecommendationsPage } from '@/pages/stock/StockRecommendationsPage';
 export { UsersPage } from '@/pages/users/UsersPage';
+export { AssistantPage } from '@/pages/assistant/AssistantPage';

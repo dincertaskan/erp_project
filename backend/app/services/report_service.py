@@ -79,12 +79,14 @@ class ReportService:
     def sales(
         self, date_from: date, date_to: date, group_by: SalesGroupBy, category_id: int | None = None
     ) -> SalesReport:
+        if isinstance(group_by, str):
+            group_by = SalesGroupBy(group_by)
         start, end = local_bounds(date_from, date_to)
         rows = self.reports.sales_rows(start, end, group_by, category_id)
 
         report_rows: list[SalesRow] = []
         if group_by in TIME_GROUPS:
-            found = {row[0].date(): row[1:] for row in rows}
+            found = {(date.fromisoformat(row[0][:10]) if isinstance(row[0], str) else row[0].date()): row[1:] for row in rows}
             for period in _periods(date_from, date_to, group_by):
                 count, qty, rev, cst = found.get(period, (0, 0, ZERO, ZERO))
                 report_rows.append(self._row(period, _period_label(period, group_by), count, qty, rev, cst))
