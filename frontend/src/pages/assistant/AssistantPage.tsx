@@ -131,8 +131,8 @@ export function AssistantPage() {
           </Space>
 
           <Typography.Text type="secondary">
-            Stok ?zeti, kritik stoklar, hareketler, tahminler ve sat?? raporlar? hakk?nda do?al T?rk?e soru
-            sorabilirsiniz. Veri de?i?tiren i?lemler do?rudan ?al??t?r?lmaz ve onay ister.
+            Stok özeti, kritik stoklar, hareketler, tahminler ve satış raporları hakkında doğal Türkçe soru
+            sorabilirsiniz. Veri değiştiren işlemler doğrudan çalıştırılmaz ve onay ister.
           </Typography.Text>
 
           <Space.Compact style={{ width: '100%' }}>
