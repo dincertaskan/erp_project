@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 from fastapi.testclient import TestClient
 
@@ -25,8 +26,8 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
         sku="SKU-REC-001",
         name="Akilli Sensor",
         category_id=cat.id,
-        sale_price=500.0,
-        cost_price=250.0,
+        sale_price=Decimal("500.00"),
+        cost_price=Decimal("250.00"),
         stock=5,
         min_stock=20,
         reorder_point=25,
