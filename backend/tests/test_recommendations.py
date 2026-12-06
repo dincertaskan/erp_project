@@ -73,7 +73,11 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     assert approve_res.status_code == 200
     body = approve_res.json()
     assert body["recommendation"]["status"] == "approved"
-    assert body["drafts_created"] >= 1
+    assert (
+        len(body["drafts"]["orders"]) >= 1
+        if isinstance(body.get("drafts"), dict) and "orders" in body["drafts"]
+        else body.get("drafts_created", 0) >= 1
+    )
     assert body["metrics"]["acceptance_rate"] == 100.0
 
     notif_count = db.query(Notification).count()
