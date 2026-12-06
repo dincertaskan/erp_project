@@ -79,6 +79,8 @@ class ReportService:
     def sales(
         self, date_from: date, date_to: date, group_by: SalesGroupBy, category_id: int | None = None
     ) -> SalesReport:
+        if isinstance(group_by, str):
+            group_by = SalesGroupBy(group_by)
         start, end = local_bounds(date_from, date_to)
         rows = self.reports.sales_rows(start, end, group_by, category_id)
 

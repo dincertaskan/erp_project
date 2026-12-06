@@ -165,7 +165,7 @@ class AssistantService:
         if tool_name == "sales_report":
             d_from = date.fromisoformat(params["date_from"])
             d_to = date.fromisoformat(params["date_to"])
-            rep = self.reports.sales(date_from=d_from, date_to=d_to)
+            rep = self.reports.sales(date_from=d_from, date_to=d_to, group_by="day")
             return rep.model_dump() if hasattr(rep, "model_dump") else dict(rep)
 
         raise ForbiddenError("Desteklenmeyen okuma arac?.")
