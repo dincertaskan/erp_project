@@ -26,7 +26,7 @@ def query_assistant(
     actor: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Dogal dil sorgusunu mevcut okuma servislerine yonlendirir; yazma islemlerinde onay ister."""
+    """Doğal dil sorgusunu mevcut okuma servislerine yönlendirir; yazma işlemlerinde onay ister."""
     return AssistantService(db).ask(actor, body.query)
 
 
@@ -36,5 +36,5 @@ def confirm_assistant_action(
     actor: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Onaylanan yazma/aksiyon talebini rol kontroluyle dogrular ve yanit dondurur."""
+    """Onaylanan yazma/aksiyon talebini rol kontrolüyle doğrular ve yanıt döndürür."""
     return AssistantService(db).confirm_action(actor, body.tool, body.query)

@@ -50,20 +50,20 @@ READ_ONLY_TOOLS: dict[str, ToolSpec] = {
 }
 
 WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("generate_forecasts", ("tahmin uret", "tahmin ?ret", "tahmin calistir", "tahmin ?al??t?r", "forecast run")),
+    ("generate_forecasts", ("tahmin uret", "tahmin üret", "tahmin calistir", "tahmin çalıştır", "forecast run")),
     (
         "record_stock_movement",
-        ("stok girisi", "stok giri?i", "stok cikisi", "stok ??k???", "stok dus", "stok d??", "stok ekle"),
+        ("stok girisi", "stok girişi", "stok cikisi", "stok çıkışı", "stok dus", "stok düş", "stok ekle"),
     ),
     (
         "create_purchase_draft",
         (
             "siparis taslagi",
-            "sipari? tasla??",
+            "sipariş taslağı",
             "taslak olustur",
-            "taslak olu?tur",
+            "taslak oluştur",
             "satinalma taslagi",
-            "sat?nalma tasla??",
+            "satınalma taslağı",
         ),
     ),
 )
@@ -74,23 +74,23 @@ def _normalize(text: str) -> str:
 
 
 def route_intent(query: str) -> tuple[str, bool, dict[str, Any]]:
-    """Do?al dil sorusunu okuma arac?na veya onay gerektiren yazma aksiyonuna y?nlendirir."""
+    """Doğal dil sorusunu okuma aracına veya onay gerektiren yazma aksiyonuna yönlendirir."""
     q = _normalize(query)
 
     for action_name, keywords in WRITE_ACTION_KEYWORDS:
         if any(kw in q for kw in keywords):
             return action_name, True, {}
 
-    if any(k in q for k in ("tahmin", "gelecek ay", "gelecek hafta", "stoksuz", "tukenir", "t?kenir", "forecast")):
+    if any(k in q for k in ("tahmin", "gelecek ay", "gelecek hafta", "stoksuz", "tukenir", "tükenir", "forecast")):
         return "forecasts", False, {"weeks_ahead": 4}
 
-    if any(k in q for k in ("kritik stok", "kritik urun", "kritik ?r?n", "azalan stok", "eksik stok")):
+    if any(k in q for k in ("kritik stok", "kritik urun", "kritik ürün", "azalan stok", "eksik stok")):
         return "critical_stock", False, {"page": 1, "page_size": 20, "category_ids": []}
 
-    if any(k in q for k in ("hareket", "giris cikis", "giri? ??k??", "movement")):
+    if any(k in q for k in ("hareket", "giris cikis", "giriş çıkış", "movement")):
         return "stock_movements", False, {"page": 1, "page_size": 20}
 
-    if any(k in q for k in ("satis raporu", "sat?? raporu", "ciro", "satis", "sat??", "rapor")):
+    if any(k in q for k in ("satis raporu", "satış raporu", "ciro", "satis", "satış", "rapor")):
         today = date.today()
         return (
             "sales_report",
@@ -119,13 +119,13 @@ class AssistantService:
                 "status": "confirmation_required",
                 "requires_confirmation": True,
                 "tool": tool_or_action,
-                "message": "Bu i?lem veri de?i?tirir ve onay?n?z olmadan ?al??t?r?lmaz. Onayl?yor musunuz?",
+                "message": "Bu işlem veri değiştirir ve onayınız olmadan çalıştırılmaz. Onaylıyor musunuz?",
                 "data": None,
             }
 
         spec = READ_ONLY_TOOLS.get(tool_or_action)
         if spec is None or actor.role not in spec.allowed_roles:
-            raise ForbiddenError("Bu sorgu i?in gerekli rol yetkiniz bulunmuyor.")
+            raise ForbiddenError("Bu sorgu için gerekli rol yetkiniz bulunmuyor.")
 
         payload = self._execute_read_tool(tool_or_action, params)
         return {
@@ -173,19 +173,19 @@ class AssistantService:
     def _format_summary(self, tool_name: str, payload: dict[str, Any]) -> str:
         if tool_name == "stock_summary":
             return (
-                f"Stok ?zeti: {payload.get('active_products', 0)} aktif ?r?n, "
-                f"{payload.get('critical_count', 0)} kritik ?r?n, "
-                f"bug?n {payload.get('today_movements', 0)} hareket."
+                f"Stok özeti: {payload.get('active_products', 0)} aktif ürün, "
+                f"{payload.get('critical_count', 0)} kritik ürün, "
+                f"bugün {payload.get('today_movements', 0)} hareket."
             )
         if tool_name == "critical_stock":
-            return f"Kritik stokta toplam {payload.get('total', 0)} kay?t bulundu."
+            return f"Kritik stokta toplam {payload.get('total', 0)} kayıt bulundu."
         if tool_name == "stock_movements":
             return f"Toplam {payload.get('total', 0)} stok hareketi listelendi."
         if tool_name == "forecasts":
-            return f"?lgili d?nem i?in {payload.get('total', 0)} tahmin kayd? getirildi."
+            return f"İlgili dönem için {payload.get('total', 0)} tahmin kaydı getirildi."
         if tool_name == "sales_report":
-            return "Sat?? raporu verileri getirildi."
-        return "Sorgu tamamland?."
+            return "Satış raporu verileri getirildi."
+        return "Sorgu tamamlandı."
 
     def confirm_action(self, user: Any, tool: str, query: str) -> dict[str, Any]:
         role = getattr(user, "role", "")
@@ -199,6 +199,6 @@ class AssistantService:
             "status": "confirmed",
             "requires_confirmation": False,
             "tool": tool,
-            "message": f"'{query}' istegi ({tool}) kullanici onayina alindi ve isleme hazirlandi.",
+            "message": f"'{query}' isteği ({tool}) kullanıcı onayına alındı ve işleme hazırlandı.",
             "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool},
         }
