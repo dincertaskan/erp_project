@@ -1,17 +1,5 @@
 import { RobotOutlined, SendOutlined, WarningOutlined } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Input,
-  Row,
-  Space,
-  Statistic,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import {
@@ -38,9 +26,7 @@ function extractScalarMetrics(data: Record<string, unknown>): Array<[string, str
     .map(([k, v]) => [k, v as string | number]);
 }
 
-function extractFirstRowArray(
-  data: Record<string, unknown>,
-): Array<Record<string, unknown>> | null {
+function extractFirstRowArray(data: Record<string, unknown>): Array<Record<string, unknown>> | null {
   for (const val of Object.values(data)) {
     if (Array.isArray(val) && val.length > 0 && typeof val[0] === 'object' && val[0] !== null) {
       return val as Array<Record<string, unknown>>;
@@ -50,60 +36,60 @@ function extractFirstRowArray(
 }
 
 const TR_ASSISTANT_LABELS: Record<string, string> = {
-  total: "Toplam Kayıt",
-  confirmed_by: "Onaylayan Kullanıcı",
-  role: "Rol",
-  action: "Aksiyon",
-  create_purchase_draft: "Sipariş Taslağı Oluştur",
-  record_stock_movement: "Stok Hareketi Kaydet",
-  generate_forecasts: "Tahmin Üret",
-  date_from: "Başlangıç Tarihi",
-  date_to: "Bitiş Tarihi",
-  group_by: "Gruplama",
-  period: "Dönem",
-  label: "Etiket",
-  order_count: "Sipariş Adedi",
-  revenue: "Ciro / Gelir",
-  cost: "Maliyet",
-  profit: "Kâr",
-  active_products: "Aktif Ürün",
-  critical_count: "Kritik Stok Adedi",
-  today_movements: "Bugünkü Hareket",
-  day: "Gün",
-  week: "Hafta",
-  month: "Ay",
-  page: "Sayfa",
-  page_size: "Sayfa Boyutu",
-  id: "ID",
-  sku: "Stok Kodu",
-  name: "Ürün Adı",
-  description: "Açıklama",
-  category: "Kategori",
-  category_id: "Kategori ID",
-  category_name: "Kategori Adı",
-  product_id: "Ürün ID",
-  product_name: "Ürün Adı",
-  stock: "Stok",
-  current_stock: "Mevcut Stok",
-  reorder_point: "Kritik Stok Eşiği",
-  min_stock: "Asgari Stok",
-  lead_time_days: "Tedarik Sıresi (Gün)",
-  sale_price: "Satış Fiyatı",
-  unit_price: "Birim Fiyat",
-  cost_price: "Maliyet Fiyatı",
-  forecast_week: "Tahmin Haftası",
-  week_start: "Hafta Başlangıcı",
-  horizon: "Ufuk (Hafta)",
-  model_name: "Model Adı",
-  predicted_quantity: "Tahmini Miktar",
-  forecast_qty: "Tahmin Miktarı",
-  quantity: "Miktar",
-  total_amount: "Toplam Tutar",
-  order_code: "Sipariş Kodu",
-  status: "Durum",
-  source: "Kaynak",
-  created_at: "Oluşturulma Tarihi",
-  updated_at: "Güncellenme Tarihi",
+  total: 'Toplam Kayıt',
+  confirmed_by: 'Onaylayan Kullanıcı',
+  role: 'Rol',
+  action: 'Aksiyon',
+  create_purchase_draft: 'Sipariş Taslağı Oluştur',
+  record_stock_movement: 'Stok Hareketi Kaydet',
+  generate_forecasts: 'Tahmin Üret',
+  date_from: 'Başlangıç Tarihi',
+  date_to: 'Bitiş Tarihi',
+  group_by: 'Gruplama',
+  period: 'Dönem',
+  label: 'Etiket',
+  order_count: 'Sipariş Adedi',
+  revenue: 'Ciro / Gelir',
+  cost: 'Maliyet',
+  profit: 'Kâr',
+  active_products: 'Aktif Ürün',
+  critical_count: 'Kritik Stok Adedi',
+  today_movements: 'Bugünkü Hareket',
+  day: 'Gün',
+  week: 'Hafta',
+  month: 'Ay',
+  page: 'Sayfa',
+  page_size: 'Sayfa Boyutu',
+  id: 'ID',
+  sku: 'Stok Kodu',
+  name: 'Ürün Adı',
+  description: 'Açıklama',
+  category: 'Kategori',
+  category_id: 'Kategori ID',
+  category_name: 'Kategori Adı',
+  product_id: 'Ürün ID',
+  product_name: 'Ürün Adı',
+  stock: 'Stok',
+  current_stock: 'Mevcut Stok',
+  reorder_point: 'Kritik Stok Eşiği',
+  min_stock: 'Asgari Stok',
+  lead_time_days: 'Tedarik Sıresi (Gün)',
+  sale_price: 'Satış Fiyatı',
+  unit_price: 'Birim Fiyat',
+  cost_price: 'Maliyet Fiyatı',
+  forecast_week: 'Tahmin Haftası',
+  week_start: 'Hafta Başlangıcı',
+  horizon: 'Ufuk (Hafta)',
+  model_name: 'Model Adı',
+  predicted_quantity: 'Tahmini Miktar',
+  forecast_qty: 'Tahmin Miktarı',
+  quantity: 'Miktar',
+  total_amount: 'Toplam Tutar',
+  order_code: 'Sipariş Kodu',
+  status: 'Durum',
+  source: 'Kaynak',
+  created_at: 'Oluşturulma Tarihi',
+  updated_at: 'Güncellenme Tarihi',
 };
 
 function formatAssistantLabel(rawKey: string): string {
@@ -112,14 +98,14 @@ function formatAssistantLabel(rawKey: string): string {
     return TR_ASSISTANT_LABELS[normalized];
   }
   return rawKey
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[_-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
     .trim()
-    .replace(/\b\w/g, (ch) => ch.toLocaleUpperCase("tr-TR"));
+    .replace(/\b\w/g, (ch) => ch.toLocaleUpperCase('tr-TR'));
 }
 
 function formatAssistantValue(val: unknown): unknown {
-  if (typeof val === "string") {
+  if (typeof val === 'string') {
     const k = val.trim().toLowerCase();
     if (TR_ASSISTANT_LABELS[k]) return TR_ASSISTANT_LABELS[k];
   }
@@ -133,11 +119,7 @@ function buildDynamicColumns(rows: Array<Record<string, unknown>>): ColumnsType<
     dataIndex: key,
     key,
     render: (val: unknown) =>
-      val === null || val === undefined
-        ? '-'
-        : typeof val === 'object'
-          ? JSON.stringify(val)
-          : String(val),
+      val === null || val === undefined ? '-' : typeof val === 'object' ? JSON.stringify(val) : String(val),
   }));
 }
 
@@ -163,7 +145,7 @@ export function AssistantPage() {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg("30 soruluk doğrulama testi sırasında hata oluştu.");
+        setErrorMsg('30 soruluk doğrulama testi sırasında hata oluştu.');
       }
     } finally {
       setValidating(false);
@@ -226,7 +208,9 @@ export function AssistantPage() {
               Doğal Dil ERP Asistanı
             </Typography.Title>
             <Tag color="blue">Salt Okunur Sorgu + Onay Koruması</Tag>
-              <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>Sistem Doğrulama</Button>
+            <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>
+              Sistem Doğrulama
+            </Button>
           </Space>
 
           <Typography.Text type="secondary">
@@ -279,15 +263,7 @@ export function AssistantPage() {
             <Space>
               <span>Yanıt</span>
               <Tag>{result.tool}</Tag>
-              <Tag
-                color={
-                  result.requires_confirmation
-                    ? 'gold'
-                    : result.status === 'confirmed'
-                      ? 'blue'
-                      : 'green'
-                }
-              >
+              <Tag color={result.requires_confirmation ? 'gold' : result.status === 'confirmed' ? 'blue' : 'green'}>
                 {result.status}
               </Tag>
             </Space>
@@ -305,13 +281,8 @@ export function AssistantPage() {
                 description={
                   <Space direction="vertical" size="small">
                     İşlem onaysız çalıştırılmadı. Onaylamak istiyor musunuz?
-                    <Button
-                      type="primary"
-                      size="small"
-                      loading={confirming}
-                      onClick={() => void handleConfirm()}
-                    >
-                    İşlemi Onayla
+                    <Button type="primary" size="small" loading={confirming} onClick={() => void handleConfirm()}>
+                      İşlemi Onayla
                     </Button>
                   </Space>
                 }
@@ -323,7 +294,10 @@ export function AssistantPage() {
                 {metrics.map(([label, val]) => (
                   <Col xs={12} sm={8} md={6} key={label}>
                     <Card size="small">
-                      <Statistic title={formatAssistantLabel(String(label))} value={formatAssistantValue(val) as string | number} />
+                      <Statistic
+                        title={formatAssistantLabel(String(label))}
+                        value={formatAssistantValue(val) as string | number}
+                      />
                     </Card>
                   </Col>
                 ))}
@@ -343,13 +317,17 @@ export function AssistantPage() {
           </Space>
         </Card>
       )}
-    
+
       {validationReport && (
         <Card
           title={`Asistan Güvenlik ve Niyet Doğrulaması (${validationReport.passed}/${validationReport.total} - %${validationReport.accuracy})`}
-          extra={<Tag color={validationReport.failed === 0 ? "green" : "orange"}>{validationReport.failed === 0 ? "Tam İsabet" : `${validationReport.failed} Hata`}</Tag>}
+          extra={
+            <Tag color={validationReport.failed === 0 ? 'green' : 'orange'}>
+              {validationReport.failed === 0 ? 'Tam İsabet' : `${validationReport.failed} Hata`}
+            </Tag>
+          }
         >
-          <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+          <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Row gutter={[16, 16]}>
               <Col xs={12} sm={8}>
                 <Card size="small">
@@ -358,7 +336,10 @@ export function AssistantPage() {
               </Col>
               <Col xs={12} sm={8}>
                 <Card size="small">
-                  <Statistic title="Doğrulanan Senaryo" value={`${validationReport.passed} / ${validationReport.total}`} />
+                  <Statistic
+                    title="Doğrulanan Senaryo"
+                    value={`${validationReport.passed} / ${validationReport.total}`}
+                  />
                 </Card>
               </Col>
               <Col xs={24} sm={8}>
@@ -370,10 +351,10 @@ export function AssistantPage() {
 
             <div>
               <Typography.Text strong>Rol ve Onay Kontrolleri</Typography.Text>
-              <Space wrap style={{ marginTop: 8, display: "flex" }}>
+              <Space wrap style={{ marginTop: 8, display: 'flex' }}>
                 {validationReport.security_checks.map((chk) => (
-                  <Tag key={chk.name} color={chk.passed ? "success" : "error"}>
-                    {chk.name}: {chk.passed ? "Başarılı" : "Başarısız"}
+                  <Tag key={chk.name} color={chk.passed ? 'success' : 'error'}>
+                    {chk.name}: {chk.passed ? 'Başarılı' : 'Başarısız'}
                   </Tag>
                 ))}
               </Space>
@@ -386,17 +367,16 @@ export function AssistantPage() {
                 rowKey="index"
                 dataSource={validationReport.results.filter((r) => !r.passed)}
                 columns={[
-                  { title: "#", dataIndex: "index", key: "index" },
-                  { title: "Soru", dataIndex: "query", key: "query" },
-                  { title: "Beklenen Araç", dataIndex: "expected_tool", key: "expected_tool" },
-                  { title: "Gelen Araç", dataIndex: "actual_tool", key: "actual_tool" },
+                  { title: '#', dataIndex: 'index', key: 'index' },
+                  { title: 'Soru', dataIndex: 'query', key: 'query' },
+                  { title: 'Beklenen Araç', dataIndex: 'expected_tool', key: 'expected_tool' },
+                  { title: 'Gelen Araç', dataIndex: 'actual_tool', key: 'actual_tool' },
                 ]}
               />
             )}
           </Space>
         </Card>
       )}
-
     </Space>
   );
 }
