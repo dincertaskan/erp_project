@@ -67,7 +67,8 @@ class ReportRepository:
         if group_by in TIME_GROUPS:
             local_time = func.timezone(clock.BUSINESS_TZ.key, Order.created_at)
             if self._is_sqlite():
-                key = self._sqlite_bucket(group_by.value if hasattr(group_by, 'value') else str(group_by), Order.created_at)
+                grp = group_by.value if hasattr(group_by, 'value') else str(group_by)
+                key = self._sqlite_bucket(grp, Order.created_at)
             else:
                 key = func.date_trunc(group_by.value, local_time)
             label_columns = [key]
