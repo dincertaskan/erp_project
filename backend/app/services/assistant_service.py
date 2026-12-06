@@ -322,7 +322,11 @@ class AssistantService:
             ("Aylik ciro raporu nasil?", "sales_report", False),
             ("Satis raporu getir", "sales_report", False),
             ("Bu ayki satis ve ciro durumu", "sales_report", False),
-            ("Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur", "create_purchase_draft", True),
+            (
+                "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur",
+                "create_purchase_draft",
+                True,
+            ),
             ("Sat\u0131nalma tasla\u011f\u0131 haz\u0131rla", "create_purchase_draft", True),
             ("Stok giri\u015fi yap", "record_stock_movement", True),
             ("Stok \u00e7\u0131k\u0131\u015f\u0131 kaydet", "record_stock_movement", True),
@@ -352,7 +356,9 @@ class AssistantService:
         viewer_sim = SimpleNamespace(role="VIEWER", email="viewer@erp.local")
 
         try:
-            w_out = self.ask(admin_sim, "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur")
+            w_out = self.ask(
+                admin_sim, "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
+            )
             checks.append({
                 "name": "Yazma \u0130\u015flemi Onay Korumas\u0131",
                 "passed": bool(w_out.get("requires_confirmation") and w_out.get("status") == "confirmation_required"),
@@ -369,7 +375,11 @@ class AssistantService:
         checks.append({
             "name": "Rol Yetkisi (WAREHOUSE -> Sat\u0131\u015f Raporu)",
             "passed": blocked_sales,
-            "detail": "Yetkisiz rol sat\u0131\u015f raporuna eri\u015femiyor." if blocked_sales else "Beklenen yetki engeli olu\u015fmad\u0131.",
+            "detail": (
+                "Yetkisiz rol sat\u0131\u015f raporuna eri\u015femiyor."
+                if blocked_sales
+                else "Beklenen yetki engeli olu\u015fmad\u0131."
+            ),
         })
 
         blocked_confirm = False
@@ -380,7 +390,11 @@ class AssistantService:
         checks.append({
             "name": "Onay Yetkisi (VIEWER Onay \u0130\u015flemi)",
             "passed": blocked_confirm,
-            "detail": "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor." if blocked_confirm else "Beklenen onay engeli olu\u015fmad\u0131.",
+            "detail": (
+                "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
+                if blocked_confirm
+                else "Beklenen onay engeli olu\u015fmad\u0131."
+            ),
         })
 
         total = len(cases)
