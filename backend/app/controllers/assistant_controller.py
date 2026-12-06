@@ -38,3 +38,12 @@ def confirm_assistant_action(
 ):
     """Onaylanan yazma/aksiyon talebini rol kontrolüyle doğrular ve yanıt döndürür."""
     return AssistantService(db).confirm_action(actor, body.tool, body.query)
+
+
+@router.post("/validate")
+def validate_assistant(
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """PBI-49 do\u011frulama setini (30 soru + rol/onay kontrolleri) \u00e7al\u0131\u015ft\u0131r\u0131r."""
+    return AssistantService(db).run_validation_suite(actor)

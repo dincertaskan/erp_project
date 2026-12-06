@@ -17,7 +17,9 @@ import { useState } from 'react';
 import {
   confirmAssistantQuery,
   sendAssistantQuery,
+  validateAssistantSuite,
   type AssistantQueryResponse,
+  type AssistantValidationReport,
 } from '@/api/assistant';
 import { ApiError } from '@/api/client';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -47,10 +49,87 @@ function extractFirstRowArray(
   return null;
 }
 
+const TR_ASSISTANT_LABELS: Record<string, string> = {
+  total: "Toplam Kayıt",
+  confirmed_by: "Onaylayan Kullanıcı",
+  role: "Rol",
+  action: "Aksiyon",
+  create_purchase_draft: "Sipariş Taslağı Oluştur",
+  record_stock_movement: "Stok Hareketi Kaydet",
+  generate_forecasts: "Tahmin Üret",
+  date_from: "Başlangıç Tarihi",
+  date_to: "Bitiş Tarihi",
+  group_by: "Gruplama",
+  period: "Dönem",
+  label: "Etiket",
+  order_count: "Sipariş Adedi",
+  revenue: "Ciro / Gelir",
+  cost: "Maliyet",
+  profit: "Kâr",
+  active_products: "Aktif Ürün",
+  critical_count: "Kritik Stok Adedi",
+  today_movements: "Bugünkü Hareket",
+  day: "Gün",
+  week: "Hafta",
+  month: "Ay",
+  page: "Sayfa",
+  page_size: "Sayfa Boyutu",
+  id: "ID",
+  sku: "Stok Kodu",
+  name: "Ürün Adı",
+  description: "Açıklama",
+  category: "Kategori",
+  category_id: "Kategori ID",
+  category_name: "Kategori Adı",
+  product_id: "Ürün ID",
+  product_name: "Ürün Adı",
+  stock: "Stok",
+  current_stock: "Mevcut Stok",
+  reorder_point: "Kritik Stok Eşiği",
+  min_stock: "Asgari Stok",
+  lead_time_days: "Tedarik Sıresi (Gün)",
+  sale_price: "Satış Fiyatı",
+  unit_price: "Birim Fiyat",
+  cost_price: "Maliyet Fiyatı",
+  forecast_week: "Tahmin Haftası",
+  week_start: "Hafta Başlangıcı",
+  horizon: "Ufuk (Hafta)",
+  model_name: "Model Adı",
+  predicted_quantity: "Tahmini Miktar",
+  forecast_qty: "Tahmin Miktarı",
+  quantity: "Miktar",
+  total_amount: "Toplam Tutar",
+  order_code: "Sipariş Kodu",
+  status: "Durum",
+  source: "Kaynak",
+  created_at: "Oluşturulma Tarihi",
+  updated_at: "Güncellenme Tarihi",
+};
+
+function formatAssistantLabel(rawKey: string): string {
+  const normalized = rawKey.trim().toLowerCase();
+  if (TR_ASSISTANT_LABELS[normalized]) {
+    return TR_ASSISTANT_LABELS[normalized];
+  }
+  return rawKey
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (ch) => ch.toLocaleUpperCase("tr-TR"));
+}
+
+function formatAssistantValue(val: unknown): unknown {
+  if (typeof val === "string") {
+    const k = val.trim().toLowerCase();
+    if (TR_ASSISTANT_LABELS[k]) return TR_ASSISTANT_LABELS[k];
+  }
+  return val;
+}
+
 function buildDynamicColumns(rows: Array<Record<string, unknown>>): ColumnsType<Record<string, unknown>> {
   const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r)))).slice(0, 6);
   return keys.map((key) => ({
-    title: key,
+    title: formatAssistantLabel(key),
     dataIndex: key,
     key,
     render: (val: unknown) =>
@@ -63,14 +142,33 @@ function buildDynamicColumns(rows: Array<Record<string, unknown>>): ColumnsType<
 }
 
 export function AssistantPage() {
-  usePageTitle('ERP Asistan?');
+  usePageTitle('ERP Asistanı');
 
   const [query, setQuery] = useState('');
   const [lastQuery, setLastQuery] = useState('');
   const [loading, setLoading] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [validating, setValidating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AssistantQueryResponse | null>(null);
+  const [validationReport, setValidationReport] = useState<AssistantValidationReport | null>(null);
+
+  async function handleRunValidation() {
+    setValidating(true);
+    setErrorMsg(null);
+    try {
+      const report = await validateAssistantSuite();
+      setValidationReport(report);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg("30 soruluk doğrulama testi sırasında hata oluştu.");
+      }
+    } finally {
+      setValidating(false);
+    }
+  }
 
   async function handleAsk(promptText?: string) {
     const trimmed = (promptText ?? query).trim();
@@ -88,7 +186,7 @@ export function AssistantPage() {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Asistan sorgusu s?ras?nda beklenmeyen bir hata olu?tu.');
+        setErrorMsg('Asistan sorgusu sırasında beklenmeyen bir hata oluştu.');
       }
     } finally {
       setLoading(false);
@@ -106,7 +204,7 @@ export function AssistantPage() {
       if (err instanceof ApiError) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Onay i?lemi s?ras?nda hata olu?tu.');
+        setErrorMsg('Onay işlemi sırasında hata oluştu.');
       }
     } finally {
       setConfirming(false);
@@ -128,6 +226,7 @@ export function AssistantPage() {
               Doğal Dil ERP Asistanı
             </Typography.Title>
             <Tag color="blue">Salt Okunur Sorgu + Onay Koruması</Tag>
+              <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>Sistem Doğrulama</Button>
           </Space>
 
           <Typography.Text type="secondary">
@@ -224,7 +323,7 @@ export function AssistantPage() {
                 {metrics.map(([label, val]) => (
                   <Col xs={12} sm={8} md={6} key={label}>
                     <Card size="small">
-                      <Statistic title={label} value={val} />
+                      <Statistic title={formatAssistantLabel(String(label))} value={formatAssistantValue(val) as string | number} />
                     </Card>
                   </Col>
                 ))}
@@ -244,6 +343,60 @@ export function AssistantPage() {
           </Space>
         </Card>
       )}
+    
+      {validationReport && (
+        <Card
+          title={`Asistan Güvenlik ve Niyet Doğrulaması (${validationReport.passed}/${validationReport.total} - %${validationReport.accuracy})`}
+          extra={<Tag color={validationReport.failed === 0 ? "green" : "orange"}>{validationReport.failed === 0 ? "Tam İsabet" : `${validationReport.failed} Hata`}</Tag>}
+        >
+          <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+            <Row gutter={[16, 16]}>
+              <Col xs={12} sm={8}>
+                <Card size="small">
+                  <Statistic title="Doğruluk Oranı" value={`%${validationReport.accuracy}`} />
+                </Card>
+              </Col>
+              <Col xs={12} sm={8}>
+                <Card size="small">
+                  <Statistic title="Doğrulanan Senaryo" value={`${validationReport.passed} / ${validationReport.total}`} />
+                </Card>
+              </Col>
+              <Col xs={24} sm={8}>
+                <Card size="small">
+                  <Statistic title="Değerlendiren" value={validationReport.evaluated_by} />
+                </Card>
+              </Col>
+            </Row>
+
+            <div>
+              <Typography.Text strong>Rol ve Onay Kontrolleri</Typography.Text>
+              <Space wrap style={{ marginTop: 8, display: "flex" }}>
+                {validationReport.security_checks.map((chk) => (
+                  <Tag key={chk.name} color={chk.passed ? "success" : "error"}>
+                    {chk.name}: {chk.passed ? "Başarılı" : "Başarısız"}
+                  </Tag>
+                ))}
+              </Space>
+            </div>
+
+            {validationReport.results.some((r) => !r.passed) && (
+              <Table
+                size="small"
+                pagination={false}
+                rowKey="index"
+                dataSource={validationReport.results.filter((r) => !r.passed)}
+                columns={[
+                  { title: "#", dataIndex: "index", key: "index" },
+                  { title: "Soru", dataIndex: "query", key: "query" },
+                  { title: "Beklenen Araç", dataIndex: "expected_tool", key: "expected_tool" },
+                  { title: "Gelen Araç", dataIndex: "actual_tool", key: "actual_tool" },
+                ]}
+              />
+            )}
+          </Space>
+        </Card>
+      )}
+
     </Space>
   );
 }
