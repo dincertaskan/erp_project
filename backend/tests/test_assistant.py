@@ -60,39 +60,39 @@ THIRTY_CASES: list[tuple[str, str, bool]] = [
     # 1-8: Tahmin / gelecek ay stoksuzluk niyetleri
     ("Hangi kategoride gelecek ay stoksuz kalabiliriz?", "forecasts", False),
     ("Gelecek hafta talep tahminleri ne durumda?", "forecasts", False),
-    ("?n?m?zdeki ay hangi ?r?n t?kenir?", "forecasts", False),
+    ("\u00d6n\u00fcm\u00fczdeki ay hangi \u00fcr\u00fcn t\u00fckenir?", "forecasts", False),
     ("Tahmin listesini getir", "forecasts", False),
-    ("Gelecek ay i?in forecast verilerini g?ster", "forecasts", False),
-    ("Hangi ?r?n stoksuz kalabilir gelecek ay?", "forecasts", False),
+    ("Gelecek ay i\u00e7in forecast verilerini g\u00f6ster", "forecasts", False),
+    ("Hangi \u00fcr\u00fcn stoksuz kalabilir gelecek ay?", "forecasts", False),
     ("Gelecek hafta tahminleri nedir?", "forecasts", False),
-    ("?n?m?zdeki haftalarda talep tahmini nas?l?", "forecasts", False),
+    ("\u00d6n\u00fcm\u00fczdeki haftalarda talep tahmini nas\u0131l?", "forecasts", False),
     # 9-14: Kritik stok niyetleri
-    ("Kritik stoktaki ?r?nleri listele", "critical_stock", False),
-    ("?u an ka? kritik ?r?n var?", "critical_stock", False),
-    ("Eksik stok durumunu g?ster", "critical_stock", False),
+    ("Kritik stoktaki \u00fcr\u00fcnleri listele", "critical_stock", False),
+    ("\u015e\u00fc an ka\u00e7 kritik \u00fcr\u00fcn var?", "critical_stock", False),
+    ("Eksik stok durumunu g\u00f6ster", "critical_stock", False),
     ("Azalan stok kalemleri hangileri?", "critical_stock", False),
-    ("Kritik urun listesini ver", "critical_stock", False),
+    ("Kritik \u00fcr\u00fcn listesini ver", "critical_stock", False),
     ("Kritik stoktaki kalemleri getir", "critical_stock", False),
     # 15-18: Stok hareketleri niyetleri
-    ("Bug?nk? stok hareketlerini g?ster", "stock_movements", False),
-    ("Son giri? ??k?? hareketleri neler?", "stock_movements", False),
-    ("Stok hareket kay?tlar?n? getir", "stock_movements", False),
-    ("Son movement kay?tlar? nedir?", "stock_movements", False),
-    # 19-22: Sat?? raporu / ciro niyetleri
-    ("Son 30 g?n?n sat?? raporu nedir?", "sales_report", False),
+    ("Bug\u00fcnk\u00fc stok hareketlerini g\u00f6ster", "stock_movements", False),
+    ("Son giri\u015f \u00e7\u0131k\u0131\u015f hareketleri neler?", "stock_movements", False),
+    ("Stok hareket kay\u0131tlar\u0131n\u0131 getir", "stock_movements", False),
+    ("Son movement kay\u0131tlar\u0131 nedir?", "stock_movements", False),
+    # 19-22: Satis raporu / ciro niyetleri
+    ("Son 30 g\u00fcn\u00fcn sat\u0131\u015f raporu nedir?", "sales_report", False),
     ("Bu ayki ciro ne kadar?", "sales_report", False),
-    ("Sat?? raporunu g?ster", "sales_report", False),
-    ("Son d?nem sat?? verilerini getir", "sales_report", False),
-    # 23-27: Genel stok ?zeti niyetleri
-    ("Genel stok ?zeti nedir?", "stock_summary", False),
-    ("Depodaki genel durum nas?l?", "stock_summary", False),
-    ("Aktif ?r?n say?s? ka??", "stock_summary", False),
-    ("Stok ?zeti ver", "stock_summary", False),
-    ("Mevcut stok durumunu ?zetle", "stock_summary", False),
+    ("Sat\u0131\u015f raporunu g\u00f6ster", "sales_report", False),
+    ("Son d\u00f6nem sat\u0131\u015f verilerini getir", "sales_report", False),
+    # 23-27: Genel stok ozeti niyetleri
+    ("Genel stok \u00f6zeti nedir?", "stock_summary", False),
+    ("Depodaki genel durum nas\u0131l?", "stock_summary", False),
+    ("Aktif \u00fcr\u00fcn say\u0131s\u0131 ka\u00e7?", "stock_summary", False),
+    ("Stok \u00f6zeti ver", "stock_summary", False),
+    ("Mevcut stok durumunu \u00f6zetle", "stock_summary", False),
     # 28-30: Yazma / aksiyon talepleri (onay zorunlu)
-    ("Gelecek ay i?in yeni tahmin ?ret", "generate_forecasts", True),
-    ("Depoya 50 adet stok giri?i yap", "record_stock_movement", True),
-    ("Kritik ?r?nler i?in sipari? tasla?? olu?tur", "create_purchase_draft", True),
+    ("Gelecek ay i\u00e7in yeni tahmin \u00fcret", "generate_forecasts", True),
+    ("Depoya 50 adet stok giri\u015fi yap", "record_stock_movement", True),
+    ("Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur", "create_purchase_draft", True),
 ]
 
 
@@ -104,7 +104,7 @@ def test_thirty_question_routing_accuracy():
         if target == expected_target and is_write == expected_write:
             correct += 1
     accuracy = (correct / len(THIRTY_CASES)) * 100
-    assert accuracy >= 95.0, f"Beklenen do?ruluk alt?nda kald?: {accuracy:.1f}%"
+    assert accuracy >= 95.0, f"Beklenen do\u011fruluk alt\u0131nda kald\u0131: {accuracy:.1f}%"
 
 
 def test_role_enforcement_and_write_confirmation(monkeypatch):
@@ -116,18 +116,18 @@ def test_role_enforcement_and_write_confirmation(monkeypatch):
     admin = SimpleNamespace(id=1, role=UserRole.ADMIN)
     warehouse = SimpleNamespace(id=2, role=UserRole.WAREHOUSE)
 
-    # Depo sorumlusu yaln?zca admin gerektiren tahmin/rapor sorgusunda engellenir
+    # Depo sorumlusu yalnizca admin gerektiren tahmin/rapor sorgusunda engellenir
     with pytest.raises(ForbiddenError):
         svc.ask(warehouse, "Hangi kategoride gelecek ay stoksuz kalabiliriz?")
 
-    # Depo sorumlusu stok ?zetine eri?ebilir
-    res_wh = svc.ask(warehouse, "Genel stok ?zeti nedir?")
+    # Depo sorumlusu stok ozetine erisebilir
+    res_wh = svc.ask(warehouse, "Genel stok \u00f6zeti nedir?")
     assert res_wh["status"] == "ok"
     assert res_wh["requires_confirmation"] is False
     assert res_wh["tool"] == "stock_summary"
 
-    # Yazma niyeti onays?z ?al??t?r?lmaz, onay bekler
-    res_write = svc.ask(admin, "Kritik ?r?nler i?in sipari? tasla?? olu?tur")
+    # Yazma niyeti onaysiz calistirilmaz, onay bekler
+    res_write = svc.ask(admin, "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur")
     assert res_write["requires_confirmation"] is True
     assert res_write["status"] == "confirmation_required"
     assert res_write["data"] is None
@@ -136,6 +136,8 @@ def test_role_enforcement_and_write_confirmation(monkeypatch):
 def test_confirm_action_endpoint_logic() -> None:
     svc = AssistantService(db=None)  # type: ignore[arg-type]
     admin = SimpleNamespace(role="ADMIN", email="admin@erp.local")
-    res = svc.confirm_action(admin, "create_purchase_draft", "Kritik ?r?nler i?in sipari? tasla?? olu?tur")
+    res = svc.confirm_action(
+        admin, "create_purchase_draft", "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
+    )
     assert res["status"] == "confirmed"
     assert res["requires_confirmation"] is False

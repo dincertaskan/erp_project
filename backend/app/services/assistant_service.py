@@ -72,19 +72,19 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 def _normalize(text: str) -> str:
     tr_trans = str.maketrans(
         {
-            "İ": "i",
+            "\u0130": "i",
             "I": "i",
-            "ı": "i",
-            "ü": "u",
-            "Ü": "u",
-            "ğ": "g",
-            "Ğ": "g",
-            "ş": "s",
-            "Ş": "s",
-            "ö": "o",
-            "Ö": "o",
-            "ç": "c",
-            "Ç": "c",
+            "\u0131": "i",
+            "\u00fc": "u",
+            "\u00dc": "u",
+            "\u011f": "g",
+            "\u011e": "g",
+            "\u015f": "s",
+            "\u015e": "s",
+            "\u00f6": "o",
+            "\u00d6": "o",
+            "\u00e7": "c",
+            "\u00c7": "c",
         }
     )
     cleaned = text.translate(tr_trans).lower()
