@@ -17,7 +17,7 @@ jobs:
     env:
       E2E_BASE_URL: http://localhost:5173
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Create env files
         # Compose kökteki .env ve backend/.env dosyalarını bekler; örneklerden üretilir.
