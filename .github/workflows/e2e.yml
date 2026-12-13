@@ -35,7 +35,7 @@ jobs:
       - name: Seed demo data
         run: docker compose exec -T -e SEED_PASSWORD=Demo1234 backend python -m app.seed
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
