@@ -1,7 +1,8 @@
-import { toSortParam, useCategories } from '@/api/catalog';
+﻿import { toSortParam, useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
 import { useStockSummary } from '@/api/stock';
 import type { Page, Product } from '@/api/types';
+import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
 import { StatIcon } from '@/components/StatIcon';
@@ -11,7 +12,14 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { stockStatusLabels, type StockStatus } from '@/utils/labels';
 import { tablePagination } from '@/utils/table';
-import { AppstoreOutlined, MinusOutlined, PlusOutlined, SwapOutlined, WarningOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  MinusOutlined,
+  PlusOutlined,
+  ScanOutlined,
+  SwapOutlined,
+  WarningOutlined,
+} from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { App, Button, Card, Col, Input, Row, Select, Space, Statistic } from 'antd';
 import { useRef, useState } from 'react';
@@ -33,6 +41,7 @@ export function StockPage() {
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<StockFilters>({ keyword: '', categoryIds: [] });
   const [modal, setModal] = useState<{ product: MovementProduct; type: ManualMovementType } | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
 
   // Enter: tek sonuç varsa işlem penceresi doğrudan açılır (barkod okutma senaryosu).
   const onSearch = async (value: string) => {
@@ -47,6 +56,14 @@ export function StockPage() {
     } catch (err) {
       message.error(errorMessage(err));
     }
+  };
+
+  const handleBarcodeDetected = async (code: string) => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    setScannerOpen(false);
+    setSearch(trimmed);
+    await onSearch(trimmed);
   };
 
   const columns: ProColumns<Product>[] = [
@@ -137,19 +154,24 @@ export function StockPage() {
   return (
     <PageContainer title="Stok İşlemleri">
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Input.Search
-          size="large"
-          allowClear
-          autoFocus
-          placeholder="Ürün adı veya SKU ile arayın"
-          enterButton="Ara"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            if (!e.target.value) setFilters((f) => ({ ...f, keyword: '' }));
-          }}
-          onSearch={onSearch}
-        />
+        <Space.Compact style={{ width: '100%' }}>
+          <Input.Search
+            size="large"
+            allowClear
+            autoFocus
+            placeholder="Ürün adı veya SKU ile arayın"
+            enterButton="Ara"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (!e.target.value) setFilters((f) => ({ ...f, keyword: '' }));
+            }}
+            onSearch={onSearch}
+          />
+          <Button size="large" icon={<ScanOutlined />} onClick={() => setScannerOpen(true)}>
+            Barkod Tara
+          </Button>
+        </Space.Compact>
 
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={8}>
@@ -234,6 +256,12 @@ export function StockPage() {
           }}
         />
       </Space>
+
+      <BarcodeScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={handleBarcodeDetected}
+      />
 
       <StockMovementModal
         product={modal?.product ?? null}
