@@ -1,0 +1,33 @@
+Sepet (iptal edilmemiş sipariş): 98199
+Birden çok ürünlü sepet: 3231 (%3.29)
+Ürün: 32959, satılmış ürün: 32729, görünür ve stokta: 29330
+Kategori: 76, satılmış kategori: 74
+Saklanan ürün kuralı (komutun varsayılan eşikleriyle): 412
+
+Ürün düzeyi (lift > 1.0)
+| En az birlikte sipariş | Çift | Kural (iki yön) | Kuralı olan ürün | Kapsama (tüm ürün) | Kapsama (satılmış) |
+|---|---|---|---|---|---|
+| 1 | 4054 | 8106 | 4881 | %14.81 | %14.91 |
+| 2 | 206 | 412 | 312 | %0.95 | %0.95 |
+| 3 | 66 | 132 | 99 | %0.30 | %0.30 |
+| 4 | 30 | 60 | 49 | %0.15 | %0.15 |
+| 5 | 22 | 44 | 35 | %0.11 | %0.11 |
+| 10 | 5 | 10 | 9 | %0.03 | %0.03 |
+
+Kategori düzeyi (farklı kategoriler, lift > 1.0)
+| En az birlikte sipariş | Çift | Kural (lift > 1) | Kuralı olan kategori |
+|---|---|---|---|
+| 1 | 262 | 42 | 29 |
+| 2 | 117 | 10 | 10 |
+| 3 | 67 | 4 | 4 |
+| 4 | 50 | 4 | 4 |
+| 5 | 41 | 2 | 2 |
+| 10 | 18 | 2 | 2 |
+
+Öneri kaynakları (1000 rastgele görünür ve stokta ürün, tohum 20261205, 4 öneri)
+- kategori: 3991 öneri (%99.78)
+- birlikte_alinan: 9 öneri (%0.23)
+- En az bir birlikte_alinan önerisi olan ürün: 7 (%0.70)
+- Kategorisinin birliktelik kuralı olan ürün: 102 (%10.20)
+- Liste uzunluğu dağılımı: {4: 1000}
+- Servis süresi: medyan 10.7 ms, p95 16.2 ms

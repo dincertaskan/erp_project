@@ -1,0 +1,76 @@
+name: E2E
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      E2E_BASE_URL: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create env files
+        # Compose kökteki .env ve backend/.env dosyalarını bekler; örneklerden üretilir.
+        # Testler her çalıştırmada yeni müşteri kaydettiği için kayıt sınırı yükseltilir.
+        run: |
+          cp .env.example .env
+          cp backend/.env.example backend/.env
+          secret="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
+          sed -i "s|^SECRET_KEY=.*|SECRET_KEY=${secret}|" backend/.env
+          sed -i "s|^REGISTER_RATE_LIMIT=.*|REGISTER_RATE_LIMIT=1000|" backend/.env
+
+      - name: Start stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Seed demo data
+        run: docker compose exec -T -e SEED_PASSWORD=Demo1234 backend python -m app.seed
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install dependencies
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run end-to-end tests
+        working-directory: e2e
+        run: npm test
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
+
+      - name: Upload screenshots and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: e2e/test-results/
+          retention-days: 14
+
+      - name: Service logs
+        if: failure()
+        run: docker compose logs --no-color --tail=300
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

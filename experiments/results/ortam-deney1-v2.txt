@@ -1,0 +1,7 @@
+Tarih: 2026-11-28T19:54Z - 20:12Z
+AMD Ryzen AI 9 365 w/ Radeon 880M, 20 mantıksal işlemci, 31,3 GB bellek
+İşletim sistemi: Windows 11 Home (Docker Desktop 29.0.1); PostgreSQL 16 (Docker)
+Uygulama: dev fb13cc9 (#87 kilit düzeltmesi dahil); her strateji için yeniden başlatıldı, 4 worker, havuz 10 + 12
+Veritabanı: ayrı ve sıfırdan kurulmuş erp_deney1_v2 (göçler + seed)
+Parametreler: stok oranı 0,5; N = 10, 50, 100; koşul başına 2 ısınma + 30 koşu; tohum 20261128; her sipariş ayrı müşteri
+Ölçüm sırasında başka deney, test ya da yük çalışmıyordu.

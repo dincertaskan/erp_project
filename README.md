@@ -1,0 +1,251 @@
+# Akıllı ERP Sistemi
+
+Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimi sunan web tabanlı ERP sistemi. YM 491 Araştırma Projesi kapsamında geliştirilmektedir.
+
+| Katman | Teknoloji |
+|---|---|
+| Önyüz | React, TypeScript, Vite, Ant Design |
+| Arka uç | Python 3.12, FastAPI, SQLAlchemy, Alembic |
+| Veritabanı | PostgreSQL 16 |
+| Altyapı | Docker Compose, GitHub Actions |
+
+## Özellikler
+
+- **Müşteri:** kayıt olma, ürün kataloğunda arama ve filtreleme, sepet, sipariş verme, siparişleri izleme ve onay beklerken iptal etme.
+- **Depo Personeli:** stok girişi ve çıkışı, stok hareketleri, kritik stok listesi, hazırlanan siparişleri kargoya verme.
+- **Yönetici:** dashboard, ürün ve kategori yönetimi, sipariş onayı ve durum takibi, müşteri adına sipariş, müşteri yönetimi, satış/stok/sipariş raporları ve Excel'e aktarma, kullanıcı rolü atama, işlem geçmişi (denetim günlüğü).
+
+## Gereksinimler
+
+- Docker Desktop (Docker Compose ile)
+- Yerel geliştirme için: Python 3.12, Node.js 22 veya üstü
+
+## Hızlı başlangıç (Docker Compose)
+
+```bash
+cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
+docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
+docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed
+```
+
+`backend/.env.example` içindeki `SECRET_KEY` yalnızca örnektir; en az 32 karakterlik rastgele bir değerle değiştirin. Üretmek için:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+- Uygulama: http://localhost:5173
+- API: http://localhost:8000 (Swagger: http://localhost:8000/docs)
+- Sağlık kontrolü: http://localhost:8000/health
+
+`package.json` ya da `requirements.txt` değiştiğinde (ör. `git pull` sonrası) imajları yeniden derleyin: `docker compose up -d --build`. Konteynerdeki bağımlılıklar imajın içindedir; yalnızca `frontend/src` klasörü canlı bağlanır.
+
+Bilgisayarınızda 5432, 8000 veya 5173 portu doluysa kök dizindeki `.env.example` dosyasını `.env` olarak kopyalayıp `POSTGRES_PORT`, `BACKEND_PORT` ve `FRONTEND_PORT` değerlerini değiştirin. Veritabanı portunu değiştirirseniz `backend/.env` içindeki adresleri de güncelleyin.
+
+## Yerel geliştirme (arka uç)
+
+Veritabanını Docker ile açıp arka ucu yerelde çalıştırmak için:
+
+```bash
+docker compose up -d db
+cd backend
+cp .env.example .env            # henüz yoksa; SECRET_KEY değerini değiştirin
+python -m venv .venv
+source .venv/Scripts/activate   # Windows Git Bash; PowerShell: .venv\Scripts\Activate.ps1; Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+alembic upgrade head
+SEED_PASSWORD=Demo1234 python -m app.seed     # PowerShell: $env:SEED_PASSWORD="Demo1234"; python -m app.seed
+uvicorn app.main:app --reload
+```
+
+## Yerel geliştirme (önyüz)
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173
+```
+
+Geliştirme sunucusu `/api` ile başlayan istekleri arka uca iletir (varsayılan `http://localhost:8000`). Arka uç başka bir portta çalışıyorsa `frontend/.env.example` dosyasını `frontend/.env.local` olarak kopyalayıp `VITE_API_PROXY_TARGET` değerini değiştirin.
+
+## Veritabanı göçleri
+
+Şema değişiklikleri Alembic ile yönetilir. Modelleri değiştirdikten sonra:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "kısa açıklama"   # üretilen dosyayı gözden geçirin
+alembic upgrade head
+```
+
+Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alembic downgrade 0001`, geri almak için `alembic upgrade head`.
+
+## Demo hesaplar
+
+Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırken `SEED_PASSWORD` ile verilir; yukarıdaki komutlarda `Demo1234` kullanılmıştır.
+
+`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+
+| Rol | E-posta | Şifre |
+|---|---|---|
+| Yönetici | yonetici@example.com | Demo1234 |
+| Depo Personeli | depo@example.com | Demo1234 |
+| Müşteri | musteri@example.com | Demo1234 |
+
+Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
+
+## Olist verisi
+
+Gerçekçi hacimde demo ve ölçüm için Olist açık veri seti aktarılabilir.
+
+1. Kaggle'daki "Brazilian E-Commerce Public Dataset by Olist" veri setini indirin ve CSV dosyalarını `backend/data/olist/` klasörüne çıkarın (klasör git dışındadır). `experiments/requirements.txt` kuruluysa `python -c "import kagglehub; print(kagglehub.dataset_download('olistbr/brazilian-ecommerce'))"` komutu veri setini indirip klasörünü yazdırır; CSV'leri oradan kopyalayın.
+2. Aktarımı çalıştırın:
+
+```bash
+docker compose exec backend python -m app.olist --data-dir data/olist            # tamamı (~100 bin sipariş)
+docker compose exec backend python -m app.olist --data-dir data/olist --sample 1000  # küçük örnek
+docker compose exec backend python -m app.olist --data-dir data/olist --reset    # silip yeniden yükle
+```
+
+Aktarım uygulamanın sipariş ve stok mantığını atlayıp verileri toplu yazar; Olist siparişleri için stok hareketi üretilmez. Olist'te olmayan alanlar sentetiktir: ürün adı (kategori + kısa kod), satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok (sabit tohumlu rastgele), müşteri adı ve e-postası (anonim). Sipariş tutarı kargo ücretini içermez. Olist siparişleri panelde salt okunurdur.
+
+## Haftalık tahminler
+
+Kategori bazlı haftalık talep tahminleri (`forecasts` tablosu) komutla üretilir; uygulama içinde zamanlayıcı yoktur, çünkü arka uç birden fazla worker ile çalıştığında her worker işi ayrı ayrı tetiklerdi. Komut tekrar çalıştırılabilir, aynı hafta için var olan tahminlerin üzerine yazar. Yönetici aynı işi `POST /forecasts/run` ile de tetikleyebilir.
+
+```bash
+docker compose exec backend python -m app.forecasts                        # bu hafta ve sonraki 3 hafta
+docker compose exec backend python -m app.forecasts --as-of 2018-08-20     # tarihleri kaydırılmamış Olist verisi için
+```
+
+Üretimde sunucunun zamanlayıcısına haftalık bir kayıt eklenir, ör. crontab: `0 3 * * 1 cd /srv/erp && docker compose -f docker-compose.prod.yml exec -T backend python -m app.forecasts`.
+
+## Dinamik yeniden sipariş noktası
+
+Kritik stok eşiği, elle girilen minimum stok yerine satış geçmişinden de hesaplanabilir (PBI-47). Komut her aktif ürün için tedarik süresi boyunca beklenen talebin üst kantilini `products.reorder_point` sütununa yazar:
+
+```bash
+docker compose exec backend python -m app.reorder_points                     # REORDER_* ayarlarıyla
+docker compose exec backend python -m app.reorder_points --lead-time 10 --service-level 0.9 --history-days 365
+```
+
+Eşik yalnızca `DYNAMIC_REORDER_POINT=true` iken kullanılır (varsayılan `false`; kapalıyken davranış değişmez). Eşiği hesaplanmamış ürünlerde (ilk satışından bu yana tedarik süresinin iki katından az gün geçmiş ya da hiç satılmamış) minimum stok geçerlidir. Satış verisi değiştikçe komut yeniden çalıştırılmalıdır (ör. her gece). Ayarlar ve varsayılanları `backend/.env.example` dosyasındadır.
+
+## Bildirimler
+
+Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Beklenen teslim tarihi geçen satın alma siparişlerinin bildirimleri için komut zamanlanmış olarak (cron, ör. her sabah) çalıştırılmalıdır (PBI-51):
+
+```bash
+docker compose exec backend python -m app.notifications
+```
+
+## Birlikte alınan ürünler
+
+Müşteri ürün sayfasındaki "Bunu alanlar bunları da aldı" bölümü (PBI-55), iptal edilmemiş siparişlerden (uygulama ve Olist) çıkarılan birliktelik kurallarını kullanır. Kurallar `product_associations` ve `category_associations` tablolarına komutla yazılır; komut eski kuralları silip yenilerini tek işlemde ekler, tekrar çalıştırılabilir:
+
+```bash
+docker compose exec backend python -m app.associations                       # varsayılan eşikler
+docker compose exec backend python -m app.associations --min-pair-count 3 --min-category-pair-count 5 --min-lift 1.0
+```
+
+Her sipariş bir sepettir. A → B kuralı için support = birlikte sipariş / tüm siparişler, confidence = birlikte sipariş / A'lı siparişler, lift = confidence / (B'li siparişler / tüm siparişler). Varsayılan eşikler:
+
+| Eşik | Varsayılan | Neden |
+|---|---|---|
+| `--min-pair-count` | 2 | Ürün çifti en az 2 siparişte birlikte geçmeli; tek siparişteki rastlantı kural sayılmaz |
+| `--min-category-pair-count` | 3 | Farklı kategoriler en az 3 siparişte birlikte geçmeli |
+| `--min-lift` | 1,0 | Yalnızca tesadüften sık birlikte alınanlar (lift > 1) |
+
+Olist verisinde siparişlerin yalnızca %3,3'ü birden çok ürün içerir; varsayılan eşiklerle 412 ürün kuralı (206 çift) çıkar ve ürünlerin %0,95'i (312 / 32.959) en az bir kurala sahiptir; kategori kuralı 4 tanedir (ölçüm: `experiments/README.md`, Birliktelik analizi). Bu yüzden öneri listesi şu sırayla doldurulur: ürün kuralları (confidence, sonra lift) → ürünün kategorisiyle birlikte alınan kategorilerin (lift sırasıyla) en çok siparişe giren ürünleri → aynı kategoriden ürünler (ürün sayfasındaki eski liste). Yalnızca aktif kategorideki aktif ve stokta ürünler önerilir, ürünün kendisi hiç önerilmez. Komut sipariş verisi değiştikçe (Olist aktarımından sonra ve ör. her gece) yeniden çalıştırılmalıdır; kural tabloları boşsa sayfa aynı kategori önerilerine düşer.
+
+## Testler ve kod denetimi
+
+Testler `TEST_DATABASE_URL` ile gösterilen ayrı bir veritabanında çalışır. Docker Compose, `erp_test` veritabanını yalnızca veritabanı birimi (`pgdata`) ilk oluşturulurken otomatik oluşturur. Birim bu özellik eklenmeden önce oluşturulduysa veritabanını bir kez elle oluşturun:
+
+```bash
+docker compose exec db createdb -U erp erp_test
+```
+
+Arka uç testlerini çalıştırmanın önerilen yolu Docker'dır; testler CI ile aynı Python 3.12 sürümünde, `db` servisindeki `erp_test` veritabanına karşı çalışır. Kod ve testler konteynere canlı bağlanır; yalnızca `requirements*.txt` değişince `--build` ekleyin.
+
+```bash
+docker compose --profile test run --rm backend-test                       # tüm testler
+docker compose --profile test run --rm backend-test pytest --cov=app      # kapsam raporuyla
+docker compose --profile test run --rm --build backend-test               # bağımlılıklar değiştiyse
+```
+
+`backend/tests/test_scenarios.py` API düzeyinde senaryo testleridir: bir kullanıcının işini baştan sona HTTP çağrılarıyla yürütür, tarayıcı kullanmaz.
+
+Yerel sanal ortamda ve önyüzde (Windows'ta `TEST_DATABASE_URL` içinde `localhost` yerine `127.0.0.1` yazın; `localhost` önce IPv6'ya çözülüp bağlantıları geciktirdiği için eşzamanlılık testleri zaman aşımına düşebilir):
+
+```bash
+cd backend
+ruff check . && ruff format --check .
+pytest
+
+cd frontend
+npm run lint && npm run format:check
+npm run typecheck
+npm test
+```
+
+Kod kapsamı raporu:
+
+```bash
+cd backend
+pytest --cov=app
+
+cd frontend
+npm run test:coverage
+```
+
+CI'da arka uç kapsamı `--cov-fail-under`, önyüz kapsamı `vite.config.ts` içindeki `coverage.thresholds` ile denetlenir; kapsam bu eşiklerin altına düşerse CI başarısız olur. CI ayrıca göçlerin modellerle uyumunu (`alembic check`) ve bağımlılıklardaki bilinen açıkları (`pip-audit`, `npm audit`) denetler.
+
+## Üretim kurulumu
+
+`docker-compose.prod.yml` önyüzü derleyip nginx ile sunar. nginx `/api/` isteklerini önekini kaldırarak arka uca iletir; veritabanı ve arka uç dışarıya port açmaz, servisler hata durumunda yeniden başlar.
+
+```bash
+# Kök dizindeki .env dosyasına (ya da ortama) yazın:
+#   POSTGRES_PASSWORD=<güçlü bir şifre>
+#   SECRET_KEY=<en az 32 karakter, yukarıdaki komutla üretin>
+#   HTTP_PORT=80                     (isteğe bağlı)
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend python -m app.seed   # isteğe bağlı demo verisi
+```
+
+Üretimde göçler arka uç açılırken değil, ayrı bir adımda uygulanır: tek seferlik `migrate` servisi (aynı arka uç imajı) `alembic upgrade head` çalıştırıp çıkar, arka uç ancak bu adım başarıyla bitince başlar. Böylece birden fazla arka uç kopyası ya da worker göçleri aynı anda uygulamaya çalışmaz. Göç başarısız olursa arka uç açılmaz; hata `docker compose -f docker-compose.prod.yml logs migrate` ile görülür, düzeltmeden sonra `docker compose -f docker-compose.prod.yml run --rm migrate` ile adım yeniden çalıştırılabilir. Geliştirme compose'u ise kolaylık için `RUN_MIGRATIONS=1` ile göçleri arka uç açılışında uygular; bu değişken üretimde tanımlı değildir.
+
+- Uygulama: http://sunucu-adresi (`HTTP_PORT`, varsayılan 80)
+- `POSTGRES_PASSWORD` ve `SECRET_KEY` tanımlı değilse compose başlamaz.
+- HTTPS için önüne TLS sonlandıran bir ters vekil (ör. sunucudaki nginx ya da Caddy) koyun.
+- Geliştirme kurulumu (`docker-compose.yml`) değişmeden kullanılabilir; iki dosya aynı dizinde farklı proje adlarıyla da çalışabilir (`-p`).
+
+## Dokümantasyon
+
+- [API özeti](docs/api.md): uç noktalar, roller ve hata kodları
+- [Kullanıcı kılavuzu](docs/kullanici-kilavuzu.md): rollere göre ekranlar ve adım adım işlemler
+- [Mimari](docs/mimari.md): bileşenler, arka uç katmanları, sipariş onayı akışı ve veri modeli
+- [Güvenlik kontrolü](docs/guvenlik-kontrolu.md): OWASP Top 10 incelemesi ve sonuçları
+- [Üçüncü taraf lisansları](docs/lisanslar.md)
+- [Deneyler](experiments/README.md) ve [deney sonuçları](experiments/results/README.md)
+
+## Proje yapısı
+
+```
+backend/          FastAPI uygulaması (controllers, services, repositories, models, schemas)
+backend/migrations/  Alembic göçleri
+backend/tests/    pytest testleri
+frontend/         React + TypeScript önyüzü (Ant Design, TanStack Query)
+docker/           Docker Compose yardımcı dosyaları
+docs/             Proje dokümantasyonu
+experiments/      Ölçüm deneyleri ve sonuçları
+```
+
+## Lisans
+
+Projenin kaynak kodu [MIT lisansı](LICENSE) ile lisanslanmıştır.
+
+Demo ve ölçümlerde Olist Brazilian E-Commerce Public Dataset kullanılır (kaynak: Kaggle, Olist). Veri seti CC BY-NC-SA 4.0 lisanslıdır: ticari olmayan kullanım şartı taşır ve türetilmiş verinin aynı lisansla paylaşılmasını ister. Bu nedenle veri seti depoya eklenmez; `backend/data/olist/` klasörü git dışındadır. Müşteri adları ve e-postaları aktarım sırasında anonimleştirilir; gerçek kişisel veri kullanılmaz.
+
+Kullanılan paketlerin ve dış kaynakların lisansları için [docs/lisanslar.md](docs/lisanslar.md) dosyasına bakın.

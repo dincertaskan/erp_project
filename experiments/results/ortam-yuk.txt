@@ -1,0 +1,6 @@
+Tarih: 2026-11-28T20:13Z - 20:23Z
+AMD Ryzen AI 9 365 w/ Radeon 880M, 20 mantıksal işlemci, 31,3 GB bellek
+İşletim sistemi: Windows 11 Home (Docker Desktop 29.0.1); PostgreSQL 16 (Docker)
+Uygulama: dev fb13cc9, 4 worker, varsayılan havuz; veritabanı erp_deney2 (Olist)
+Locust 2.47.0: 50 ve 100 kullanıcı, saniyede 10 kullanıcı artış, 5'er dakika; istemci aynı makinede
+Ölçüm sırasında başka deney, test ya da yük çalışmıyordu.

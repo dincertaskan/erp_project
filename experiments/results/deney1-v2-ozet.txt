@@ -1,0 +1,167 @@
+Tohum: 20261128. Isınma koşuları analizden çıkarıldı (18 koşu).
+Koşul sırası: pessimistic/N=50, none/N=100, optimistic/N=100, pessimistic/N=10, optimistic/N=10, none/N=10, pessimistic/N=100, none/N=50, optimistic/N=50
+Isınma ve ölçülen koşuların p95 medyanı (ms):
+                         isinma  olculen
+strategy    concurrency                 
+none        10            228.0    169.0
+            50            943.0    783.0
+            100          1869.0   1813.0
+optimistic  10            268.0    239.0
+            50           1312.0   1154.0
+            100          3029.0   3532.0
+pessimistic 10            162.0    111.0
+            50            576.0    777.0
+            100          1804.0   1500.0
+
+Özet (koşu düzeyinde; süreler ms; IQR = 1.–3. çeyrek):
+   strateji   N  kosu  onay_ort  basari_orani  fazla_satis  kayip_guncelleme  basarisiz_oran  ort_ms_ort  ort_ms_medyan  p95_ort  p95_medyan   p95_IQR
+       none  10    30     10.00         1.000          5.0              8.17            0.00       120.4          117.4    169.5       169.2   148–182
+       none  50    30     50.00         1.000         25.0             46.37            0.00       551.3          548.7    809.6       783.0   722–879
+       none 100    30    100.00         1.000         50.0             94.07            0.00      1364.1         1356.1   1838.7      1813.1 1538–2103
+pessimistic  10    30      5.00         0.500          0.0              0.00            0.00       106.6           93.4    125.2       111.2   105–135
+pessimistic  50    30     25.00         0.500          0.0              0.00            0.00       647.7          623.1    801.7       777.4   606–956
+pessimistic 100    30     50.00         0.500          0.0              0.00            0.00      1209.7         1195.5   1504.2      1500.0 1378–1622
+ optimistic  10    30      4.57         0.457          0.0              0.00            0.50       199.9          199.5    256.0       239.1   180–303
+ optimistic  50    30     11.00         0.220          0.0              0.00            0.78       806.9          786.3   1175.4      1154.2 1093–1234
+ optimistic 100    30     15.30         0.153          0.0              0.00            0.85      2257.4         2249.7   3550.7      3531.7 3350–3771
+
+Yalnızca başarılı onaylar (süreler ms; ok_per_s = başarılı onay / koşu süresi):
+   strateji   N  kosu  ok_ort_ms_medyan  ok_p95_ort  ok_p95_medyan ok_p95_IQR  ok_per_s_ort  ok_per_s_medyan ok_per_s_IQR  kosu_suresi_medyan_ms
+       none  10    30             117.4       169.5          169.2    148–182          57.6             56.5        53–63                  177.0
+       none  50    30             548.7       809.6          783.0    722–879          59.5             59.7        54–65                  837.0
+       none 100    30            1356.1      1838.7         1813.1  1538–2103          52.1             51.3        45–61                 1951.0
+pessimistic  10    30              83.6       120.8          107.9    102–124          40.5             42.9        36–46                  117.0
+pessimistic  50    30             499.6       755.9          722.4    594–892          31.9             30.9        25–39                  809.0
+pessimistic 100    30            1030.2      1505.9         1514.1  1369–1630          32.0             31.6        30–35                 1581.0
+ optimistic  10    30             167.7       250.2          238.4    175–294          18.5             17.4        15–22                  244.0
+ optimistic  50    30             630.1      1163.4         1127.4  1085–1238           9.1              9.1         8–10                 1187.0
+ optimistic 100    30            2149.9      3542.4         3525.4  3371–3711           4.2              4.1          4–4                 3653.0
+
+Stratejiler arası p95 süresi karşılaştırması (her N ayrı; tüm koşular):
+  N=10: Kruskal-Wallis H=52.89 p=3.3e-12 ε²=0.58 · ANOVA F=50.05 p=3.4e-15
+      none – pessimistic: Dunn z=+3.83 p_Holm=0.00025 · Cliff's δ=+0.75 (medyan 169 / 111 ms)
+      none – optimistic: Dunn z=-3.43 p_Holm=0.00059 · Cliff's δ=-0.69 (medyan 169 / 239 ms)
+      pessimistic – optimistic: Dunn z=-7.27 p_Holm=1.1e-12 · Cliff's δ=-0.92 (medyan 111 / 239 ms)
+  N=50: Kruskal-Wallis H=52.81 p=3.4e-12 ε²=0.58 · ANOVA F=58.24 p=8.9e-17
+      none – pessimistic: Dunn z=+0.09 p_Holm=0.93 · Cliff's δ=+0.06 (medyan 783 / 777 ms)
+      none – optimistic: Dunn z=-6.25 p_Holm=8.4e-10 · Cliff's δ=-0.98 (medyan 783 / 1154 ms)
+      pessimistic – optimistic: Dunn z=-6.34 p_Holm=6.9e-10 · Cliff's δ=-0.90 (medyan 777 / 1154 ms)
+  N=100: Kruskal-Wallis H=67.39 p=2.3e-15 ε²=0.75 · ANOVA F=455.60 p=8e-47
+      none – pessimistic: Dunn z=+2.84 p_Holm=0.0046 · Cliff's δ=+0.64 (medyan 1813 / 1500 ms)
+      none – optimistic: Dunn z=-5.25 p_Holm=3e-07 · Cliff's δ=-1.00 (medyan 1813 / 3532 ms)
+      pessimistic – optimistic: Dunn z=-8.09 p_Holm=1.8e-15 · Cliff's δ=-1.00 (medyan 1500 / 3532 ms)
+
+Stratejiler arası ortalama süre karşılaştırması (her N ayrı; tüm koşular):
+  N=10: Kruskal-Wallis H=48.90 p=2.4e-11 ε²=0.54 · ANOVA F=47.70 p=1e-14
+      none – pessimistic: Dunn z=+2.13 p_Holm=0.033 · Cliff's δ=+0.46 (medyan 117 / 93 ms)
+      none – optimistic: Dunn z=-4.70 p_Holm=5.2e-06 · Cliff's δ=-0.85 (medyan 117 / 199 ms)
+      pessimistic – optimistic: Dunn z=-6.83 p_Holm=2.5e-11 · Cliff's δ=-0.88 (medyan 93 / 199 ms)
+  N=50: Kruskal-Wallis H=39.39 p=2.8e-09 ε²=0.43 · ANOVA F=32.82 p=2.4e-11
+      none – pessimistic: Dunn z=-2.05 p_Holm=0.04 · Cliff's δ=-0.26 (medyan 549 / 623 ms)
+      none – optimistic: Dunn z=-6.16 p_Holm=2.2e-09 · Cliff's δ=-0.97 (medyan 549 / 786 ms)
+      pessimistic – optimistic: Dunn z=-4.11 p_Holm=7.9e-05 · Cliff's δ=-0.57 (medyan 623 / 786 ms)
+  N=100: Kruskal-Wallis H=62.68 p=2.5e-14 ε²=0.70 · ANOVA F=252.07 p=6.3e-37
+      none – pessimistic: Dunn z=+1.86 p_Holm=0.062 · Cliff's δ=+0.42 (medyan 1356 / 1196 ms)
+      none – optimistic: Dunn z=-5.73 p_Holm=2e-08 · Cliff's δ=-1.00 (medyan 1356 / 2250 ms)
+      pessimistic – optimistic: Dunn z=-7.60 p_Holm=9.2e-14 · Cliff's δ=-1.00 (medyan 1196 / 2250 ms)
+
+Stratejiler arası başarılı onay p95 süresi karşılaştırması (her N ayrı; onay olmayan koşular hariç):
+  N=10: Kruskal-Wallis H=52.94 p=3.2e-12 ε²=0.59 · ANOVA F=51.01 p=2.2e-15
+      none – pessimistic: Dunn z=+4.12 p_Holm=7.7e-05 · Cliff's δ=+0.79 (medyan 169 / 108 ms)
+      none – optimistic: Dunn z=-3.14 p_Holm=0.0017 · Cliff's δ=-0.64 (medyan 169 / 238 ms)
+      pessimistic – optimistic: Dunn z=-7.25 p_Holm=1.2e-12 · Cliff's δ=-0.92 (medyan 108 / 238 ms)
+  N=50: Kruskal-Wallis H=54.89 p=1.2e-12 ε²=0.61 · ANOVA F=65.63 p=4.2e-18
+      none – pessimistic: Dunn z=+0.84 p_Holm=0.4 · Cliff's δ=+0.20 (medyan 783 / 722 ms)
+      none – optimistic: Dunn z=-5.95 p_Holm=5.2e-09 · Cliff's δ=-0.97 (medyan 783 / 1127 ms)
+      pessimistic – optimistic: Dunn z=-6.79 p_Holm=3.3e-11 · Cliff's δ=-0.94 (medyan 722 / 1127 ms)
+  N=100: Kruskal-Wallis H=67.50 p=2.2e-15 ε²=0.75 · ANOVA F=458.52 p=6.2e-47
+      none – pessimistic: Dunn z=+2.86 p_Holm=0.0043 · Cliff's δ=+0.64 (medyan 1813 / 1514 ms)
+      none – optimistic: Dunn z=-5.24 p_Holm=3.2e-07 · Cliff's δ=-1.00 (medyan 1813 / 3525 ms)
+      pessimistic – optimistic: Dunn z=-8.10 p_Holm=1.7e-15 · Cliff's δ=-1.00 (medyan 1514 / 3525 ms)
+
+Stratejiler arası başarılı onay ortalama süresi karşılaştırması (her N ayrı; onay olmayan koşular hariç):
+  N=10: Kruskal-Wallis H=46.26 p=9e-11 ε²=0.51 · ANOVA F=39.52 p=6.2e-13
+      none – pessimistic: Dunn z=+3.53 p_Holm=0.00082 · Cliff's δ=+0.68 (medyan 117 / 84 ms)
+      none – optimistic: Dunn z=-3.27 p_Holm=0.0011 · Cliff's δ=-0.64 (medyan 117 / 168 ms)
+      pessimistic – optimistic: Dunn z=-6.80 p_Holm=3.1e-11 · Cliff's δ=-0.87 (medyan 84 / 168 ms)
+  N=50: Kruskal-Wallis H=19.46 p=6e-05 ε²=0.20 · ANOVA F=8.70 p=0.00036
+      none – pessimistic: Dunn z=+0.32 p_Holm=0.75 · Cliff's δ=+0.15 (medyan 549 / 500 ms)
+      none – optimistic: Dunn z=-3.65 p_Holm=0.00052 · Cliff's δ=-0.65 (medyan 549 / 630 ms)
+      pessimistic – optimistic: Dunn z=-3.97 p_Holm=0.00022 · Cliff's δ=-0.49 (medyan 500 / 630 ms)
+  N=100: Kruskal-Wallis H=71.66 p=2.7e-16 ε²=0.80 · ANOVA F=225.52 p=3.8e-35
+      none – pessimistic: Dunn z=+3.66 p_Holm=0.00026 · Cliff's δ=+0.81 (medyan 1356 / 1030 ms)
+      none – optimistic: Dunn z=-4.78 p_Holm=3.4e-06 · Cliff's δ=-0.98 (medyan 1356 / 2150 ms)
+      pessimistic – optimistic: Dunn z=-8.44 p_Holm=9.5e-17 · Cliff's δ=-1.00 (medyan 1030 / 2150 ms)
+
+Stratejiler arası saniyede başarılı onay karşılaştırması (her N ayrı; onay olmayan koşular hariç):
+  N=10: Kruskal-Wallis H=72.58 p=1.7e-16 ε²=0.81 · ANOVA F=213.17 p=2.9e-34
+      none – pessimistic: Dunn z=+3.90 p_Holm=9.7e-05 · Cliff's δ=+0.86 (medyan 57 / 43 onay/s)
+      none – optimistic: Dunn z=+8.51 p_Holm=5.2e-17 · Cliff's δ=+1.00 (medyan 57 / 17 onay/s)
+      pessimistic – optimistic: Dunn z=+4.61 p_Holm=8e-06 · Cliff's δ=+0.97 (medyan 43 / 17 onay/s)
+  N=50: Kruskal-Wallis H=78.60 p=8.6e-18 ε²=0.88 · ANOVA F=424.29 p=1.3e-45
+      none – pessimistic: Dunn z=+4.39 p_Holm=1.5e-05 · Cliff's δ=+0.99 (medyan 60 / 31 onay/s)
+      none – optimistic: Dunn z=+8.87 p_Holm=2.3e-18 · Cliff's δ=+1.00 (medyan 60 / 9 onay/s)
+      pessimistic – optimistic: Dunn z=+4.48 p_Holm=1.5e-05 · Cliff's δ=+1.00 (medyan 31 / 9 onay/s)
+  N=100: Kruskal-Wallis H=78.86 p=7.5e-18 ε²=0.88 · ANOVA F=620.91 p=3.2e-52
+      none – pessimistic: Dunn z=+4.42 p_Holm=1.6e-05 · Cliff's δ=+0.99 (medyan 51 / 32 onay/s)
+      none – optimistic: Dunn z=+8.88 p_Holm=2e-18 · Cliff's δ=+1.00 (medyan 51 / 4 onay/s)
+      pessimistic – optimistic: Dunn z=+4.46 p_Holm=1.6e-05 · Cliff's δ=+1.00 (medyan 32 / 4 onay/s)
+
+Isınma kontrolü (p95, ms): ilk koşu · ilk 5 koşu · kalan koşuların medyanı · Tukey üst sınırı
+  none         N=10     240 · [240 175 159 170 175] · 169 · 224 → aykırı
+  none         N=50     732 · [732 655 873 881 1001] · 786 · 1122 → -
+  none         N=100   2035 · [2035 1699 1924 1825 2166] · 1801 · 3002 → -
+  pessimistic  N=10     111 · [111 163 111 105 103] · 111 · 188 → -
+  pessimistic  N=50     504 · [504 1085 956 1072 966] · 790 · 1432 → -
+  pessimistic  N=100   1712 · [1712 1775 1624 1568 1721] · 1462 · 1973 → -
+  optimistic   N=10     173 · [173 376 299 233 394] · 239 · 472 → -
+  optimistic   N=50    1341 · [1341 1423 1139 1235 1335] · 1145 · 1440 → -
+  optimistic   N=100   3793 · [3793 3392 3656 3313 3337] · 3524 · 4382 → -
+
+Duyarlılık analizi: her koşulun ilk koşusu çıkarıldı
+   strateji   N  kosu  p95_ort  p95_medyan   p95_IQR
+       none  10    29    167.1       169.1   147–178
+       none  50    29    812.2       785.6   721–881
+       none 100    29   1831.9      1801.0 1525–2116
+pessimistic  10    29    125.7       110.8   105–138
+pessimistic  50    29    811.9       790.4   639–956
+pessimistic 100    29   1497.1      1462.0 1377–1616
+ optimistic  10    29    258.9       239.3   192–304
+ optimistic  50    29   1169.7      1145.2 1091–1230
+ optimistic 100    29   3542.4      3524.2 3337–3755
+  N=10: Kruskal-Wallis H=51.99 p=5.1e-12 ε²=0.60 · ANOVA F=51.84 p=2.2e-15
+      none – pessimistic: Dunn z=+3.61 p_Holm=0.00061 · Cliff's δ=+0.73 (medyan 169 / 111 ms)
+      none – optimistic: Dunn z=-3.60 p_Holm=0.00061 · Cliff's δ=-0.73 (medyan 169 / 239 ms)
+      pessimistic – optimistic: Dunn z=-7.21 p_Holm=1.7e-12 · Cliff's δ=-0.92 (medyan 111 / 239 ms)
+  N=50: Kruskal-Wallis H=50.60 p=1e-11 ε²=0.58 · ANOVA F=54.16 p=7.8e-16
+      none – pessimistic: Dunn z=-0.04 p_Holm=0.97 · Cliff's δ=+0.03 (medyan 786 / 790 ms)
+      none – optimistic: Dunn z=-6.18 p_Holm=1.9e-09 · Cliff's δ=-0.98 (medyan 786 / 1145 ms)
+      pessimistic – optimistic: Dunn z=-6.14 p_Holm=1.9e-09 · Cliff's δ=-0.90 (medyan 790 / 1145 ms)
+  N=100: Kruskal-Wallis H=65.19 p=7e-15 ε²=0.75 · ANOVA F=433.75 p=5.3e-45
+      none – pessimistic: Dunn z=+2.80 p_Holm=0.0051 · Cliff's δ=+0.64 (medyan 1801 / 1462 ms)
+      none – optimistic: Dunn z=-5.16 p_Holm=5e-07 · Cliff's δ=-1.00 (medyan 1801 / 3524 ms)
+      pessimistic – optimistic: Dunn z=-7.96 p_Holm=5.2e-15 · Cliff's δ=-1.00 (medyan 1462 / 3524 ms)
+
+Duyarlılık analizi: her koşulun ilk 5 koşusu çıkarıldı
+   strateji   N  kosu  p95_ort  p95_medyan   p95_IQR
+       none  10    25    166.7       165.6   147–184
+       none  50    25    805.8       780.4   721–832
+       none 100    25   1820.4      1792.5 1516–2116
+pessimistic  10    25    126.5       111.8   105–138
+pessimistic  50    25    778.7       726.5   595–932
+pessimistic 100    25   1469.1      1443.7 1366–1589
+ optimistic  10    25    248.2       238.9   176–300
+ optimistic  50    25   1151.6      1120.9 1090–1200
+ optimistic 100    25   3561.2      3539.1 3389–3777
+  N=10: Kruskal-Wallis H=42.28 p=6.6e-10 ε²=0.56 · ANOVA F=38.76 p=3.8e-12
+      none – pessimistic: Dunn z=+3.33 p_Holm=0.0017 · Cliff's δ=+0.72 (medyan 166 / 112 ms)
+      none – optimistic: Dunn z=-3.17 p_Holm=0.0017 · Cliff's δ=-0.69 (medyan 166 / 239 ms)
+      pessimistic – optimistic: Dunn z=-6.50 p_Holm=2.4e-10 · Cliff's δ=-0.90 (medyan 112 / 239 ms)
+  N=50: Kruskal-Wallis H=43.16 p=4.3e-10 ε²=0.57 · ANOVA F=50.88 p=1.7e-14
+      none – pessimistic: Dunn z=+0.47 p_Holm=0.64 · Cliff's δ=+0.16 (medyan 780 / 727 ms)
+      none – optimistic: Dunn z=-5.44 p_Holm=1.1e-07 · Cliff's δ=-0.98 (medyan 780 / 1121 ms)
+      pessimistic – optimistic: Dunn z=-5.91 p_Holm=1e-08 · Cliff's δ=-0.89 (medyan 727 / 1121 ms)
+  N=100: Kruskal-Wallis H=56.39 p=5.7e-13 ε²=0.76 · ANOVA F=357.98 p=3.9e-38
+      none – pessimistic: Dunn z=+2.65 p_Holm=0.008 · Cliff's δ=+0.65 (medyan 1793 / 1444 ms)
+      none – optimistic: Dunn z=-4.76 p_Holm=3.9e-06 · Cliff's δ=-1.00 (medyan 1793 / 3539 ms)
+      pessimistic – optimistic: Dunn z=-7.41 p_Holm=3.8e-13 · Cliff's δ=-1.00 (medyan 1444 / 3539 ms)

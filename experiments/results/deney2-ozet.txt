@@ -1,0 +1,12 @@
+                    sorgu     n  indeksli_medyan_ms  indekssiz_medyan_ms  hizlanma_kat hizlanma_GA95     U mannwhitney_p  cliffs_delta  p_Holm
+      dashboard_ay_satisi 30/30               0.074                9.438        126.68 122.58–133.25 900.0         3e-11          1.00 2.6e-10
+   dashboard_en_cok_satan 30/30               0.218                8.018         36.70   34.37–38.03 900.0         3e-11          1.00 2.6e-10
+   dashboard_gunluk_trend 30/30               2.563                9.878          3.85     3.57–4.00 900.0         3e-11          1.00 2.6e-10
+      musteri_siparisleri 30/30               0.076                5.034         66.24   64.71–68.99 900.0       2.9e-11          1.00 2.6e-10
+rapor_musteri_istatistigi 30/30              71.317               66.981          0.94     0.85–1.01 330.0         0.077         -0.27   0.077
+       rapor_urun_bazinda 30/30              21.101               27.860          1.32     1.26–1.35 900.0         3e-11          1.00 2.6e-10
+    siparis_listesi_durum 30/30               0.057                5.972        104.77  94.77–114.74 900.0       2.9e-11          1.00 2.6e-10
+    siparis_listesi_tarih 30/30               0.078                8.479        108.71 105.24–112.83 900.0       2.9e-11          1.00 2.6e-10
+       urun_satis_gecmisi 30/30               8.622                3.482          0.40     0.39–0.42   0.0         3e-11         -1.00 2.6e-10
+
+Not: yalnızca sıcak önbellek ölçüldü (tüm ölçümlerde shared_read = 0); süre = planlama + yürütme (EXPLAIN ANALYZE), uçtan uca HTTP süresi değil.

@@ -1,0 +1,13 @@
+uç nokta                    indeksli p50      p95  indekssiz p50      p95  p50 oranı
+dashboard_ozet                      18.4     33.1           63.7    101.8      3.46×
+dashboard_gunluk_trend              11.1     14.3           19.6     23.5      1.76×
+dashboard_en_cok_satan               9.8     11.2           20.0     23.4      2.03×
+siparis_listesi                     22.5     26.4           60.4     65.9      2.68×
+siparis_listesi_durum               15.7     16.8           39.1     50.0      2.50×
+siparis_listesi_tarih               13.5     23.5           41.5     47.7      3.08×
+musteri_siparisleri                 14.2     20.1           26.5     28.8      1.87×
+musteri_listesi_harcama             13.9     20.7           14.6     16.7      1.05×
+rapor_urun_bazinda                 202.5    323.3          199.8    304.8      0.99×
+urun_detayi                         10.3     13.7            8.8     10.2      0.86×
+urun_stok_hareketleri                9.9     11.2            9.7     15.1      0.98×
+Süreler ms; p95 doğrusal enterpolasyonlu yüzdelik. Oran = indekssiz p50 / indeksli p50.
