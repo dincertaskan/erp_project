@@ -249,13 +249,13 @@ Tahminler haftada bir `python -m app.forecasts` komutuyla üretilir (`--weeks-ah
 
 ## Asistan
 
-Doğal dil ERP asistanı (PBI-49). Sorgular mevcut okuma servislerine yönlendirilir; araçların rol kısıtı servis içinde denetlenir (stok özeti, kritik stok ve hareketler Personel; tahminler ve satış raporu Yönetici). Veri değiştiren niyetler (`generate_forecasts`, `record_stock_movement`, `create_purchase_draft`) çalıştırılmaz, `confirmation_required` ile onay ister.
+Doğal dil ERP asistanı (PBI-49) personel aracıdır. Sorgu ve onay uçları yalnızca Personele açıktır; müşteri bu uçlara istek gönderdiğinde istek servise ulaşmadan `FORBIDDEN` (403) döner. Sorgular mevcut okuma servislerine yönlendirilir ve her araç ayrıca kendi rol kısıtını uygular (stok özeti, kritik stok ve hareketler Personel; tahminler ve satış raporu Yönetici). Veri değiştiren niyetler (`generate_forecasts`, `record_stock_movement`, `create_purchase_draft`) çalıştırılmaz, `confirmation_required` ile onay ister.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
-| POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
-| POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
-| POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | |
+| POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`, 1–500 karakter) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
+| POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403, müşteri), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
+| POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | `FORBIDDEN` (403, yönetici dışı) |
 
 ## Mağaza
 

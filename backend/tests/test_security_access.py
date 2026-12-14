@@ -22,8 +22,6 @@ ANY_ROLE_ROUTES = {
     ("PATCH", "/auth/me"),
     ("POST", "/auth/me/password"),
     ("POST", "/auth/logout"),
-    ("POST", "/assistant/query"),
-    ("POST", "/assistant/confirm"),
 }
 STAFF_PREFIXES = (
     "/users",
@@ -141,6 +139,44 @@ def test_staff_is_forbidden_on_shop_routes(client, admin, warehouse, method, pat
     for user in (admin, warehouse):
         response = client.request(method, path, headers=auth_headers(user))
         assert response.status_code == 403
+
+
+# --- Asistan yalnızca personel içindir ---
+
+STAFF_ROLES = frozenset({UserRole.ADMIN, UserRole.WAREHOUSE})
+ASSISTANT_REQUESTS = [
+    ("/assistant/query", {"query": "Kritik ürünler için sipariş taslağı oluştur"}),
+    ("/assistant/confirm", {"tool": "create_purchase_draft", "query": "Kritik ürünler için sipariş taslağı oluştur"}),
+]
+ASSISTANT_IDS = [path for path, _ in ASSISTANT_REQUESTS]
+
+
+def test_assistant_query_and_confirm_are_staff_only_routes():
+    roles = {(m, p): r for m, p, r in ENDPOINTS}
+    assert roles[("POST", "/assistant/query")] == STAFF_ROLES
+    assert roles[("POST", "/assistant/confirm")] == STAFF_ROLES
+
+
+@pytest.mark.parametrize(("path", "body"), ASSISTANT_REQUESTS, ids=ASSISTANT_IDS)
+def test_customer_is_forbidden_on_assistant(client, customer, path, body):
+    response = client.post(path, headers=auth_headers(customer), json=body)
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "FORBIDDEN"
+
+
+@pytest.mark.parametrize(("path", "body"), ASSISTANT_REQUESTS, ids=ASSISTANT_IDS)
+def test_anonymous_is_unauthorized_on_assistant(client, path, body):
+    response = client.post(path, json=body)
+
+    assert response.status_code == 401
+
+
+@pytest.mark.parametrize(("path", "body"), ASSISTANT_REQUESTS, ids=ASSISTANT_IDS)
+def test_staff_can_use_assistant(client, admin, warehouse, path, body):
+    for user in (admin, warehouse):
+        response = client.post(path, headers=auth_headers(user), json=body)
+        assert response.status_code not in (401, 403), f"{user.role} {path}"
 
 
 # --- Token doğrulaması ---

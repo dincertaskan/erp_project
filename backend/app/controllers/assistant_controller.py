@@ -3,12 +3,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user, require_roles
+from app.core.deps import require_roles
 from app.core.routing import SessionReleasingRoute
 from app.models import User, UserRole
 from app.services.assistant_service import AssistantService
 
 router = APIRouter(prefix="/assistant", tags=["Asistan"], route_class=SessionReleasingRoute)
+
+# Asistan personel aracıdır: müşteri sorgu ve onay uçlarına erişemez (servis koduna ulaşmadan 403).
+staff_only = require_roles(UserRole.ADMIN, UserRole.WAREHOUSE)
 
 
 class AssistantQueryRequest(BaseModel):
@@ -23,7 +26,7 @@ class AssistantConfirmRequest(BaseModel):
 @router.post("/query")
 def query_assistant(
     body: AssistantQueryRequest,
-    actor: User = Depends(get_current_user),
+    actor: User = Depends(staff_only),
     db: Session = Depends(get_db),
 ):
     """Doğal dil sorgusunu mevcut okuma servislerine yönlendirir; yazma işlemlerinde onay ister."""
@@ -33,7 +36,7 @@ def query_assistant(
 @router.post("/confirm")
 def confirm_assistant_action(
     body: AssistantConfirmRequest,
-    actor: User = Depends(get_current_user),
+    actor: User = Depends(staff_only),
     db: Session = Depends(get_db),
 ):
     """Onaylanan yazma/aksiyon talebini rol kontrolüyle doğrular ve yanıt döndürür."""
