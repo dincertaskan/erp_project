@@ -133,20 +133,24 @@ class _ProductFields(RequestModel):
     image_url: str | None = Field(None, max_length=500)
     is_active: bool = True
 
+    # https kuralı burada değil: eklemede ProductCreateRequest, güncellemede (adres değiştiyse) servis uygular.
     @field_validator("image_url")
     @classmethod
-    def https_url(cls, value: str | None) -> str | None:
-        if not value:
-            return None
-        # Arayüzün CSP'si yalnızca https görsellere izin verir; http, protokolsüz (//), javascript:, data: reddedilir.
-        if not value.startswith("https://") or not urlsplit(value).netloc:
-            raise ValueError("Görsel adresi https:// ile başlamalıdır.")
-        return value
+    def empty_image_url_to_none(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("description")
     @classmethod
     def empty_to_none(cls, value: str | None) -> str | None:
         return value or None
+
+
+IMAGE_URL_HTTPS_MESSAGE = "Görsel adresi https:// ile başlamalıdır."
+
+
+def is_https_image_url(value: str) -> bool:
+    # Arayüzün CSP'si yalnızca https görsellere izin verir; http, protokolsüz (//), javascript:, data: reddedilir.
+    return value.startswith("https://") and bool(urlsplit(value).netloc)
 
 
 def _normalize_sku(value: str) -> str:
@@ -165,6 +169,13 @@ class ProductCreateRequest(_ProductFields):
     @classmethod
     def valid_sku(cls, value: str | None) -> str | None:
         return _normalize_sku(value) if value else None
+
+    @field_validator("image_url")
+    @classmethod
+    def https_image_url(cls, value: str | None) -> str | None:
+        if value and not is_https_image_url(value):
+            raise ValueError(IMAGE_URL_HTTPS_MESSAGE)
+        return value
 
 
 class ProductUpdateRequest(_ProductFields):

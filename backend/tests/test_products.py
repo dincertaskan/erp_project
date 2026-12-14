@@ -269,6 +269,59 @@ def test_https_image_url_is_saved_on_create_and_update(client, admin, make_categ
     assert updated.json()["image_url"] == "https://cdn.example.com/b.png"
 
 
+# --- Kural öncesi kaydedilmiş http:// görsel adresi: değişmedikçe düzenlemeyi engellemez ---
+
+LEGACY_IMAGE_URL = "http://cdn.example.com/legacy.jpg"
+
+
+@pytest.fixture
+def legacy_product(db, make_product):
+    product = make_product()
+    product.image_url = LEGACY_IMAGE_URL
+    db.flush()
+    return product
+
+
+def _update_legacy(client, admin, product, **overrides):
+    payload = product_payload(product.category_id, sku=product.sku, image_url=LEGACY_IMAGE_URL)
+    return client.put(f"/products/{product.id}", headers=auth_headers(admin), json={**payload, **overrides})
+
+
+@pytest.mark.parametrize("image_url", [LEGACY_IMAGE_URL, f"  {LEGACY_IMAGE_URL}  "])
+def test_update_keeps_unchanged_legacy_http_image_url(client, admin, legacy_product, image_url):
+    response = _update_legacy(client, admin, legacy_product, name="Yeni Ad", image_url=image_url)
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Yeni Ad"
+    assert response.json()["image_url"] == LEGACY_IMAGE_URL
+
+
+@pytest.mark.parametrize("image_url", ["http://cdn.example.com/other.jpg", "//cdn.example.com/legacy.jpg", "https://"])
+def test_update_rejects_changed_non_https_image_url_on_legacy_product(client, db, admin, legacy_product, image_url):
+    response = _update_legacy(client, admin, legacy_product, name="Yeni Ad", image_url=image_url)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "VALIDATION_ERROR",
+        "message": "Girilen bilgileri kontrol edin.",
+        "details": [{"field": "image_url", "message": HTTPS_ONLY_MESSAGE}],
+    }
+    db.expire_all()
+    assert legacy_product.name != "Yeni Ad"
+    assert legacy_product.image_url == LEGACY_IMAGE_URL
+
+
+@pytest.mark.parametrize(
+    ("image_url", "expected"),
+    [("https://cdn.example.com/new.jpg", "https://cdn.example.com/new.jpg"), (None, None), ("", None), ("   ", None)],
+)
+def test_update_changes_legacy_image_url_to_https_or_clears_it(client, admin, legacy_product, image_url, expected):
+    response = _update_legacy(client, admin, legacy_product, image_url=image_url)
+
+    assert response.status_code == 200
+    assert response.json()["image_url"] == expected
+
+
 @pytest.mark.parametrize("image_url", [None, ""])
 def test_image_url_is_optional(client, admin, make_category, image_url):
     category = make_category()
