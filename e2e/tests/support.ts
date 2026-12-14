@@ -58,6 +58,12 @@ export class Api {
     return res.json();
   }
 
+  async patch<T>(path: string, data: unknown): Promise<T> {
+    const res = await this.ctx.patch(`${apiURL}${path}`, { data });
+    expect(res.ok(), `PATCH ${path}: ${res.status()} ${await res.text()}`).toBeTruthy();
+    return res.json();
+  }
+
   dispose() {
     return this.ctx.dispose();
   }
@@ -70,3 +76,40 @@ export async function anyActiveCategory(admin: Api): Promise<{ id: number; name:
   if (!active) throw new Error('Aktif kategori yok; veritabanı seed edilmiş mi?');
   return active;
 }
+
+export interface TestProduct {
+  id: number;
+  name: string;
+  sku: string;
+}
+
+/** Test verisi: verilen başlangıç stoğuyla yeni, benzersiz SKU'lu ürün (ürün ekleme bu senaryoların konusu değil). */
+export async function createProduct(admin: Api, name: string, sku: string, initialStock: number): Promise<TestProduct> {
+  const category = await anyActiveCategory(admin);
+  const product = await admin.post<TestProduct>('/products', {
+    name,
+    sku,
+    category_id: category.id,
+    sale_price: '120.00',
+    cost_price: '80.00',
+    min_stock: 0,
+    initial_stock: initialStock,
+    is_active: true,
+  });
+  return { id: product.id, name, sku };
+}
+
+/** Ürün detayındaki "Mevcut Stok" değeri ve hareket geçmişindeki satırlar. */
+export const currentStock = (page: Page) =>
+  page.locator('.ant-statistic', { hasText: 'Mevcut Stok' }).locator('.ant-statistic-content-value');
+
+export const movementRow = (page: Page, type: string) =>
+  page.locator('.ant-pro-table', { hasText: 'Stok Hareketleri' }).getByRole('row').filter({ hasText: type });
+
+/** Sayfa başlığındaki durum etiketi (tablolardaki etiketlerle karışmaz). */
+export const headerTag = (page: Page, label: string) =>
+  page.locator('.ant-page-header-heading-title .ant-tag', { hasText: label });
+
+/** Aranabilir antd seçim kutusunda açık listeden seçenek. */
+export const selectOption = (page: Page, text: string) =>
+  page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: text });
