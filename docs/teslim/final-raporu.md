@@ -278,7 +278,7 @@ Birliktelik önerileri için ölçüm: Olist sepetlerinin yalnızca %3,29'u bird
 
 ### 5.5 Geliştirme süreci
 
-Kod `main` ve `dev` dallarında geliştirilir; değişiklikler PR ile `dev`'e alınır. Her PR'da GitHub Actions şu denetimleri çalıştırır: ruff, pytest ve kapsam eşiği, `alembic check`, `pip-audit`; oxlint, prettier, tsc, Vitest ve kapsam eşikleri, derleme, `npm audit`; ayrıca gerçek tarayıcıyla uçtan uca testler (kaynak: README, "Testler ve kod denetimi"; `.github/workflows/ci.yml`, `.github/workflows/e2e.yml`). Bağımlılık güncellemeleri Dependabot ile gelir.
+Kod `main` ve `dev` dallarında geliştirilir. 21.11.2026'dan (#10) bu yana değişiklikler PR ile `dev`'e alınır; istisna olarak 06.12.2026'da `feat/pbi-49` dalı PR açılmadan yedi kez doğrudan `dev`'e birleştirildi ve bu dal sonra #103 ile `main`'e alındı. Proje başındaki (Eylül 2026) ilk commit'ler de doğrudan gönderilmiştir. `dev` ve `main` dallarında dal koruması tanımlı değildir. Her PR'da GitHub Actions şu denetimleri çalıştırır: ruff, pytest ve kapsam eşiği, `alembic check`, `pip-audit`; oxlint, prettier, tsc, Vitest ve kapsam eşikleri, derleme, `npm audit`; ayrıca gerçek tarayıcıyla uçtan uca testler (kaynak: README, "Testler ve kod denetimi"; `.github/workflows/ci.yml`, `.github/workflows/e2e.yml`). Bağımlılık güncellemeleri Dependabot ile gelir.
 
 Ekip kontrol etmeli:
 - PBI-52 ve PBI-53'ün ne olduğu ve rapora girip girmeyeceği (depoda bu numaralara referans bulunamadı).
@@ -409,13 +409,13 @@ Yazacak kişi: ____
 
 ### 7.1 Otomatik testler
 
-Sayılar 14.12.2026'da `dev` dalının `2fe2959` commit'inde alınmıştır.
+Test sayıları 14.12.2026'da `dev` dalının `0169881` commit'inde alınmıştır; kapsam değerlerinin commit'i kendi satırında yazılıdır.
 
 | Test grubu | Araç | Sayı | Nasıl sayıldı |
 |---|---|---:|---|
-| Arka uç birim, API ve senaryo testleri | pytest | 814 | `pytest --collect-only -q` (backend) |
-| Önyüz bileşen ve sayfa testleri | Vitest | 555 (70 dosya) | `npx vitest run --coverage` (frontend, 14.12.2026) |
-| Uçtan uca testler (gerçek tarayıcı, üç rol) | Playwright | 3 senaryo | `e2e/tests/order-flow.spec.ts` |
+| Arka uç birim, API ve senaryo testleri | pytest | 1127 | `pytest --collect-only -q` (backend, `0169881`, 14.12.2026) |
+| Önyüz bileşen ve sayfa testleri | Vitest | 574 (71 dosya) | `npx vitest run` (frontend, `0169881`, 14.12.2026) |
+| Uçtan uca testler (gerçek tarayıcı, üç rol) | Playwright | 5 senaryo (3 dosya) | `e2e/tests/*.spec.ts` içindeki `test(...)` sayısı (`0169881`, 14.12.2026) |
 
 | Kapsam | Eşik (CI) | Güncel değer |
 |---|---|---|
@@ -560,7 +560,7 @@ Yazacak kişi: ____
 | 3 – Performans | Karşılandı: ölçülen en uzun indeksli HTTP p50 202,5 ms (ürün bazında rapor); Locust 100 kullanıcıda p95 100 ms | `experiments/results/README.md`, Deney 2 tekrarı ve Genel yük testi |
 | 4 – Güvenlik | Karşılandı: uç nokta envanteri testi ve OWASP Top 10 kontrolü; kalan riskler 8.2'de | `docs/guvenlik-kontrolu.md` |
 | 5 – Kullanılabilirlik | ____ (Deney 3 sonuçlarına bağlı) | `experiments/results/sus.csv` |
-| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 814 arka uç, 555 önyüz testi, 3 uçtan uca senaryo; Docker Compose kurulumu | 7.1; README |
+| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 1127 arka uç, 574 önyüz testi, 5 uçtan uca senaryo; Docker Compose kurulumu | 7.1; README |
 | 7 – Bitirme projesine hazırlık | Karşılandı: Olist aktarımı (98.666 sipariş), haftalık kategori serisi | `experiments/results/README.md`, Deney 2; `experiments/forecast/README.md` |
 
 ### 9.2 Sonuç
