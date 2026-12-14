@@ -1,9 +1,11 @@
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
 from app.core.errors import ForbiddenError
 from app.models import UserRole
+from app.schemas.report import SalesGroupBy
 from app.services.assistant_service import AssistantService, route_intent
 
 
@@ -52,7 +54,7 @@ class _DummyReportService:
     def __init__(self, db):
         self.db = db
 
-    def sales(self, *, date_from, date_to):
+    def sales(self, *, date_from, date_to, group_by):
         return _FakeReport()
 
 
@@ -141,3 +143,33 @@ def test_confirm_action_endpoint_logic() -> None:
     )
     assert res["status"] == "confirmed"
     assert res["requires_confirmation"] is False
+
+
+def test_sales_report_tool_passes_group_by_enum(monkeypatch):
+    calls: list[dict] = []
+
+    class _RecordingReportService:
+        def __init__(self, db):
+            self.db = db
+
+        def sales(self, **kwargs):
+            calls.append(kwargs)
+            return _FakeReport()
+
+    monkeypatch.setattr("app.services.assistant_service.ReportService", _RecordingReportService)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), "Satis raporu getir")
+
+    assert res["tool"] == "sales_report"
+    assert res["message"] == "Satış raporu verileri getirildi."
+    assert calls[0]["group_by"] is SalesGroupBy.DAY
+    assert calls[0]["date_to"] - calls[0]["date_from"] == timedelta(days=30)
+
+
+def test_sales_report_tool_runs_against_database(db, admin):
+    res = AssistantService(db).ask(admin, "Son 30 gunun satis raporu nedir?")
+
+    assert res["status"] == "ok"
+    assert res["data"]["group_by"] == "day"
+    assert len(res["data"]["rows"]) == 31
