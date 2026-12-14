@@ -24,7 +24,7 @@ describe('StockRecommendationsPage', () => {
           recommended_quantity: 20,
           adjusted_quantity: null,
           final_quantity: 20,
-          reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+          reason: 'Talep ve tedarik süresine göre 20 adet önerildi.',
           status: 'pending',
           decision_note: null,
           decided_at: null,
@@ -53,7 +53,7 @@ describe('StockRecommendationsPage', () => {
         recommended_quantity: 20,
         adjusted_quantity: null,
         final_quantity: 20,
-        reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+        reason: 'Talep ve tedarik süresine göre 20 adet önerildi.',
         status: 'approved',
         decision_note: null,
         decided_at: '2026-12-06T10:05:00Z',
@@ -74,7 +74,7 @@ describe('StockRecommendationsPage', () => {
     });
     render(<StockRecommendationsPage />);
     expect(await screen.findByText('Mouse')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Tahmin band? grafi?i' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tahmin bandı grafiği' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
     await waitFor(() =>
       expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }),

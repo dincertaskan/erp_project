@@ -6,8 +6,8 @@ import { type AcceptanceMetrics, recommendationsApi, type StockRecommendationIte
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: 'Beklemede', color: 'gold' },
-  approved: { label: 'Onayland?', color: 'green' },
-  adjusted: { label: 'D?zeltildi', color: 'blue' },
+  approved: { label: 'Onaylandı', color: 'green' },
+  adjusted: { label: 'Düzeltildi', color: 'blue' },
   rejected: { label: 'Reddedildi', color: 'red' },
 };
 export function StockRecommendationsPage() {
@@ -33,7 +33,7 @@ export function StockRecommendationsPage() {
       setMetrics(res.metrics);
       setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
     } catch {
-      setMsg({ type: 'error', text: '?neriler y?klenemedi.' });
+      setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
     } finally {
       setLoading(false);
     }
@@ -50,7 +50,7 @@ export function StockRecommendationsPage() {
         setMetrics(res.metrics);
         setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
       } catch {
-        if (!cancelled) setMsg({ type: 'error', text: '?neriler y?klenemedi.' });
+        if (!cancelled) setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -64,9 +64,9 @@ export function StockRecommendationsPage() {
     try {
       await recommendationsApi.generate();
       await load();
-      setMsg({ type: 'success', text: '?neriler ?retildi.' });
+      setMsg({ type: 'success', text: 'Öneriler üretildi.' });
     } catch {
-      setMsg({ type: 'error', text: '?retim ba?ar?s?z.' });
+      setMsg({ type: 'error', text: 'Üretim başarısız.' });
     } finally {
       setLoading(false);
     }
@@ -94,7 +94,7 @@ export function StockRecommendationsPage() {
   const maxVal = Math.max(1, ...band.flatMap((p) => [p.q10, p.q50, p.q90]));
   const cols: ColumnsType<StockRecommendationItem> = [
     {
-      title: '?r?n',
+      title: 'Ürün',
       key: 'p',
       render: (_, r) => (
         <div>
@@ -107,8 +107,8 @@ export function StockRecommendationsPage() {
         </div>
       ),
     },
-    { title: '?nerilen Miktar', dataIndex: 'recommended_quantity', key: 'q' },
-    { title: 'Gerek?e', dataIndex: 'reason', key: 'r' },
+    { title: 'Önerilen Miktar', dataIndex: 'recommended_quantity', key: 'q' },
+    { title: 'Gerekçe', dataIndex: 'reason', key: 'r' },
     {
       title: 'Durum',
       dataIndex: 'status',
@@ -133,7 +133,7 @@ export function StockRecommendationsPage() {
               onChange={(v) => typeof v === 'number' && setAdjustQty((p) => ({ ...p, [r.id]: v }))}
             />
             <Button size="small" onClick={() => void onDecide(r, 'adjust')}>
-              D?zelt
+              Düzelt
             </Button>
             <Button danger size="small" onClick={() => void onDecide(r, 'reject')}>
               Reddet
@@ -156,15 +156,15 @@ export function StockRecommendationsPage() {
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { value: 'all', label: 'T?m?' },
+                { value: 'all', label: 'Tümü' },
                 { value: 'pending', label: 'Beklemede' },
-                { value: 'approved', label: 'Onayland?' },
-                { value: 'adjusted', label: 'D?zeltildi' },
+                { value: 'approved', label: 'Onaylandı' },
+                { value: 'adjusted', label: 'Düzeltildi' },
                 { value: 'rejected', label: 'Reddedildi' },
               ]}
             />
             <Button type="primary" loading={loading} onClick={() => void onGenerate()}>
-              ?neri ?ret
+              Öneri Üret
             </Button>
           </Space>
         </Col>
@@ -173,7 +173,7 @@ export function StockRecommendationsPage() {
       <Row gutter={16}>
         <Col span={8}>
           <Card>
-            <Statistic title="Kabul Oran?" value={metrics.acceptance_rate} suffix="%" />
+            <Statistic title="Kabul Oranı" value={metrics.acceptance_rate} suffix="%" />
           </Card>
         </Col>
         <Col span={8}>
@@ -189,11 +189,11 @@ export function StockRecommendationsPage() {
       </Row>
       <Card title={active ? `Tahmin Band? ? ${active.category_name ?? active.product_name}` : 'Tahmin Band?'}>
         {band.length === 0 ? (
-          <Text type="secondary">Tahmin band? verisi yok.</Text>
+          <Text type="secondary">Tahmin bandı verisi yok.</Text>
         ) : (
           <div
             role="img"
-            aria-label="Tahmin band? grafi?i"
+            aria-label="Tahmin bandı grafiği"
             style={{ display: 'flex', gap: 16, alignItems: 'flex-end', minHeight: 110 }}
           >
             {band.map((pt) => (
