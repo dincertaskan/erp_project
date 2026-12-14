@@ -139,6 +139,18 @@ Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Bekle
 docker compose exec backend python -m app.notifications
 ```
 
+## Stok önerisi temizliği
+
+Düzeltilmeden önceki "Öneri Üret" her basışta her aktif ürüne bekleyen öneri ve her öneri için yöneticilere ayrı bildirim yazıyordu. Bu sürümden önce öneri üretilmiş veritabanlarında kalan kayıtlar komutla temizlenir. Komut varsayılan olarak yalnızca neyin silineceğini sayar; `--apply` ile tek işlemde siler ve denetim günlüğüne `recommendations_cleaned` olarak yazar:
+
+```bash
+docker compose exec backend python -m app.recommendations cleanup            # deneme: sayıları gösterir
+docker compose exec backend python -m app.recommendations cleanup --apply    # siler
+docker compose exec backend python -m app.recommendations cleanup --apply --before 2026-12-01   # yalnızca eski kayıtlar
+```
+
+Silinenler: ürünü bugünkü kurala uymayan (pasif ya da stoğu kritik eşiğin altında olmayan) bekleyen öneriler — **ne zaman oluşturulduklarına bakılmaz**; eski koddan kalanlar kadar, dün üretilip bugün stoğu yükselen ürünün bekleyen önerisi de silinir —, aynı ürünün en yenisi dışındaki bekleyen önerileri ve eski öneri başına bildirimlerden okunmamış olup önerisi artık olmayanlar. Karar verilmiş öneriler, satın alma siparişleri, denetim kayıtları ve yeni özet bildirimler silinmez. Ayrıntılar `docs/api.md` "Stok önerileri" bölümündedir. Yalnızca eski kayıtları temizlemek için `--before YYYY-MM-DD` verin: o zaman yalnızca `created_at`'i bu tarihten (İstanbul saatiyle günün başı) önce olan öneri ve bildirimler sayılır ve silinir. Komut tekrar çalıştırılabilir.
+
 ## Birlikte alınan ürünler
 
 Müşteri ürün sayfasındaki "Bunu alanlar bunları da aldı" bölümü (PBI-55), iptal edilmemiş siparişlerden (uygulama ve Olist) çıkarılan birliktelik kurallarını kullanır. Kurallar `product_associations` ve `category_associations` tablolarına komutla yazılır; komut eski kuralları silip yenilerini tek işlemde ekler, tekrar çalıştırılabilir:

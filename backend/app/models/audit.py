@@ -26,6 +26,9 @@ class AuditEvent(StrEnum):
     PURCHASE_ORDER_SENT = "purchase_order_sent"
     PURCHASE_ORDER_RECEIVED = "purchase_order_received"
     PURCHASE_ORDER_CANCELLED = "purchase_order_cancelled"
+    RECOMMENDATIONS_GENERATED = "recommendations_generated"
+    RECOMMENDATION_DECIDED = "recommendation_decided"
+    RECOMMENDATIONS_CLEANED = "recommendations_cleaned"
     LOGIN_FAILED = "login_failed"
     LOGIN_THROTTLED = "login_throttled"
 

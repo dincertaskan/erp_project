@@ -57,7 +57,6 @@ const appRoutes: RouteObject[] = [
     children: [
       // Yazdırılabilir toplama listesi menüsüz açılır (PBI-56).
       { path: '/orders/pick-list', element: lazyPage(loadAdminPages, 'PickListPage') },
-      { path: '/assistant', element: lazyPage(loadAdminPages, 'AssistantPage') },
       {
         element: lazyPage(loadAdminPages, 'AdminLayout'),
         children: [
@@ -73,6 +72,7 @@ const appRoutes: RouteObject[] = [
           { path: '/purchase-orders', element: lazyPage(loadAdminPages, 'PurchaseOrdersPage') },
           { path: '/purchase-orders/:id', element: lazyPage(loadAdminPages, 'PurchaseOrderDetailPage') },
           { path: '/suppliers', element: lazyPage(loadAdminPages, 'SuppliersPage') },
+          { path: '/assistant', element: lazyPage(loadAdminPages, 'AssistantPage') },
           {
             element: (
               <RequireAuth roles={ADMIN_ONLY}>

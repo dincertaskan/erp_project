@@ -54,7 +54,7 @@ Tüm hatalar aynı gövdeyle döner:
 | GET | `/users` | Yönetici | Kullanıcı listesi (sayfalı; `search`, `role`, `is_active`) | |
 | PATCH | `/users/{user_id}/role` | Yönetici | Kullanıcıya rol atar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
 | PATCH | `/users/{user_id}/status` | Yönetici | Hesabı aktif ya da pasif yapar | `SELF_CHANGE` (400), `LAST_ADMIN` (409) |
-| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `order_shipment_updated` (takip numarası / kargo firması düzeltmesi), `stock_count_completed`, `stock_count_cancelled`, `supplier_created`, `supplier_updated`, `purchase_order_created`, `purchase_order_updated`, `purchase_order_sent`, `purchase_order_received`, `purchase_order_cancelled`, `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
+| GET | `/audit-logs` | Yönetici | İşlem geçmişi (denetim günlüğü), en yeni önce (sayfalı; `from`, `to`, `actor_id`, `event_type` birden fazla verilebilir). Olaylar: `role_changed`, `user_status_changed`, `customer_status_changed`, `product_price_changed`, `order_cancelled`, `order_shipment_updated` (takip numarası / kargo firması düzeltmesi), `stock_count_completed`, `stock_count_cancelled`, `supplier_created`, `supplier_updated`, `purchase_order_created`, `purchase_order_updated`, `purchase_order_sent`, `purchase_order_received`, `purchase_order_cancelled`, `recommendations_generated` (stok önerisi üretimi: `created`, `skipped` ve sebebe göre `skipped_pending`, `skipped_open_order`, `skipped_recently_rejected`, `category_id` ve okunur `category_name`; tüm kategorilerde ikisi de boş), `recommendation_decided` (öneri kararı: `action`, durum, `order_quantity` önerilen → sipariş edilen, `purchase_order_id` / `purchase_order_code` oluşan taslak), `recommendations_cleaned` (`python -m app.recommendations cleanup --apply` temizliği: silinen `ineligible`, `duplicates`, `notifications` sayıları, verildiyse `before` tarihi; işlemi yapan boş), `login_failed`, `login_throttled` (hız sınırına takılan giriş). Başarısız ve engellenen giriş kayıtları `AUDIT_LOGIN_FAILED_RETENTION_DAYS` gün (varsayılan 90) saklanır. Her kayıtta `actor` (başarısız ve engellenen girişte boş), `entity_type`, `entity_id`, `entity_label`, `old_value`, `new_value`, `ip_address` | |
 
 ## Kategoriler
 
@@ -92,6 +92,31 @@ Tüm hatalar aynı gövdeyle döner:
 Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipariş Çıkışı), `cancel_return` (İptal İadesi), `count_in` (Sayım Fazlası), `count_out` (Sayım Eksiği), `purchase_in` (Satın Alma Girişi). Stok raporunda `in`, `cancel_return`, `count_in` ve `purchase_in` giriş, diğerleri çıkış sayılır.
 
 Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`) verilir; sayım farkları `count_out` hareketi olarak girer. Miktar sinyali, aynı ürünün o hareketten önceki en fazla 60 çıkışına göre hesaplanan robust z-skorudur (medyan/MAD); hareketin kendisi ve sonraki hareketler taban çizgisine girmez, ürünün 5'ten az önceki çıkışı varsa miktar sinyali üretilmez. En az 10 adetlik elle ya da sayım çıkışı önceki stoğun %70'ini ya da fazlasını götürüyorsa `high_stock_depletion` sayılır (sipariş çıkışında ayrıca z ≥ 2 gerekir). Saat sinyali İstanbul saatine göredir: 08:00–20:00 dışı `off_hours`, sipariş çıkışında daha düşük ağırlıklıdır. İki sinyal `1 − (1 − miktar)(1 − saat)` ile birleşir; skor ≥ 0,5 anomali sayılır. Yanıtta `score`, `quantity_score`, `time_score`, `z_score`, `local_hour` ve nedenler (`reasons`) döner.
+
+### Stok önerileri
+
+Talep tahminlerinden üretilen sipariş önerileri (PBI-46). Durumlar: `pending` (Beklemede), `approved` (Onaylandı), `adjusted` (Düzeltildi), `rejected` (Reddedildi). Karar yalnızca bekleyen öneriye verilir; öneri satırı `SELECT … FOR UPDATE` ile kilitlenir, böylece aynı öneriye eşzamanlı ya da tekrarlanan onay ikinci bir taslak sipariş üretmez. Onay ve düzeltme `PurchaseOrderService.create_drafts` ile taslak satın alma siparişi oluşturur.
+
+Üretim yalnızca yeniden sipariş gereken ürünlere öneri yazar: aktif ve stoğu kritik eşiğin altında olan ürünler (stok < eşik; kritik stok sayfasıyla aynı kural, `DYNAMIC_REORDER_POINT` açıksa hesaplanmış `reorder_point`). Zaten ele alınan ürünler atlanır; her ürün tek sebeple, bu sırayla sayılır: bekleyen önerisi olan (`skipped_pending`; ürün başına en fazla bir bekleyen öneri olur), taslak / sipariş verildi / kısmen teslim alındı durumundaki bir satın alma siparişinde satırı olan (`skipped_open_order`) ve önerisi son 7 gün içinde (`REJECTION_COOLDOWN_DAYS`, karar zamanından) reddedilen (`skipped_recently_rejected`) ürünler. `skipped` bunların toplamıdır. Talep, ürünün kategorisinin bu iş haftasından (İstanbul saatiyle Pazartesi) başlayan `horizon_weeks` haftalık tahmininden okunur; geçmiş haftaların tahminleri kullanılmaz. Aynı hafta için birden çok tahmin satırı varsa (farklı ufuk ya da model) hafta başına tek satır seçilir: en küçük `horizon`, eşitlikte en son `generated_at`. Öneri listesindeki `forecast_band` aynı kuralla en fazla 8 hafta gösterir. Tahmin yoksa eşik kadar talep varsayılır.
+
+**Bilinen sınırlama:** tahminler kategori düzeyindedir ve kategorinin tüm talebi kategorideki her ürüne ayrı ayrı uygulanır (ürünlere paylaştırılmaz). Aynı kategoride birden çok kritik ürün varsa önerilen miktarlar olduğundan yüksek çıkabilir; yönetici karar verirken miktarı düzeltebilir (`adjust`).
+
+Eşzamanlı üretimler işlem düzeyinde danışma kilidiyle (`pg_advisory_xact_lock`) sıraya girer. Yeni öneri oluşursa yöneticilere üretim başına tek özet bildirim gider. Her üretim `recommendations_generated`, her karar `recommendation_decided` olarak `audit_logs`'a yazılır.
+
+Eski üretim (#122 öncesi) ürün stoğunu okuyamadığı için her basışta her aktif ürüne bekleyen öneri ve her öneri için yöneticilere ayrı bildirim yazıyordu. Bu kayıtlar `python -m app.recommendations cleanup` komutuyla temizlenir; komut varsayılan olarak yalnızca sayar, `--apply` ile tek işlemde siler. Kurallar kaydın yaşına bakmaz: bugünkü kurala artık uymayan her bekleyen öneri, ne zaman oluşturulduğundan bağımsız olarak silinir (örneğin dün üretilmiş, bugün stoğu kritik eşiğin üstüne çıkmış ürünün önerisi). Yalnızca eski kayıtları silmek için `--before YYYY-MM-DD` verilir: üç türde de yalnızca `created_at`'i o günün başından (İstanbul) önce olan kayıtlar sayılır ve silinir; mükerrerlerde sıralama yine tüm bekleyen öneriler üzerinden yapılır, en yeni öneri kalır:
+
+- **Kurala uymayan bekleyen öneri (`ineligible`):** ürünü pasif ya da stoğu kritik eşiğe eşit veya üstünde olan `pending` öneriler (eşik üretimdekiyle aynı).
+- **Mükerrer bekleyen öneri (`duplicates`):** aynı ürünün birden fazla `pending` önerisi varsa en yenisi (`created_at`, sonra `id`) dışındakiler.
+- **Eski öneri bildirimi (`notifications`):** eski kodun öneri başına yazdığı (`type` `recommendation_pending`, `entity_type` `recommendation`, `entity_id` öneri kimliği) okunmamış bildirimlerden önerisi bu temizlikte silinen ya da artık var olmayanlar.
+
+Karar verilmiş öneriler (`approved`, `adjusted`, `rejected`), satın alma siparişleri, denetim kayıtları, okunmuş bildirimler ve üretim başına özet bildirimler (`entity_type` `recommendation_run`) silinmez. Bir şey silindiyse `recommendations_cleaned` denetim kaydı yazılır (`--before` verildiyse kayıtta `before` tarihi de bulunur); komut tekrar çalıştırılabilir, ikinci çalıştırma bir şey silmez.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/stock/recommendations` | Yönetici | Öneriler, en yeni önce (`status`, `category_id`) ve kabul oranı metrikleri | |
+| GET | `/stock/recommendations/metrics` | Yönetici | Kabul oranı metrikleri | |
+| POST | `/stock/recommendations/generate` | Yönetici | Stoğu kritik eşiğin altındaki aktif ürünler için öneri üretir (`category_id`, `horizon_weeks` 1–8, `holding_cost` ≥ 0, `shortage_cost` > 0); bekleyen önerisi, açık satın alma siparişi olan ya da önerisi son 7 günde reddedilen ürün atlanır. Yanıt: `{created, skipped, skipped_pending, skipped_open_order, skipped_recently_rejected}` | `VALIDATION_ERROR` (422) |
+| POST | `/stock/recommendations/{recommendation_id}/decide` | Yönetici | Karar verir (`action`: `approve`, `adjust`, `reject`; `adjust` için `quantity` ≥ 1; `note`) | `NOT_FOUND` (404), `RECOMMENDATION_ALREADY_DECIDED` (409), `VALIDATION_ERROR` (422, `adjust` miktarsız) |
 
 ### Stok sayımı
 
@@ -142,7 +167,7 @@ Uygulama içi bildirimler (PBI-51, FR-25) alıcı kullanıcı başına satır ol
 
 - **critical_stock:** stok defteri (`apply_movement`) bir hareket ürünün stoğunu kritik eşiğin altına indirdiğinde (önceki stok ≥ eşik > yeni stok; eşik `critical_threshold`, 0 ise bildirim yok, pasif ürün hariç) aktif yönetici ve depo personeline, hareketle aynı işlemde yazar. Hareket başarısız olursa bildirim de yazılmaz. Stok yeniden eşiğe ulaşınca o ürünün okunmamış kritik stok bildirimleri okundu sayılır.
 - **purchase_order_late:** `python -m app.notifications [--date YYYY-MM-DD]` komutu (cron ile, ör. her sabah) teslim beklenen (`ordered`, `partially_received`) ve `expected_date`'i bugünden önce olan siparişleri aktif yönetici ve depo personeline bildirir. Her kullanıcıya sipariş başına bir kez bildirilir; komut tekrar çalıştırılabilir. Uygulama içinde zamanlayıcı yoktur.
-- **recommendation_pending:** stok önerisi ekranı (PBI-46) için hazırlanmıştır: `app.services.notifications.notify_recommendation_pending(db, recommendation_id=…, product=…, quantity=…, link="/stock/recommendations")` öneriyi yazan işlemde çağrılır (commit çağıranındır) ve aktif yöneticilere bildirir.
+- **recommendation_pending:** öneri üretimi (PBI-46) `app.services.notifications.notify_recommendation_pending(db, count=…, first_recommendation_id=…, link="/stock/recommendations")` işlevini önerileri yazdığı işlemde bir kez çağırır (commit çağıranındır). Aktif yöneticilere üretim başına tek özet bildirim gider ("N yeni stok önerisi onay bekliyor"; `entity_type` `recommendation_run`, `entity_id` üretimin ilk yeni önerisi). Yeni öneri yoksa bildirim yazılmaz.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
@@ -221,6 +246,16 @@ Tahminler haftada bir `python -m app.forecasts` komutuyla üretilir (`--weeks-ah
 |---|---|---|---|---|
 | GET | `/forecasts` | Yönetici | Tahminler, en yeni hafta önce (sayfalı; `category_id`, `from`, `to`: tahmin edilen haftanın tarihi, iki uç dahil) | |
 | POST | `/forecasts/run` | Yönetici | Tahminleri hemen üretir (`weeks_ahead` 1–12, varsayılan 4); hafta, kategori ve satır sayısını döner | |
+
+## Asistan
+
+Doğal dil ERP asistanı (PBI-49) personel aracıdır. Sorgu ve onay uçları yalnızca Personele açıktır; müşteri bu uçlara istek gönderdiğinde istek servise ulaşmadan `FORBIDDEN` (403) döner. Sorgular mevcut okuma servislerine yönlendirilir ve her araç ayrıca kendi rol kısıtını uygular (stok özeti, kritik stok ve hareketler Personel; tahminler ve satış raporu Yönetici). Veri değiştiren niyetler (`generate_forecasts`, `record_stock_movement`, `create_purchase_draft`) çalıştırılmaz, `confirmation_required` ile onay ister.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`, 1–500 karakter) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
+| POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403, müşteri), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
+| POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | `FORBIDDEN` (403, yönetici dışı) |
 
 ## Mağaza
 
