@@ -102,7 +102,15 @@ export function NotificationBell() {
   );
 
   return (
-    <Popover trigger="click" placement="bottomRight" open={open} onOpenChange={setOpen} content={content} arrow={false}>
+    <Popover
+      trigger="click"
+      placement="bottomRight"
+      rootClassName="notification-popover"
+      open={open}
+      onOpenChange={setOpen}
+      content={content}
+      arrow={false}
+    >
       <Badge count={unread} size="small" overflowCount={99} offset={[-4, 4]}>
         <Button
           type="text"

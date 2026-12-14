@@ -174,7 +174,7 @@ export function AuditLogsPage() {
       dataIndex: 'created_at',
       valueType: 'dateRange',
       initialValue: lastSevenDays(),
-      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'] },
+      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'], 'aria-label': 'Tarih aralığı' },
       width: 150,
       render: (_, row) => formatDateTime(row.created_at),
     },
@@ -183,7 +183,7 @@ export function AuditLogsPage() {
       dataIndex: 'event_type',
       valueType: 'select',
       width: 160,
-      fieldProps: { mode: 'multiple', placeholder: 'Tümü', maxTagCount: 'responsive' },
+      fieldProps: { mode: 'multiple', placeholder: 'Tümü', maxTagCount: 'responsive', 'aria-label': 'Olay türü' },
       valueEnum: Object.fromEntries(Object.entries(auditEventLabels).map(([key, label]) => [key, { text: label }])),
       render: (_, row) => (
         <Tag color={row.event_type === 'login_failed' ? 'red' : 'blue'}>{auditEventLabels[row.event_type]}</Tag>
@@ -194,7 +194,7 @@ export function AuditLogsPage() {
       dataIndex: 'actor_id',
       valueType: 'select',
       width: 200,
-      fieldProps: { showSearch: true, placeholder: 'Kullanıcı ara' },
+      fieldProps: { showSearch: true, placeholder: 'Kullanıcı ara', 'aria-label': 'Kullanıcı' },
       request: async ({ keyWords }) => searchUsers(keyWords as string | undefined),
       debounceTime: 300,
       render: (_, row) =>

@@ -1,5 +1,6 @@
 import dayjs from 'dayjs';
 import {
+  formatAxisCurrency,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -57,5 +58,17 @@ describe('formatDecimal', () => {
     expect(formatDecimal(1250.5)).toBe('1.250,5');
     expect(formatDecimal(0)).toBe('0');
     expect(formatDecimal(null)).toBe('–');
+  });
+});
+
+describe('formatAxisCurrency', () => {
+  it('writes full Turkish numbers and spells out large units instead of "B"', () => {
+    expect(formatAxisCurrency(0)).toBe('0 ₺');
+    expect(formatAxisCurrency(1200)).toBe('1.200 ₺');
+    expect(formatAxisCurrency(85000)).toBe('85.000 ₺');
+    expect(formatAxisCurrency(250000)).toBe('250 bin ₺');
+    expect(formatAxisCurrency(1250000)).toBe('1,3 mn ₺');
+    expect(formatAxisCurrency(12000000)).toBe('12 mn ₺');
+    expect(formatAxisCurrency(1200)).not.toMatch(/B/);
   });
 });

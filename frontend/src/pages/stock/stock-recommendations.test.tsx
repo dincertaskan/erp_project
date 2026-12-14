@@ -174,4 +174,40 @@ describe('StockRecommendationsPage', () => {
       await screen.findByText('Yeni öneri oluşturulmadı: stoğu kritik eşiğin altında olan ürün yok.'),
     ).toBeInTheDocument();
   });
+  it('shows the server message when generating fails and names the page and filter', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockRejectedValue(
+      new ApiError(503, 'FORECAST_UNAVAILABLE', 'Tahmin verisi henüz hazır değil.'),
+    );
+    render(<StockRecommendationsPage />);
+    expect(document.title).toBe('Stok Önerileri · Akıllı ERP');
+    expect(screen.getByRole('combobox', { name: 'Durum filtresi' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(await screen.findByText('Tahmin verisi henüz hazır değil.')).toBeInTheDocument();
+    expect(screen.queryByText('Üretim başarısız.')).not.toBeInTheDocument();
+  });
+
+  it('falls back to a fixed message for unexpected generate errors', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockRejectedValue(new Error('network'));
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(await screen.findByText('Üretim başarısız.')).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Col, InputNumber, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  InputNumber,
+  Row,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tag,
+  theme,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ApiError } from '@/api/client';
 import {
@@ -8,6 +22,7 @@ import {
   recommendationsApi,
   type StockRecommendationItem,
 } from '@/api/recommendations';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDate, formatDecimal, formatNumber } from '@/utils/format';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
@@ -33,6 +48,8 @@ function generateMessage(result: GenerateResponse): string {
   return created > 0 ? `${head}.` : `${head}: stoğu kritik eşiğin altında olan ürün yok.`;
 }
 export function StockRecommendationsPage() {
+  usePageTitle('Stok Önerileri');
+  const { token } = theme.useToken();
   const [items, setItems] = useState<StockRecommendationItem[]>([]);
   const [metrics, setMetrics] = useState<AcceptanceMetrics>({
     total_decided: 0,
@@ -60,35 +77,18 @@ export function StockRecommendationsPage() {
       setLoading(false);
     }
   }, [statusFilter]);
+  // Yükleme bir sonraki adımda başlatılır; etki içinde eşzamanlı state güncellemesi yapılmaz.
   useEffect(() => {
-    let cancelled = false;
-    Promise.resolve().then(async () => {
-      if (cancelled) return;
-      setLoading(true);
-      try {
-        const res = await recommendationsApi.list({ status: statusFilter === 'all' ? undefined : statusFilter });
-        if (cancelled) return;
-        setItems(res.items ?? []);
-        setMetrics(res.metrics);
-        setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
-      } catch {
-        if (!cancelled) setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [statusFilter]);
+    void Promise.resolve().then(load);
+  }, [load]);
   const onGenerate = async () => {
     setLoading(true);
     try {
       const res = await recommendationsApi.generate();
       await load();
       setMsg({ type: res.created > 0 ? 'success' : 'info', text: generateMessage(res) });
-    } catch {
-      setMsg({ type: 'error', text: 'Üretim başarısız.' });
+    } catch (err) {
+      setMsg({ type: 'error', text: err instanceof ApiError ? err.message : 'Üretim başarısız.' });
     } finally {
       setLoading(false);
     }
@@ -175,6 +175,7 @@ export function StockRecommendationsPage() {
         <Col>
           <Space>
             <Select
+              aria-label="Durum filtresi"
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
@@ -228,21 +229,21 @@ export function StockRecommendationsPage() {
                     style={{
                       width: 10,
                       height: Math.max(6, Math.round((pt.q10 / maxVal) * 75)),
-                      background: '#597ef7',
+                      background: token.colorTextQuaternary,
                     }}
                   />
                   <div
                     style={{
                       width: 10,
                       height: Math.max(8, Math.round((pt.q50 / maxVal) * 75)),
-                      background: '#1677ff',
+                      background: token.colorPrimary,
                     }}
                   />
                   <div
                     style={{
                       width: 10,
                       height: Math.max(10, Math.round((pt.q90 / maxVal) * 75)),
-                      background: '#722ed1',
+                      background: token.colorTextQuaternary,
                     }}
                   />
                 </div>
