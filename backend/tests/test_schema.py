@@ -1,9 +1,11 @@
+from datetime import date
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import CheckConstraint
 from sqlalchemy.exc import IntegrityError
 
-from app.models import Category, Product
+from app.models import Category, Product, StockRecommendation
 
 
 @pytest.fixture
@@ -39,4 +41,26 @@ def test_sku_is_unique(db, category):
     db.add(make_product(category, name="Başka Ürün"))
 
     with pytest.raises(IntegrityError, match="uq_products_sku"):
+        db.flush()
+
+
+def test_recommendation_model_matches_migration():
+    table = StockRecommendation.__table__
+
+    checks = {c.name: str(c.sqltext) for c in table.constraints if isinstance(c, CheckConstraint)}
+    assert checks == {"ck_stock_recommendations_rec_qty_nonneg": "recommended_quantity >= 0"}
+    assert table.c.status.server_default.arg == "pending"
+
+
+def test_recommendation_quantity_cannot_be_negative(db, category):
+    product = make_product(category)
+    db.add(product)
+    db.flush()
+    db.add(
+        StockRecommendation(
+            product_id=product.id, forecast_week=date(2026, 12, 14), recommended_quantity=-1, reason="Test"
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="ck_stock_recommendations_rec_qty_nonneg"):
         db.flush()

@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, require_roles
 from app.core.routing import SessionReleasingRoute
-from app.models import User
+from app.models import User, UserRole
 from app.services.assistant_service import AssistantService
 
 router = APIRouter(prefix="/assistant", tags=["Asistan"], route_class=SessionReleasingRoute)
@@ -40,10 +40,11 @@ def confirm_assistant_action(
     return AssistantService(db).confirm_action(actor, body.tool, body.query)
 
 
+# Dahili kalite kontrol seti: yalnızca yönetici çalıştırabilir.
 @router.post("/validate")
 def validate_assistant(
-    actor: User = Depends(get_current_user),
+    actor: User = Depends(require_roles(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    """PBI-49 do\u011frulama setini (30 soru + rol/onay kontrolleri) \u00e7al\u0131\u015ft\u0131r\u0131r."""
+    """PBI-49 doğrulama setini (30 soru + rol/onay kontrolleri) çalıştırır."""
     return AssistantService(db).run_validation_suite(actor)
