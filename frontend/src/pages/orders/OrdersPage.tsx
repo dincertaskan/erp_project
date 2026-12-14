@@ -79,7 +79,7 @@ export function OrdersPage() {
       dataIndex: 'created_at',
       valueType: 'dateRange',
       hideInTable: true,
-      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'] },
+      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'], 'aria-label': 'Tarih aralığı' },
     },
     {
       title: 'Sipariş Kodu',

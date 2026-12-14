@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from app.core.clock import BUSINESS_TZ
 from app.models import Order, OrderItem, OrderStatus, PaymentMethod
 from app.schemas.report import SalesGroupBy
-from app.services.report_service import ReportService
+from app.services.report_service import MAX_RANGE_DAYS, ReportService
 from tests.conftest import auth_headers
 
 
@@ -104,6 +104,46 @@ def test_invalid_range(client, admin):
 
     assert response.status_code == 400
     assert response.json()["code"] == "INVALID_RANGE"
+
+
+@pytest.mark.parametrize(
+    ("days", "status", "code"), [(MAX_RANGE_DAYS, 200, None), (MAX_RANGE_DAYS + 1, 400, "INVALID_RANGE")]
+)
+def test_range_limit_boundaries(client, admin, days, status, code):
+    date_from = date(2024, 1, 1)
+    date_to = date_from + timedelta(days=days)
+
+    response = client.get(
+        "/reports/sales",
+        headers=auth_headers(admin),
+        params={"from": date_from.isoformat(), "to": date_to.isoformat(), "group_by": "month"},
+    )
+
+    assert (response.status_code, response.json().get("code")) == (status, code)
+
+
+@pytest.mark.parametrize(
+    ("path", "date_from", "date_to"),
+    [
+        ("/reports/sales", "9999-12-01", "9999-12-31"),
+        ("/reports/sales", "2100-12-31", "2101-01-01"),
+        ("/reports/stock", "9999-12-01", "9999-12-31"),
+        ("/reports/orders", "9999-12-01", "9999-12-31"),
+    ],
+)
+def test_far_future_range_is_rejected(client, admin, path, date_from, date_to):
+    response = client.get(path, headers=auth_headers(admin), params={"from": date_from, "to": date_to})
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_RANGE"
+
+
+def test_range_up_to_last_allowed_year_is_accepted(client, admin):
+    response = client.get(
+        "/reports/sales", headers=auth_headers(admin), params={"from": "2100-12-01", "to": "2100-12-31"}
+    )
+
+    assert response.status_code == 200
 
 
 def test_excel_export(client, admin, sales):

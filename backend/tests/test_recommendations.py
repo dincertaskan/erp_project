@@ -21,6 +21,7 @@ from app.models import (
     StockRecommendation,
     Supplier,
     User,
+    UserRole,
 )
 from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services import audit
@@ -29,7 +30,7 @@ from app.services.recommendation_service import REJECTION_COOLDOWN_DAYS, Recomme
 from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique
 
 
-def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User):
+def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User, fixed_clock):
     cat = Category(name="Elektronik")
     db.add(cat)
     db.flush()
@@ -59,9 +60,10 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     )
     db.add(prod)
 
+    # Servis tahminleri bu iş haftasının Pazartesi gününden itibaren okur (sabitlenmiş saate göre).
     forecast = Forecast(
         category_id=cat.id,
-        forecast_week=date.today(),
+        forecast_week=clock.start_of_week(fixed_clock).date(),
         horizon=4,
         model_name="baseline",
         q10=30.0,
@@ -75,35 +77,46 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     admin_headers = auth_headers(admin)
 
     forbidden_res = client.get("/stock/recommendations", headers=warehouse_headers)
-    assert forbidden_res.status_code in (401, 403)
+    assert forbidden_res.status_code == 403
 
     gen_res = client.post("/stock/recommendations/generate", headers=admin_headers)
-    assert gen_res.status_code in (200, 201)
+    assert gen_res.status_code == 201
 
     list_res = client.get("/stock/recommendations", headers=admin_headers)
     assert list_res.status_code == 200
-    data = list_res.json()
-    items = data["items"] if isinstance(data, dict) and "items" in data else data
-    assert len(items) >= 1
+    (rec,) = [item for item in list_res.json()["items"] if item["product_id"] == prod.id]
+    # Varsayılan maliyetlerle kritik kantil q90'dır: talep 80, stok 5, eşik (min_stock) 20.
+    # 80 - 5 + (20 - 5) = 90 adet.
+    assert (rec["status"], rec["recommended_quantity"], rec["final_quantity"]) == ("pending", 90, 90)
 
-    rec_id = items[0]["id"]
     approve_res = client.post(
-        f"/stock/recommendations/{rec_id}/decide",
+        f"/stock/recommendations/{rec['id']}/decide",
         json={"action": "approve", "note": "Onaylandi"},
         headers=admin_headers,
     )
     assert approve_res.status_code == 200
     body = approve_res.json()
     assert body["recommendation"]["status"] == "approved"
-    assert (
-        len(body["drafts"]["orders"]) >= 1
-        if isinstance(body.get("drafts"), dict) and "orders" in body["drafts"]
-        else body.get("drafts_created", 0) >= 1
-    )
+    assert body["drafts_created"] == 1
+    assert body["skipped"] == []
     assert body["metrics"]["acceptance_rate"] == 100.0
 
-    notif_count = db.query(Notification).count()
-    assert notif_count >= 0
+    (draft_line,) = db.scalars(select(PurchaseOrderLine).where(PurchaseOrderLine.product_id == prod.id)).all()
+    draft = draft_line.purchase_order
+    assert (draft.status, draft.supplier_id, draft_line.quantity) == (PurchaseOrderStatus.DRAFT, sup.id, 90)
+    assert body["draft_codes"] == [draft.code]
+
+    # Üretim başına her aktif yöneticiye tek özet bildirim yazılır.
+    active_admins = db.scalar(
+        select(func.count()).select_from(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    )
+    notified = db.scalars(
+        select(Notification.user_id).where(
+            Notification.entity_type == "recommendation_run", Notification.entity_id == rec["id"]
+        )
+    ).all()
+    assert len(notified) == active_admins
+    assert notified.count(admin.id) == 1
 
 
 def _pending_recommendation(db, make_product) -> StockRecommendation:
@@ -369,6 +382,64 @@ def test_generate_endpoint_reports_created_and_skipped(client, db, admin, make_p
     }
 
 
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        # JSON ayrıştırıcısı Infinity ve NaN değişmezlerini kabul eder; bu yüzden gövde ham metin olarak gönderilir.
+        ('{"holding_cost": Infinity}', "holding_cost"),
+        ('{"holding_cost": NaN}', "holding_cost"),
+        ('{"holding_cost": "inf"}', "holding_cost"),
+        ('{"holding_cost": 1000001}', "holding_cost"),
+        ('{"shortage_cost": Infinity}', "shortage_cost"),
+        ('{"shortage_cost": NaN}', "shortage_cost"),
+        ('{"shortage_cost": 1000001}', "shortage_cost"),
+        ('{"horizon_weeks": 2, "unknown": 1}', "unknown"),
+    ],
+)
+def test_generate_rejects_invalid_body(client, db, admin, make_product, payload, field):
+    product = make_product(stock=1, min_stock=10)
+    headers = {**auth_headers(admin), "Content-Type": "application/json"}
+
+    res = client.post("/stock/recommendations/generate", content=payload, headers=headers)
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+    assert field in {d["field"] for d in res.json()["details"]}
+    assert db.scalar(select(func.count()).where(StockRecommendation.product_id == product.id)) == 0
+
+
+def test_generate_accepts_costs_at_the_upper_limit(client, make_product, admin):
+    make_product(stock=1, min_stock=10)
+
+    res = client.post(
+        "/stock/recommendations/generate",
+        json={"holding_cost": 1_000_000, "shortage_cost": 1_000_000, "horizon_weeks": 2},
+        headers=auth_headers(admin),
+    )
+
+    assert res.status_code == 201
+    assert res.json()["created"] == 1
+
+
+def test_decide_rejects_unknown_fields_and_strips_note(client, db, admin, make_product):
+    rec = _pending_recommendation(db, make_product)
+    headers = auth_headers(admin)
+
+    unknown = client.post(
+        f"/stock/recommendations/{rec.id}/decide", json={"action": "reject", "extra": True}, headers=headers
+    )
+    assert unknown.status_code == 422
+    assert "extra" in {d["field"] for d in unknown.json()["details"]}
+
+    res = client.post(
+        f"/stock/recommendations/{rec.id}/decide",
+        json={"action": "reject", "note": "  stok yeterli  "},
+        headers=headers,
+    )
+    assert res.status_code == 200
+    assert res.json()["recommendation"]["decision_note"] == "stok yeterli"
+
+
 def test_list_reads_each_category_forecast_band_once(db, make_product, make_category):
     category = make_category()
     for _ in range(3):
@@ -388,6 +459,30 @@ def test_list_reads_each_category_forecast_band_once(db, make_product, make_cate
 
     assert len(result["items"]) == 3
     assert sum("FROM forecasts" in s for s in statements) == 1
+
+
+def test_list_loads_products_and_categories_in_one_query_each(db, make_product, make_category):
+    for _ in range(2):
+        category = make_category()
+        for _ in range(2):
+            make_product(category, stock=1, min_stock=10)
+    RecommendationService(db).generate()
+    db.expire_all()
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        result = RecommendationService(db).list_recommendations()
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert len(result["items"]) == 4
+    assert sum("FROM products" in s for s in statements) == 1
+    assert sum("FROM categories" in s for s in statements) == 1
 
 
 def _audit_logs(db, event: AuditEvent) -> list[AuditLog]:

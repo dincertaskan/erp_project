@@ -198,6 +198,7 @@ describe('CriticalStockPage', () => {
     expect(within(row).getByText('1.200')).toBeInTheDocument();
     expect(within(row).getByText('Kritik')).toBeInTheDocument();
     expect(document.title).toBe('Kritik Stok · Akıllı ERP');
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
   });
 
   it('shows an empty message when a category filter has no critical products', async () => {

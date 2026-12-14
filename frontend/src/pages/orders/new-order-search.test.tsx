@@ -36,10 +36,6 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 function searchTerm(config?: AxiosRequestConfig) {
   return (config?.params as { search?: string } | undefined)?.search ?? '';
 }

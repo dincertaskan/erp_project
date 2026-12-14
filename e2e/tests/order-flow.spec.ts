@@ -1,5 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, Api, WAREHOUSE, anyActiveCategory, runId, signIn, type Account } from './support';
+import {
+  ADMIN,
+  Api,
+  WAREHOUSE,
+  anyActiveCategory,
+  createProduct,
+  currentStock,
+  expectCells,
+  headerTag,
+  movementRow,
+  runId,
+  signIn,
+  type Account,
+} from './support';
 
 /**
  * PBI-20: sipariş akışı gerçek tarayıcıda, üç rolle uçtan uca.
@@ -81,7 +94,10 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   const form = admin.getByRole('dialog', { name: 'Yeni Ürün' });
   await form.getByLabel('Ürün Adı').fill(shortProduct.name);
   // Aranabilir seçim kutusunun erişilebilir adı yok; alan, etiketinden bulunur.
-  await form.locator('.ant-form-item', { has: admin.locator('label[title="Kategori"]') }).getByRole('combobox').click();
+  await form
+    .locator('.ant-form-item', { has: admin.locator('label[title="Kategori"]') })
+    .getByRole('combobox')
+    .click();
   await admin.locator('.ant-select-dropdown:visible .ant-select-item-option').first().click();
   await form.getByLabel('SKU (Ürün Kodu)').fill(shortProduct.sku);
   await form.getByLabel('Satış Fiyatı').fill('250');
@@ -118,7 +134,7 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   const shortage = admin.getByRole('dialog', { name: 'Stok yetersiz, sipariş onaylanamadı' });
   await expect(shortage).toBeVisible();
   const row = shortage.getByRole('row', { name: new RegExp(shortProduct.sku) });
-  await expect(row.getByRole('cell')).toContainText([shortProduct.sku, '5', '2', '3']);
+  await expectCells(row, [`${shortProduct.sku} ${shortProduct.name}`, '5', '2', '3']);
   await shortage.getByRole('button', { name: 'Kapat' }).click();
   await expect(statusTag(admin, 'Onay Bekliyor')).toBeVisible();
 
@@ -173,4 +189,78 @@ test('depo siparişi takip numarasıyla kargoya verir; müşteri numarayı ve ta
   await expect(shopper.getByText('Aras Kargo')).toBeVisible();
   await expect(shopper.getByText('Tahmini Teslim')).toBeVisible();
   await shopper.context().close();
+});
+
+test('yönetici kargolanan siparişi teslim edildi olarak işaretler', async ({ browser }) => {
+  const admin = await signIn(browser, ADMIN);
+  await admin.goto(`/orders/${shortOrder.id}`);
+  await expect(headerTag(admin, 'Kargolandı')).toBeVisible();
+  await admin.getByRole('button', { name: 'Teslim Edildi' }).click();
+  const confirm = admin.getByRole('dialog');
+  await expect(confirm).toContainText('Sipariş teslim edildi olarak işaretlenecek.');
+  const completed = admin.waitForResponse(
+    (res) => res.request().method() === 'POST' && res.url().endsWith(`/api/orders/${shortOrder.id}/complete`),
+  );
+  await confirm.getByRole('button', { name: 'Teslim Edildi' }).click();
+  expect((await completed).status()).toBe(200);
+  await expect(admin.getByText(`${shortOrder.code}: Sipariş teslim edildi olarak işaretlendi.`)).toBeVisible();
+  await expect(headerTag(admin, 'Tamamlandı')).toBeVisible();
+  // Tamamlanan siparişte başka durum geçişi kalmaz.
+  await expect(admin.getByRole('button', { name: 'Teslim Edildi' })).toHaveCount(0);
+  await expect(admin.getByRole('button', { name: 'İptal Et' })).toHaveCount(0);
+  await admin.context().close();
+});
+
+test('hazırlanan sipariş iptal edilince düşülen stok iade hareketiyle geri eklenir', async ({ browser }) => {
+  const initialStock = 10;
+  const orderedQty = 3;
+  // Hazırlık: yeni ürün ve onaylanmış (Hazırlanıyor) sipariş; onay arayüzü önceki senaryoda denendi.
+  const adminApi = await Api.as(ADMIN);
+  const product = await createProduct(adminApi, `E2E İptal Ürünü ${runId}`, `E2E-IP-${runId}`, initialStock);
+  const customerApi = await Api.as(customer);
+  const customerId = customerApi.user.customer?.id;
+  await customerApi.dispose();
+  expect(customerId, 'kayıtlı müşterinin müşteri kaydı').toBeTruthy();
+  const order = await adminApi.post<{ id: number; order_code: string }>('/orders', {
+    customer_id: customerId,
+    items: [{ product_id: product.id, quantity: orderedQty }],
+    payment_method: 'bank_transfer',
+    shipping_address: 'Test Mahallesi, Deneme Sokak No: 1, Kadıköy / İstanbul',
+  });
+  await adminApi.post(`/orders/${order.id}/approve`, {});
+  await adminApi.dispose();
+
+  const admin = await signIn(browser, ADMIN);
+  await admin.goto(`/orders/${order.id}`);
+  await expect(headerTag(admin, 'Hazırlanıyor')).toBeVisible();
+  await admin.getByRole('button', { name: 'İptal Et' }).click();
+  const confirm = admin.getByRole('dialog');
+  await expect(confirm).toContainText('Sipariş iptal edilecek ve düşülen stok geri eklenecek.');
+  const cancelled = admin.waitForResponse(
+    (res) => res.request().method() === 'POST' && res.url().endsWith(`/api/orders/${order.id}/cancel`),
+  );
+  await confirm.getByRole('button', { name: 'İptal Et' }).click();
+  expect((await cancelled).status()).toBe(200);
+  await expect(admin.getByText(`${order.order_code}: Sipariş iptal edildi.`)).toBeVisible();
+  await expect(headerTag(admin, 'İptal')).toBeVisible();
+
+  // Ürünün stoğu onaydan önceki değerine döner; hareket geçmişinde iade satırı siparişe bağlı görünür.
+  await admin.goto(`/products/${product.id}`);
+  await expect(currentStock(admin)).toHaveText(String(initialStock));
+  await expect(movementRow(admin, 'Sipariş Çıkışı')).toHaveCount(1);
+  const movement = movementRow(admin, 'İptal İadesi');
+  await expect(movement).toHaveCount(1);
+  // Sütunlar: Tarih, İşlem Türü, Miktar, Önceki Stok, Yeni Stok, Açıklama, Yapan, Sipariş.
+  await expectCells(movement, [
+    null,
+    'İptal İadesi',
+    `+${orderedQty}`,
+    String(initialStock - orderedQty),
+    String(initialStock),
+    null,
+    null,
+    order.order_code,
+  ]);
+  await expect(movement).toContainText(`${order.order_code} siparişi iptal edildi`);
+  await admin.context().close();
 });

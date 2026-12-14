@@ -76,6 +76,7 @@ export function OrderReportTab() {
       <Card>
         <Space wrap size={12}>
           <DatePicker.RangePicker
+            aria-label="Tarih aralığı"
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -86,6 +87,7 @@ export function OrderReportTab() {
             mode="multiple"
             allowClear
             placeholder="Tüm durumlar"
+            aria-label="Sipariş durumu"
             style={{ minWidth: 220 }}
             maxTagCount="responsive"
             value={draft.statuses}

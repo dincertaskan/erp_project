@@ -160,6 +160,7 @@ export function StockPage() {
             allowClear
             autoFocus
             placeholder="Ürün adı veya SKU ile arayın"
+            aria-label="Ürün adı veya SKU ile ara"
             enterButton="Ara"
             value={search}
             onChange={(e) => {
@@ -225,6 +226,7 @@ export function StockPage() {
               mode="multiple"
               allowClear
               placeholder="Kategori"
+              aria-label="Kategori"
               style={{ minWidth: 200 }}
               maxTagCount="responsive"
               options={categories.map((c) => ({ label: c.name, value: c.id }))}
@@ -234,6 +236,7 @@ export function StockPage() {
               key="status"
               allowClear
               placeholder="Stok durumu"
+              aria-label="Stok durumu"
               style={{ width: 160 }}
               options={Object.entries(stockStatusLabels).map(([value, label]) => ({ value, label }))}
               onChange={(stockStatus?: StockStatus) => setFilters((f) => ({ ...f, stockStatus }))}

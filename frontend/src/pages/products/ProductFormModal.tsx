@@ -17,6 +17,8 @@ import { useActiveSuppliers } from '@/api/purchasing';
 import { invalidateStock } from '@/api/stock';
 import type { Product } from '@/api/types';
 import { useApiMutation } from '@/hooks/useApiMutation';
+import { formatNumber } from '@/utils/format';
+import { MAX_QUANTITY } from '@/utils/limits';
 
 interface ProductForm {
   name: string;
@@ -45,6 +47,14 @@ const moneyField = {
   min: 0,
   placeholder: '0,00',
   fieldProps: { precision: 2, decimalSeparator: ',', addonAfter: '₺', style: { width: '100%' } },
+};
+
+// Sunucu stok alanlarını MAX_QUANTITY ile sınırlar. InputNumber'a max verilmez: değeri sessizce kırpıp
+// kullanıcıya mesaj göstermezdi.
+const stockLimitRule = {
+  type: 'number' as const,
+  max: MAX_QUANTITY,
+  message: `En fazla ${formatNumber(MAX_QUANTITY)} olabilir.`,
 };
 
 /** E-12 Ürün Ekle/Düzenle. Stok miktarı yalnızca eklemede girilir; sonrası stok işlemleriyle değişir. */
@@ -222,6 +232,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
               placeholder="0"
               fieldProps={{ precision: 0, style: { width: '100%' } }}
               extra="Stok girişi olarak kaydedilir."
+              rules={[stockLimitRule]}
             />
           </Col>
         )}
@@ -232,7 +243,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
             min={0}
             placeholder="0"
             fieldProps={{ precision: 0, style: { width: '100%' } }}
-            rules={[{ required: true, message: 'Minimum stok zorunludur.' }]}
+            rules={[{ required: true, message: 'Minimum stok zorunludur.' }, stockLimitRule]}
           />
         </Col>
         <Col xs={24} md={12}>
