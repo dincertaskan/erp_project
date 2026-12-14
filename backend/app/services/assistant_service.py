@@ -296,7 +296,7 @@ class AssistantService:
         }
 
     def run_validation_suite(self, actor: Any) -> dict[str, Any]:
-        """30 do?al dil sorgusunu ve rol/onay g?venlik kurallar?n? do?rular."""
+        """30 doğal dil sorgusunu ve rol/onay güvenlik kurallarını doğrular."""
         from types import SimpleNamespace
 
         cases: list[tuple[str, str, bool]] = [

@@ -173,3 +173,10 @@ def test_sales_report_tool_runs_against_database(db, admin):
     assert res["status"] == "ok"
     assert res["data"]["group_by"] == "day"
     assert len(res["data"]["rows"]) == 31
+
+
+def test_validation_suite_docstring_has_turkish_characters():
+    doc = AssistantService.run_validation_suite.__doc__
+
+    assert "?" not in doc
+    assert "doğal dil" in doc and "güvenlik" in doc
