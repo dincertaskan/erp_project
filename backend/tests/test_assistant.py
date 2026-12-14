@@ -273,3 +273,39 @@ def test_forecasts_tool_uses_business_date(monkeypatch):
     assert res["tool"] == "forecasts"
     assert calls[0]["week_from"] == date(2027, 1, 1)
     assert calls[0]["week_to"] == date(2027, 1, 29)
+
+
+@pytest.mark.parametrize(
+    ("query", "tool", "message"),
+    [
+        ("Kritik stoktaki urunleri listele", "critical_stock", "Kritik stokta toplam 2 kayıt bulundu."),
+        ("Stok hareketlerini listele", "stock_movements", "Toplam 6 stok hareketi listelendi."),
+        ("Genel stok ozeti nedir?", "stock_summary", "Stok özeti: 12 aktif ürün, 2 kritik ürün, bugün 5 hareket."),
+        ("Tahminleri listele", "forecasts", "İlgili dönem için 4 tahmin kaydı getirildi."),
+    ],
+)
+def test_read_tools_return_payload_and_summary(monkeypatch, query, tool, message):
+    monkeypatch.setattr("app.services.assistant_service.StockService", _DummyStockService)
+    monkeypatch.setattr("app.services.assistant_service.ForecastService", _DummyForecastService)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), query)
+
+    assert res["status"] == "ok"
+    assert res["tool"] == tool
+    assert res["message"] == message
+    assert res["data"] is not None
+
+
+def test_query_endpoint_runs_read_tool_for_warehouse(client, warehouse):
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(warehouse))
+
+    assert res.status_code == 200
+    assert res.json()["tool"] == "stock_summary"
+    assert res.json()["requires_confirmation"] is False
+
+
+def test_query_endpoint_forbids_customer_reads(client, customer):
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(customer))
+
+    assert res.status_code == 403
