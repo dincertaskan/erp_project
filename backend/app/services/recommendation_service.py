@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core import clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
@@ -149,7 +149,12 @@ class RecommendationService:
         status: str | None = None,
         category_id: int | None = None,
     ) -> dict:
-        stmt = select(StockRecommendation).order_by(StockRecommendation.id.desc())
+        # Ürün ve kategori adları her öneri için ayrı sorguyla değil, toplu olarak yüklenir.
+        stmt = (
+            select(StockRecommendation)
+            .options(selectinload(StockRecommendation.product), selectinload(StockRecommendation.category))
+            .order_by(StockRecommendation.id.desc())
+        )
         if status and status != "all":
             stmt = stmt.where(StockRecommendation.status == status)
         if category_id is not None:

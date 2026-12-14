@@ -1,8 +1,34 @@
+import logging
+
+
 def test_health_reports_database_ok(client):
     response = client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "database": "ok"}
+
+
+def test_health_logs_database_error_and_keeps_503_body(caplog):
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import OperationalError
+
+    from app.core.database import get_db
+    from app.main import app
+
+    class _BrokenSession:
+        def execute(self, *args, **kwargs):
+            raise OperationalError("SELECT 1", {}, Exception("bağlantı reddedildi"))
+
+    app.dependency_overrides[get_db] = lambda: _BrokenSession()
+    try:
+        with caplog.at_level(logging.WARNING, logger="app"), TestClient(app) as client:
+            response = client.get("/health")
+    finally:
+        app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "database": "unavailable"}
+    assert any(r.levelno == logging.WARNING and r.name == "app.controllers.health_controller" for r in caplog.records)
 
 
 def test_pool_timeout_returns_json_503(db):

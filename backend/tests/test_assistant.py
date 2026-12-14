@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
@@ -139,12 +140,41 @@ def test_role_enforcement_and_write_confirmation(monkeypatch):
 
 def test_confirm_action_endpoint_logic() -> None:
     svc = AssistantService(db=None)  # type: ignore[arg-type]
-    admin = SimpleNamespace(role="ADMIN", email="admin@erp.local")
+    admin = SimpleNamespace(role=UserRole.ADMIN, email="admin@erp.local")
     res = svc.confirm_action(
         admin, "create_purchase_draft", "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
     )
     assert res["status"] == "confirmed"
     assert res["requires_confirmation"] is False
+    assert res["data"]["confirmed_by"] == "admin@erp.local"
+    assert res["data"]["role"] == "ADMIN"
+
+
+def test_unknown_read_tool_is_programmer_error() -> None:
+    svc = AssistantService(db=object())  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError):
+        svc._execute_read_tool("drop_database", {})
+
+
+def test_validation_suite_hides_internal_error_text(monkeypatch, caplog) -> None:
+    original_ask = AssistantService.ask
+
+    def _failing_ask(self, actor, query):
+        if actor.role == UserRole.ADMIN:
+            raise RuntimeError("gizli iç ayrıntı")
+        return original_ask(self, actor, query)
+
+    monkeypatch.setattr(AssistantService, "ask", _failing_ask)
+
+    with caplog.at_level(logging.ERROR, logger="app.services.assistant_service"):
+        report = AssistantService(db=None).run_validation_suite(SimpleNamespace(email="admin@erp.local"))  # type: ignore[arg-type]
+
+    write_check = report["security_checks"][0]
+    assert write_check["passed"] is False
+    assert "gizli iç ayrıntı" not in write_check["detail"]
+    assert write_check["detail"] == "Kontrol çalıştırılırken beklenmeyen bir hata oluştu."
+    assert any("gizli iç ayrıntı" in (r.exc_text or "") for r in caplog.records)
 
 
 def test_sales_report_tool_passes_group_by_enum(monkeypatch):

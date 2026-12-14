@@ -9,9 +9,7 @@ import { queryKeys } from '@/api/queryKeys';
 import type { Page, Product } from '@/api/types';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useApiMutation } from '@/hooks/useApiMutation';
-
-/** Sunucunun bir satırda kabul ettiği en büyük miktar (PurchaseOrderLineRequest.quantity) */
-export const MAX_ORDER_QTY = 1_000_000;
+import { MAX_QUANTITY } from '@/utils/limits';
 
 interface LineForm {
   product_id?: number;
@@ -211,7 +209,7 @@ function FormModal({ order, onClose, onSaved }: Omit<PurchaseOrderFormModalProps
                   <Form.Item name={[field.name, 'quantity']} rules={[{ required: true, message: 'Miktar girin.' }]}>
                     <InputNumber
                       min={1}
-                      max={MAX_ORDER_QTY}
+                      max={MAX_QUANTITY}
                       precision={0}
                       placeholder="Miktar"
                       aria-label={`Miktar ${index + 1}`}
