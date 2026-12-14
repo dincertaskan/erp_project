@@ -335,6 +335,28 @@ def test_query_endpoint_runs_read_tool_for_warehouse(client, warehouse):
     assert res.json()["requires_confirmation"] is False
 
 
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/assistant/query", {"query": "Genel stok özeti nedir?", "role": "admin"}),
+        ("/assistant/confirm", {"tool": "record_stock_movement", "query": "Stok girisi yap", "execute": True}),
+    ],
+)
+def test_assistant_endpoints_reject_unknown_fields(client, warehouse, path, payload):
+    res = client.post(path, json=payload, headers=auth_headers(warehouse))
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_query_endpoint_rejects_blank_query(client, warehouse):
+    # Boşluklar silinince sorgu boş kalır.
+    res = client.post("/assistant/query", json={"query": "   "}, headers=auth_headers(warehouse))
+
+    assert res.status_code == 422
+    assert res.json()["details"][0]["field"] == "query"
+
+
 def test_query_endpoint_forbids_customer_reads(client, customer):
     res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(customer))
 

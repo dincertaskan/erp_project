@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_roles
 from app.core.routing import SessionReleasingRoute
 from app.models import User, UserRole
+from app.schemas.common import RequestModel
 from app.services.assistant_service import AssistantService
 
 router = APIRouter(prefix="/assistant", tags=["Asistan"], route_class=SessionReleasingRoute)
@@ -14,11 +15,11 @@ router = APIRouter(prefix="/assistant", tags=["Asistan"], route_class=SessionRel
 staff_only = require_roles(UserRole.ADMIN, UserRole.WAREHOUSE)
 
 
-class AssistantQueryRequest(BaseModel):
+class AssistantQueryRequest(RequestModel):
     query: str = Field(..., min_length=1, max_length=500)
 
 
-class AssistantConfirmRequest(BaseModel):
+class AssistantConfirmRequest(RequestModel):
     tool: str = Field(..., min_length=1, max_length=100)
     query: str = Field(..., min_length=1, max_length=500)
 
