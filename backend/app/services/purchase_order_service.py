@@ -77,6 +77,16 @@ def _line_total(line: PurchaseOrderLine) -> Decimal:
     return (line.unit_cost * line.quantity).quantize(Decimal("0.01"))
 
 
+def _audit_snapshot(order: PurchaseOrder) -> dict:
+    """Taslağın denetim günlüğüne yazılan özeti: düzenlemeden önce ve sonra karşılaştırılır."""
+    return {
+        "supplier": order.supplier.name,
+        "expected_date": order.expected_date.isoformat() if order.expected_date else None,
+        "line_count": len(order.lines),
+        "total_cost": sum((_line_total(line) for line in order.lines), Decimal("0.00")),
+    }
+
+
 def _summary(order: PurchaseOrder, line_count: int, total_cost: Decimal, on: date) -> dict:
     return {
         "id": order.id,
@@ -304,6 +314,7 @@ class PurchaseOrderService:
 
     def update(self, actor: User, order_id: int, data: PurchaseOrderRequest) -> PurchaseOrderDetail:
         order = self._lock_draft(order_id)
+        old = _audit_snapshot(order)
         if data.supplier_id != order.supplier_id:
             order.supplier = self._active_supplier(data.supplier_id)
         products = self._line_products(data.lines)
@@ -325,6 +336,18 @@ class PurchaseOrderService:
             else:
                 line.quantity = line_data.quantity
                 line.unit_cost = unit_cost
+        new = _audit_snapshot(order)
+        if new != old:
+            audit.record(
+                self.db,
+                AuditEvent.PURCHASE_ORDER_UPDATED,
+                actor=actor,
+                entity_type=ENTITY,
+                entity_id=order.id,
+                entity_label=order.code,
+                old=old,
+                new=new,
+            )
         self.db.commit()
         return self.detail(order.id)
 

@@ -13,9 +13,11 @@ export type AuditEvent =
   | 'order_cancelled'
   | 'order_shipment_updated'
   | 'stock_count_completed'
+  | 'stock_count_cancelled'
   | 'supplier_created'
   | 'supplier_updated'
   | 'purchase_order_created'
+  | 'purchase_order_updated'
   | 'purchase_order_sent'
   | 'purchase_order_received'
   | 'purchase_order_cancelled'
@@ -82,9 +84,11 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   order_cancelled: 'Sipariş İptali',
   order_shipment_updated: 'Kargo Bilgisi',
   stock_count_completed: 'Stok Sayımı',
+  stock_count_cancelled: 'Stok Sayımı İptali',
   supplier_created: 'Tedarikçi Eklendi',
   supplier_updated: 'Tedarikçi Güncellendi',
   purchase_order_created: 'Satın Alma Taslağı',
+  purchase_order_updated: 'Satın Alma Taslağı Düzenlendi',
   purchase_order_sent: 'Satın Alma Siparişi',
   purchase_order_received: 'Satın Alma Teslimi',
   purchase_order_cancelled: 'Satın Alma İptali',
