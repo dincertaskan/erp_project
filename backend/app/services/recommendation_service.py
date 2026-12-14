@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError, ValidationError
+from app.core.errors import NotFoundError, UnprocessableError
 from app.models import Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
 from app.schemas.recommendation import (
     AcceptanceMetricsOut,
@@ -19,7 +19,8 @@ from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 
 def _critical_quantile(holding_cost: float, shortage_cost: float) -> float:
     if holding_cost < 0 or shortage_cost <= 0:
-        raise ValidationError("Maliyet parametreleri geçersiz.")
+        field = "holding_cost" if holding_cost < 0 else "shortage_cost"
+        raise UnprocessableError([{"field": field, "message": "Maliyet parametreleri geçersiz."}])
     return float(shortage_cost) / float(shortage_cost + holding_cost)
 
 
@@ -197,7 +198,9 @@ class RecommendationService:
         else:
             if payload.action == "adjust":
                 if payload.quantity is None:
-                    raise ValidationError("Düzeltme işlemi için yeni miktar girilmelidir.")
+                    raise UnprocessableError(
+                        [{"field": "quantity", "message": "Düzeltme işlemi için yeni miktar girilmelidir."}]
+                    )
                 rec.status = RecommendationStatus.ADJUSTED.value
                 rec.adjusted_quantity = payload.quantity
                 order_qty = payload.quantity

@@ -1,9 +1,12 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app.models import Category, Forecast, Notification, Product, Supplier, User
+from app.core.errors import UnprocessableError
+from app.models import Category, Forecast, Notification, Product, StockRecommendation, Supplier, User
+from app.services.recommendation_service import RecommendationService
 from tests.conftest import auth_headers
 
 
@@ -82,3 +85,47 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
 
     notif_count = db.query(Notification).count()
     assert notif_count >= 0
+
+
+def _pending_recommendation(db, make_product) -> StockRecommendation:
+    supplier = Supplier(name="Öneri Tedarikçi", is_active=True)
+    db.add(supplier)
+    db.flush()
+    product = make_product(stock=2, min_stock=10)
+    product.supplier_id = supplier.id
+    rec = StockRecommendation(
+        product_id=product.id,
+        category_id=product.category_id,
+        forecast_week=date(2026, 12, 14),
+        recommended_quantity=15,
+        reason="Test önerisi",
+    )
+    db.add(rec)
+    db.commit()
+    return rec
+
+
+def test_adjust_without_quantity_returns_422(client, db, admin, make_product):
+    rec = _pending_recommendation(db, make_product)
+
+    res = client.post(f"/stock/recommendations/{rec.id}/decide", json={"action": "adjust"}, headers=auth_headers(admin))
+
+    assert res.status_code == 422
+    body = res.json()
+    assert body["code"] == "VALIDATION_ERROR"
+    assert body["details"] == [{"field": "quantity", "message": "Düzeltme işlemi için yeni miktar girilmelidir."}]
+    assert db.get(StockRecommendation, rec.id).status == "pending"
+
+
+@pytest.mark.parametrize(("holding", "shortage", "field"), [(-1.0, 5.0, "holding_cost"), (1.0, 0.0, "shortage_cost")])
+def test_invalid_cost_parameters_raise_unprocessable(db, holding, shortage, field):
+    with pytest.raises(UnprocessableError) as exc:
+        RecommendationService(db).generate(holding_cost=holding, shortage_cost=shortage)
+
+    assert exc.value.details == [{"field": field, "message": "Maliyet parametreleri geçersiz."}]
+
+
+def test_decide_unknown_recommendation_returns_404(client, admin):
+    res = client.post("/stock/recommendations/999999/decide", json={"action": "reject"}, headers=auth_headers(admin))
+
+    assert res.status_code == 404
