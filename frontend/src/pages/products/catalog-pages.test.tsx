@@ -212,6 +212,55 @@ describe('ProductFormModal', () => {
     expect(put.mock.calls[0][1]).toMatchObject({ image_url: 'https://cdn.example.com/a.jpg' });
   });
 
+  it('keeps an unchanged legacy http image address editable', async () => {
+    signIn('admin');
+    mockGet([]);
+    const legacy = { ...mouse, image_url: 'http://cdn.example.com/legacy.jpg' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: legacy });
+    const onSaved = renderModal(legacy);
+
+    fireEvent.change(await screen.findByLabelText('Ürün Adı'), { target: { value: 'Yeni Mouse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Görsel adresi https:// ile başlamalıdır.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({
+      name: 'Yeni Mouse',
+      image_url: 'http://cdn.example.com/legacy.jpg',
+    });
+  });
+
+  it('blocks changing a legacy http image address to another http address', async () => {
+    signIn('admin');
+    mockGet([]);
+    const legacy = { ...mouse, image_url: 'http://cdn.example.com/legacy.jpg' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: legacy });
+    renderModal(legacy);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'http://cdn.example.com/other.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('blocks a non-https image address when adding', async () => {
+    signIn('admin');
+    mockGet([]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: mouse });
+    renderModal(null);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'http://cdn.example.com/a.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('asks for the initial stock only when adding', async () => {
     signIn('admin');
     mockGet([]);
