@@ -1,8 +1,5 @@
 import type { StockCountStatus } from '@/utils/labels';
 
-/** Sunucunun sayılan miktar için kabul ettiği üst sınır (StockCountLineBody.counted_qty) */
-export const MAX_COUNTED_QTY = 1_000_000;
-
 export interface StockCountLine {
   id: number;
   product: { id: number; sku: string; name: string };

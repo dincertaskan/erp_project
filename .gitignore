@@ -45,6 +45,7 @@ docs/plans/
 docs/specs/
 *.local
 .idea/
+.vscode/
 .DS_Store
 Thumbs.db
 
