@@ -120,4 +120,40 @@ describe('StockRecommendationsPage', () => {
     await waitFor(() => expect(recommendationsApi.list).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Reddet' })).not.toBeInTheDocument());
   });
+
+  it('reports how many recommendations were created and skipped', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({ created: 1250, skipped: 3 });
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(
+      await screen.findByText('1.250 yeni öneri oluşturuldu; bekleyen önerisi olan 3 ürün atlandı.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when no product needs reordering', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({ created: 0, skipped: 0 });
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(
+      await screen.findByText('Yeni öneri oluşturulmadı: stoğu kritik eşiğin altında olan ürün yok.'),
+    ).toBeInTheDocument();
+  });
 });

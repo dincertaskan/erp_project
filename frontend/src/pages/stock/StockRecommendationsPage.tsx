@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, InputNumber, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ApiError } from '@/api/client';
-import { type AcceptanceMetrics, recommendationsApi, type StockRecommendationItem } from '@/api/recommendations';
+import {
+  type AcceptanceMetrics,
+  type GenerateResponse,
+  recommendationsApi,
+  type StockRecommendationItem,
+} from '@/api/recommendations';
+import { formatNumber } from '@/utils/format';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: 'Beklemede', color: 'gold' },
@@ -10,6 +16,11 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   adjusted: { label: 'Düzeltildi', color: 'blue' },
   rejected: { label: 'Reddedildi', color: 'red' },
 };
+function generateMessage({ created, skipped }: GenerateResponse): string {
+  const head = created > 0 ? `${formatNumber(created)} yeni öneri oluşturuldu` : 'Yeni öneri oluşturulmadı';
+  if (skipped > 0) return `${head}; bekleyen önerisi olan ${formatNumber(skipped)} ürün atlandı.`;
+  return created > 0 ? `${head}.` : `${head}: stoğu kritik eşiğin altında olan ürün yok.`;
+}
 export function StockRecommendationsPage() {
   const [items, setItems] = useState<StockRecommendationItem[]>([]);
   const [metrics, setMetrics] = useState<AcceptanceMetrics>({
@@ -24,7 +35,7 @@ export function StockRecommendationsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adjustQty, setAdjustQty] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ type: 'success' | 'info' | 'warning' | 'error'; text: string } | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -62,9 +73,9 @@ export function StockRecommendationsPage() {
   const onGenerate = async () => {
     setLoading(true);
     try {
-      await recommendationsApi.generate();
+      const res = await recommendationsApi.generate();
       await load();
-      setMsg({ type: 'success', text: 'Öneriler üretildi.' });
+      setMsg({ type: res.created > 0 ? 'success' : 'info', text: generateMessage(res) });
     } catch {
       setMsg({ type: 'error', text: 'Üretim başarısız.' });
     } finally {
@@ -101,7 +112,7 @@ export function StockRecommendationsPage() {
           <Text strong>{r.product_name}</Text>
           <div>
             <Text type="secondary">
-              {r.product_sku} {r.category_name ? `? ${r.category_name}` : ''}
+              {r.product_sku} {r.category_name ? `· ${r.category_name}` : ''}
             </Text>
           </div>
         </div>
@@ -187,7 +198,7 @@ export function StockRecommendationsPage() {
           </Card>
         </Col>
       </Row>
-      <Card title={active ? `Tahmin Band? ? ${active.category_name ?? active.product_name}` : 'Tahmin Band?'}>
+      <Card title={active ? `Tahmin Bandı · ${active.category_name ?? active.product_name}` : 'Tahmin Bandı'}>
         {band.length === 0 ? (
           <Text type="secondary">Tahmin bandı verisi yok.</Text>
         ) : (
@@ -238,7 +249,7 @@ export function StockRecommendationsPage() {
           loading={loading}
           columns={cols}
           dataSource={items}
-          pagination={false}
+          pagination={{ pageSize: 20, showSizeChanger: false }}
           onRow={(rec) => ({ onClick: () => setSelectedId(rec.id) })}
         />
       </Card>

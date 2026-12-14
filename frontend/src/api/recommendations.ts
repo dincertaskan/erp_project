@@ -36,6 +36,11 @@ export interface RecommendationsListResponse {
   items: StockRecommendationItem[];
   metrics: AcceptanceMetrics;
 }
+/** Üretim yalnızca stoğu kritik eşiğin altındaki ürünlere öneri yazar; bekleyen önerisi olan ürün atlanır. */
+export interface GenerateResponse {
+  created: number;
+  skipped: number;
+}
 export interface DecisionResponse {
   recommendation: StockRecommendationItem;
   drafts_created: number;
@@ -47,7 +52,7 @@ export const recommendationsApi = {
   list: (params?: { status?: string; category_id?: number }) =>
     api.get<RecommendationsListResponse>('/stock/recommendations', { params }).then((x) => x.data),
   generate: (payload?: Record<string, unknown>) =>
-    api.post<StockRecommendationItem[]>('/stock/recommendations/generate', payload ?? {}).then((x) => x.data),
+    api.post<GenerateResponse>('/stock/recommendations/generate', payload ?? {}).then((x) => x.data),
   decide: (id: number, payload: { action: 'approve' | 'adjust' | 'reject'; quantity?: number; note?: string }) =>
     api.post<DecisionResponse>(`/stock/recommendations/${id}/decide`, payload).then((x) => x.data),
 };
