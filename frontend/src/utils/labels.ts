@@ -104,3 +104,21 @@ export function getStockStatus(stock: number, threshold: number): StockStatus {
   if (stock < threshold) return 'critical';
   return 'sufficient';
 }
+
+/** ERP Asistanı araçları ve onay gerektiren işlemleri (arka uçtaki assistant_service adları). */
+export const assistantToolLabels: Record<string, string> = {
+  stock_summary: 'Stok Özeti',
+  critical_stock: 'Kritik Stok',
+  stock_movements: 'Stok Hareketleri',
+  forecasts: 'Talep Tahminleri',
+  sales_report: 'Satış Raporu',
+  generate_forecasts: 'Tahmin Üret',
+  record_stock_movement: 'Stok Hareketi Kaydet',
+  create_purchase_draft: 'Satın Alma Taslağı Oluştur',
+};
+
+export const assistantStatusLabels: Record<string, string> = {
+  ok: 'Tamamlandı',
+  confirmation_required: 'Onay Gerekli',
+  confirmed: 'Onaylandı',
+};
