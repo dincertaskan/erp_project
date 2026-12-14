@@ -1,4 +1,4 @@
-# Akıllı ERP: Final Raporu (taslak)
+# Amberp: Final Raporu (taslak)
 
 > Bu belge final raporunun ilk taslağıdır. Her bölümün başında o bölümü yazacak kişi, sonunda ekibin kontrol etmesi gereken noktalar vardır. Rapordaki her sayının yanında kaynak dosyası yazılıdır; kaynağı gösterilemeyen sayı rapora girmez. Şablon verilirse içerik o biçime aktarılır.
 
@@ -8,6 +8,7 @@
 |---|---|
 | Kurum | Doğuş Üniversitesi, Mühendislik ve Doğa Bilimleri Fakültesi, Yazılım Mühendisliği Bölümü |
 | Ders | YM 491 Araştırma Projesi |
+| Ürün adı | Amberp (proje önerisindeki adıyla Akıllı ERP) |
 | Proje adı | Akıllı ERP: KOBİ Ölçeğindeki E-Ticaret İşletmeleri İçin Tutarlı Stok ve Sipariş Yönetimi Sağlayan Web Tabanlı Kurumsal Kaynak Planlama Sistemi |
 | Ekip | Elanur Demir (202303011044), Dinçer Taşkan (202303011123), Sevinç Sude Eker (202203011063), Mert Nuri Taş (202203011046), Burhan Aybi (202203011065) |
 | Danışman | Prof. Dr. Aynur Uysal (GAB 1.0 kapağı ve Talimat YM491-INST-001 onay alanı) |
@@ -18,6 +19,7 @@
 Ekip kontrol etmeli:
 - Danışman ve koordinatör adlarının kapakta nasıl yazılacağı (iki belge farklı kişiyi gösteriyor; ikisi de mi yazılmalı?).
 - Depo adresi ve teslim edilen sürüm (etiket ya da commit).
+- Kapaktaki proje adı onaylı öneri formundaki haliyle bırakıldı; ürün adı Amberp ayrı satırda verildi. Kapakta proje adının öneri formundaki haliyle mi, Amberp adıyla mı verileceği danışmana sorulmalı.
 
 ## İçindekiler
 

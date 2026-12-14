@@ -56,7 +56,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="Akıllı ERP'ye Giriş" subtitle="Hesabınıza giriş yapın" notice={notice}>
+    <AuthLayout title="Amberp'e Giriş" subtitle="Hesabınıza giriş yapın" notice={notice}>
       {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
       <Form
         form={form}

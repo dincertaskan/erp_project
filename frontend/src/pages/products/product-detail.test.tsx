@@ -104,7 +104,7 @@ describe('ProductDetailPage', () => {
     expect(screen.getByText('Kritik')).toBeInTheDocument();
     expect(screen.getByText('Son 30 Günde Satılan')).toBeInTheDocument();
     expect(screen.getByText('1.250')).toBeInTheDocument();
-    expect(document.title).toBe('Kablosuz Mouse · Akıllı ERP');
+    expect(document.title).toBe('Kablosuz Mouse · Amberp');
   });
 
   it('labels the stock by the dynamic threshold and shows it next to the minimum', async () => {

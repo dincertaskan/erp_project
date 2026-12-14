@@ -18,7 +18,7 @@ Revizyon Geçmişi tablosuna eklenecek satır:
 
 | Sürüm | Tarih | Yazar | Açıklama |
 |---|---|---|---|
-| 1.1 | 14.12.2026 | ____ (hazırlayan) | 1. dönem sonu güncellemesi. 1. dönemde eklenen özellikler FR-26 – FR-40 olarak eklendi; değişen kararlar, FR-20 – FR-25'in güncel durumu, ölçülen işlevsel olmayan değerler, yeni senaryolar, kullanım durumları, nesne ve dinamik model ile sözlük güncellendi. |
+| 1.1 | 14.12.2026 | ____ (hazırlayan) | 1. dönem sonu güncellemesi. 1. dönemde eklenen özellikler FR-26 – FR-40 olarak eklendi; değişen kararlar, FR-20 – FR-25'in güncel durumu, ölçülen işlevsel olmayan değerler, yeni senaryolar, kullanım durumları, nesne ve dinamik model ile sözlük güncellendi. Ürün adı Amberp oldu. |
 
 ## Değişikliklerin özeti
 
@@ -81,8 +81,9 @@ Revizyon Geçmişi tablosuna eklenecek satır:
 | D-55 | 3.4.5 Gezinme Yolları | Değişti | Yeni menü ve ekranlar |
 | D-56 | 4. Sözlük | Değişti | Kritik stok, Stok hareketi, Talep tahmini |
 | D-57 | 4. Sözlük | Yeni | Yeni terimler |
+| D-58 | Kapak ve belge geneli | Değişti | Ürün adı Amberp |
 
-Türlere göre sayılar: Yeni 24, Değişti 24, Durum güncellemesi 9, Kaldırıldı 0 (toplam 57). Kaldırılan gereksinim yoktur; 1.0'daki bütün FR numaraları korunur.
+Türlere göre sayılar: Yeni 24, Değişti 25, Durum güncellemesi 9, Kaldırıldı 0 (toplam 58). Kaldırılan gereksinim yoktur; 1.0'daki bütün FR numaraları korunur.
 
 ---
 
@@ -139,6 +140,18 @@ Türlere göre sayılar: Yeni 24, Değişti 24, Durum güncellemesi 9, Kaldırı
 
 - **Gerekçe:** KVKK, OWASP ve SUS 1.0'da kullanıldığı halde tanımlanmamıştı; PBI ve PR numaraları 1.1'deki kanıtlarda geçer.
 - **Kanıt:** GAB 1.0, 1.5 [13], [14], 1.6 ve 3.3.8.
+
+### D-58 · Kapak ve belge geneli · Değişti
+
+- **Eski metin (özet):** Kapakta ve belge boyunca sistemin adı "Akıllı ERP" olarak geçer.
+- **Yeni metin:** Kapakta proje adının altına eklenecek satır:
+
+  > Ürün adı: Amberp (proje önerisindeki adıyla Akıllı ERP)
+
+  Belgenin geri kalanında sistemin adı olarak geçen "Akıllı ERP" ifadeleri "Amberp" olur. Onaylı proje önerisinin başlığı ve kaynakçadaki belge adları değişmez.
+
+- **Gerekçe:** Ürün 1. dönem sonunda Amberp adını ve logosunu aldı; arayüz, kılavuz ve teslim belgeleri bu adı kullanır.
+- **Kanıt:** `frontend/src/layouts/Logo.tsx`, `frontend/src/hooks/usePageTitle.ts`, `frontend/src/pages/auth/LoginPage.tsx`; `docs/teslim/final-raporu.md` (kapak bilgisi).
 
 ---
 

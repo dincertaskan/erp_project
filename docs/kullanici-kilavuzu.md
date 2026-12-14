@@ -1,6 +1,6 @@
 # Kullanıcı Kılavuzu
 
-Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
+Bu kılavuz Amberp'in üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
 Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır. Satın alma, stok sayımı, stok önerisi ve bildirim ekranları için bu veriye örnek tedarikçi, satın alma siparişi ve sayım eklenmiş; talep tahminleri (`python -m app.forecasts`), birlikte alınan ürün kuralları (`python -m app.associations`) ve geciken satın alma bildirimleri (`python -m app.notifications`) üretilmiştir. Tutar ve adetler ortama göre farklı olabilir.
 

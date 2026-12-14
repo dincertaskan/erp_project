@@ -263,7 +263,7 @@ describe('StockRecommendationsPage', () => {
       new ApiError(503, 'FORECAST_UNAVAILABLE', 'Tahmin verisi henüz hazır değil.'),
     );
     render(<StockRecommendationsPage />);
-    expect(document.title).toBe('Stok Önerileri · Akıllı ERP');
+    expect(document.title).toBe('Stok Önerileri · Amberp');
     expect(screen.getByRole('combobox', { name: 'Durum filtresi' })).toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
     expect(await screen.findByText('Tahmin verisi henüz hazır değil.')).toBeInTheDocument();

@@ -126,7 +126,7 @@ describe('StockMovementsPage', () => {
     expect(screen.getAllByRole('link', { name: /Kablosuz Mouse/ })[0]).toHaveAttribute('href', '/products/7');
     expect(screen.getByText('Sayım farkı')).toBeInTheDocument();
     expect(screen.getByText('−3')).toBeInTheDocument();
-    expect(document.title).toBe('Stok Hareketleri · Akıllı ERP');
+    expect(document.title).toBe('Stok Hareketleri · Amberp');
 
     const params = lastMovementParams(get);
     expect(params).toMatchObject({ page: 1, page_size: 20 });
@@ -197,7 +197,7 @@ describe('CriticalStockPage', () => {
     expect(within(row).getByText('8')).toBeInTheDocument();
     expect(within(row).getByText('1.200')).toBeInTheDocument();
     expect(within(row).getByText('Kritik')).toBeInTheDocument();
-    expect(document.title).toBe('Kritik Stok · Akıllı ERP');
+    expect(document.title).toBe('Kritik Stok · Amberp');
     expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
   });
 

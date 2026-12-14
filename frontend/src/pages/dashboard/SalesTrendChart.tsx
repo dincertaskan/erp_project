@@ -1,15 +1,15 @@
 import { Area } from '@ant-design/plots';
 import type { Granularity, TrendPoint } from '@/api/dashboard';
 import { useTheme } from '@/hooks/useTheme';
-import { colors } from '@/theme';
+import { colors, darkColors } from '@/theme';
 import { formatAxisCurrency, formatCurrency, formatWithMonthName } from '@/utils/format';
 
 /** Tek seri: lejant yok, başlık seriyi adlandırır. */
 export function SalesTrendChart({ data, granularity }: { data: TrendPoint[]; granularity: Granularity }) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const chartColor = isDark ? '#93C5FD' : colors.primary;
-  const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
+  const chartColor = isDark ? darkColors.primaryText : colors.primary;
+  const labelColor = isDark ? darkColors.textSecondary : colors.textSecondary;
 
   const points = data.map((point) => ({
     label: formatWithMonthName(point.date, granularity === 'day' ? 'D MMM' : 'MMM YY'),

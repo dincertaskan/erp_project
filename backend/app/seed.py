@@ -318,7 +318,7 @@ def seed(db: Session, password: str, with_orders: bool = False, cleanup_pilot: b
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Akıllı ERP demo verisi yükleyici")
+    parser = argparse.ArgumentParser(description="Amberp demo verisi yükleyici")
     parser.add_argument(
         "--with-orders",
         action="store_true",

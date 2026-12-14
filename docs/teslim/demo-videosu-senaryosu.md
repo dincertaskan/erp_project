@@ -1,6 +1,6 @@
 # Demo videosu senaryosu (taslak)
 
-Amaç: Akıllı ERP'nin ana sipariş akışını üç rolle, 5–7 dakikada göstermek. Video final teslimiyle birlikte verilir ve canlı demonun yedeğidir (Talimat YM491-INST-001, adım 33; GAB 3.3.7).
+Amaç: Amberp'in ana sipariş akışını üç rolle, 5–7 dakikada göstermek. Video final teslimiyle birlikte verilir ve canlı demonun yedeğidir (Talimat YM491-INST-001, adım 33; GAB 3.3.7).
 
 Akış: müşteri sipariş verir → yönetici onaylamaya çalışır, stok yetmez → depo stok girişi yapar → yönetici onaylar → depo kargoya verir (takip numarasıyla) → müşteri takip numarasını ve tahmini teslimi görür → yönetici rapor ve Excel'i gösterir.
 
@@ -28,7 +28,7 @@ Konuşan alanları ekip tarafından doldurulur. Süreler saniyedir.
 
 | No | Süre (sn) | Konuşan | Rol / hesap | Ekran yolu | Ekranda yapılan | Anlatım metni |
 |---:|---:|---|---|---|---|---|
-| 1 | 20 | ____ | Yok (giriş ekranı) | `/login` | Giriş ekranı açık; proje adı ve ekip adları alt yazı olarak verilir. | "Akıllı ERP, küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimini tek yerde toplayan bir web uygulaması. Bu videoda bir siparişin müşteriden kargoya kadar yolculuğunu üç rolle izleyeceğiz." |
+| 1 | 20 | ____ | Yok (giriş ekranı) | `/login` | Giriş ekranı açık; proje adı ve ekip adları alt yazı olarak verilir. | "Amberp, küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimini tek yerde toplayan bir web uygulaması. Bu videoda bir siparişin müşteriden kargoya kadar yolculuğunu üç rolle izleyeceğiz." |
 | 2 | 45 | ____ | Müşteri / musteri@example.com | `/login` → `/shop` → `/shop/products/:id` | Müşteri giriş yapar, "Ürün ara" kutusuna "Kablosuz Mouse" yazar, ürün detayını açar, "Adet" alanına S yazıp "Sepete Ekle", ardından "Sepete Git". | "Müşteri giriş yapınca mağazanın ürünler sayfası açılıyor. Ürünü arayıp detayına giriyoruz. Stok durumu kartta görünüyor; müşteri mevcut stoktan fazlasını sepete ekleyemez. Kalan bütün stoğu sepete ekliyoruz." |
 | 3 | 30 | ____ | Müşteri / musteri@example.com | `/shop/cart` → `/shop/orders/:id` | "Teslimat Adresi" doldurulur, "Ödeme Yöntemi" olarak "Havale/EFT" seçilir, "Siparişi Tamamla". "Siparişiniz alındı!" şeridi ve "Onay Bekliyor" durumu gösterilir; sipariş kodu not edilir. | "Sepette ara toplamı ve genel toplamı görüyoruz. Adresi ve ödeme yöntemini seçip siparişi tamamlıyoruz. Sipariş 'Onay Bekliyor' durumunda oluştu. Stok bu aşamada düşmez; yönetici onaylayınca düşer." |
 | 4 | 35 | ____ | Yönetici / yonetici@example.com | `/dashboard` → `/orders` | Genel Bakış kartları kısaca gösterilir ("Onay Bekleyen Sipariş" kartı). "Siparişler" sayfasında "Onay Bekliyor" sekmesi açılır; seed'deki "Onay bekleyen yeni sipariş" onaylanır ("Sipariş onaylandı, stok düşüldü."). | "Yönetici giriş yapınca genel bakış ekranı açılıyor: günlük ve aylık satış, onay bekleyen siparişler ve kritik stok. Onay bekleyen iki sipariş var ve ikisi de aynı mouse'u istiyor. Önce daha eski olanı onaylıyoruz; stok tek işlemde düşüldü." |
