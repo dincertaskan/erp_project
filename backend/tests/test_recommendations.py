@@ -21,6 +21,7 @@ from app.models import (
     StockRecommendation,
     Supplier,
     User,
+    UserRole,
 )
 from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services import audit
@@ -29,7 +30,7 @@ from app.services.recommendation_service import REJECTION_COOLDOWN_DAYS, Recomme
 from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique
 
 
-def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User):
+def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User, fixed_clock):
     cat = Category(name="Elektronik")
     db.add(cat)
     db.flush()
@@ -59,9 +60,10 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     )
     db.add(prod)
 
+    # Servis tahminleri bu iş haftasının Pazartesi gününden itibaren okur (sabitlenmiş saate göre).
     forecast = Forecast(
         category_id=cat.id,
-        forecast_week=date.today(),
+        forecast_week=clock.start_of_week(fixed_clock).date(),
         horizon=4,
         model_name="baseline",
         q10=30.0,
@@ -75,35 +77,46 @@ def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: 
     admin_headers = auth_headers(admin)
 
     forbidden_res = client.get("/stock/recommendations", headers=warehouse_headers)
-    assert forbidden_res.status_code in (401, 403)
+    assert forbidden_res.status_code == 403
 
     gen_res = client.post("/stock/recommendations/generate", headers=admin_headers)
-    assert gen_res.status_code in (200, 201)
+    assert gen_res.status_code == 201
 
     list_res = client.get("/stock/recommendations", headers=admin_headers)
     assert list_res.status_code == 200
-    data = list_res.json()
-    items = data["items"] if isinstance(data, dict) and "items" in data else data
-    assert len(items) >= 1
+    (rec,) = [item for item in list_res.json()["items"] if item["product_id"] == prod.id]
+    # Varsayılan maliyetlerle kritik kantil q90'dır: talep 80, stok 5, eşik (min_stock) 20.
+    # 80 - 5 + (20 - 5) = 90 adet.
+    assert (rec["status"], rec["recommended_quantity"], rec["final_quantity"]) == ("pending", 90, 90)
 
-    rec_id = items[0]["id"]
     approve_res = client.post(
-        f"/stock/recommendations/{rec_id}/decide",
+        f"/stock/recommendations/{rec['id']}/decide",
         json={"action": "approve", "note": "Onaylandi"},
         headers=admin_headers,
     )
     assert approve_res.status_code == 200
     body = approve_res.json()
     assert body["recommendation"]["status"] == "approved"
-    assert (
-        len(body["drafts"]["orders"]) >= 1
-        if isinstance(body.get("drafts"), dict) and "orders" in body["drafts"]
-        else body.get("drafts_created", 0) >= 1
-    )
+    assert body["drafts_created"] == 1
+    assert body["skipped"] == []
     assert body["metrics"]["acceptance_rate"] == 100.0
 
-    notif_count = db.query(Notification).count()
-    assert notif_count >= 0
+    (draft_line,) = db.scalars(select(PurchaseOrderLine).where(PurchaseOrderLine.product_id == prod.id)).all()
+    draft = draft_line.purchase_order
+    assert (draft.status, draft.supplier_id, draft_line.quantity) == (PurchaseOrderStatus.DRAFT, sup.id, 90)
+    assert body["draft_codes"] == [draft.code]
+
+    # Üretim başına her aktif yöneticiye tek özet bildirim yazılır.
+    active_admins = db.scalar(
+        select(func.count()).select_from(User).where(User.role == UserRole.ADMIN, User.is_active.is_(True))
+    )
+    notified = db.scalars(
+        select(Notification.user_id).where(
+            Notification.entity_type == "recommendation_run", Notification.entity_id == rec["id"]
+        )
+    ).all()
+    assert len(notified) == active_admins
+    assert notified.count(admin.id) == 1
 
 
 def _pending_recommendation(db, make_product) -> StockRecommendation:

@@ -1,5 +1,10 @@
 """Uçtan uca senaryo testleri: her test bir kullanıcının işini baştan sona gerçek HTTP çağrılarıyla yürütür."""
 
+from datetime import datetime, timedelta
+
+import pytest
+from sqlalchemy import func, select
+
 from app.core import clock
 from app.models import UserRole
 from tests.conftest import TEST_PASSWORD, auth_headers
@@ -241,7 +246,22 @@ def test_customer_journey(client, admin, make_category, make_product):
     assert response.json()["total_amount"] == "998.00"
 
 
-def test_admin_order_lifecycle(client, admin, warehouse, customer):
+@pytest.fixture
+def clock_at_transaction_start(db, monkeypatch):
+    """Uygulama saatini testin veritabanı işleminin başladığı ana sabitler.
+
+    Siparişlerin created_at değeri veritabanında now() ile yazılır; test tek işlemde çalıştığı için bu değer
+    işlem başlangıcıdır ve test boyunca değişmez. Saat sabit bir öğle vaktine çekilseydi kayıtlar o günün
+    dışında kalırdı; bu yüzden panel ve raporun "bugün" / "bu ay" aralıkları kayıtların kendi zamanına
+    bağlanır. Gece yarısı ya da ay sonu test sırasında geçse de aralıklar kaymaz. Bir mikro saniye eklenir,
+    çünkü bu ayın cirosu [ay başı, şimdi) aralığıdır ve şimdiye eşit kayıt dahil edilmez.
+    """
+    started = db.scalar(select(func.now())).astimezone(clock.BUSINESS_TZ) + timedelta(microseconds=1)
+    monkeypatch.setattr(clock, "now", lambda: started)
+    return started
+
+
+def test_admin_order_lifecycle(client, admin, warehouse, customer, clock_at_transaction_start):
     """Senaryo 3 (yönetici): kategori ve ürün oluşturur, stoğu yetmeyen siparişi girer, onay stok gelene kadar
     reddedilir; sipariş onaylanır, kargolanır, tamamlanır ve panel, rapor ve müşteri istatistikleri güncellenir.
     Hazırlanan bir siparişin iptali stoğu geri ekler."""
@@ -285,6 +305,9 @@ def test_admin_order_lifecycle(client, admin, warehouse, customer):
     assert response.status_code == 201, response.text
     order = response.json()
     assert (order["status"], order["total_amount"]) == ("pending", "1250.00")
+    # Sipariş zamanı, panelin ve raporun bugün aralığının içindedir.
+    now = clock_at_transaction_start
+    assert clock.start_of_day(now) <= datetime.fromisoformat(order["created_at"]) < now
     assert [(s["product_id"], s["requested"], s["available"]) for s in order["shortages"]] == [(product["id"], 5, 3)]
     pending_now = client.get("/dashboard/summary", headers=headers).json()["pending_orders"]
     assert pending_now == summary_before["pending_orders"] + 1
