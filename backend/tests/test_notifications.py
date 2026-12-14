@@ -181,17 +181,16 @@ def test_inactive_products_do_not_notify(db, admin, make_product):
 # --- Onay bekleyen öneri (PBI-46 bağlayacak) ---
 
 
-def test_recommendation_pending_goes_to_admins_once_until_read(db, admin, warehouse, make_product):
-    product = make_product()
+def test_recommendation_pending_summarizes_a_run_for_admins(db, admin, warehouse):
+    created = notify_recommendation_pending(db, count=3, first_recommendation_id=41)
+    again = notify_recommendation_pending(db, count=3, first_recommendation_id=41)
+    nothing = notify_recommendation_pending(db, count=0, first_recommendation_id=None)
 
-    created = notify_recommendation_pending(db, recommendation_id=41, product=product, quantity=12)
-    again = notify_recommendation_pending(db, recommendation_id=41, product=product, quantity=12)
-
-    assert (created, again) == (1, 0)
+    assert (created, again, nothing) == (1, 0, 0)
     (notification,) = notifications_of(db, admin)
     assert notification.type == NotificationType.RECOMMENDATION_PENDING
-    assert (notification.entity_type, notification.entity_id) == ("recommendation", 41)
-    assert notification.body == "Önerilen sipariş miktarı 12 adet."
+    assert (notification.entity_type, notification.entity_id) == ("recommendation_run", 41)
+    assert notification.title == "3 yeni stok önerisi onay bekliyor"
     assert notification.link == "/stock/recommendations"
     assert notifications_of(db, warehouse) == []
 

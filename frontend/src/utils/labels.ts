@@ -19,6 +19,9 @@ export type AuditEvent =
   | 'purchase_order_sent'
   | 'purchase_order_received'
   | 'purchase_order_cancelled'
+  | 'recommendations_generated'
+  | 'recommendation_decided'
+  | 'recommendations_cleaned'
   | 'login_failed'
   | 'login_throttled';
 
@@ -88,6 +91,9 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   purchase_order_sent: 'Satın Alma Siparişi',
   purchase_order_received: 'Satın Alma Teslimi',
   purchase_order_cancelled: 'Satın Alma İptali',
+  recommendations_generated: 'Öneri Üretimi',
+  recommendation_decided: 'Öneri Kararı',
+  recommendations_cleaned: 'Öneri Temizliği',
   login_failed: 'Başarısız Giriş',
   login_throttled: 'Engellenen Giriş',
 };
@@ -104,3 +110,35 @@ export function getStockStatus(stock: number, threshold: number): StockStatus {
   if (stock < threshold) return 'critical';
   return 'sufficient';
 }
+
+/** Stok önerisi durumları ve kararları (PBI-46) */
+export const recommendationStatusLabels: Record<string, string> = {
+  pending: 'Beklemede',
+  approved: 'Onaylandı',
+  adjusted: 'Düzeltildi',
+  rejected: 'Reddedildi',
+};
+
+export const recommendationActionLabels: Record<string, string> = {
+  approve: 'Onayla',
+  adjust: 'Düzelt',
+  reject: 'Reddet',
+};
+
+/** ERP Asistanı araçları ve onay gerektiren işlemleri (arka uçtaki assistant_service adları). */
+export const assistantToolLabels: Record<string, string> = {
+  stock_summary: 'Stok Özeti',
+  critical_stock: 'Kritik Stok',
+  stock_movements: 'Stok Hareketleri',
+  forecasts: 'Talep Tahminleri',
+  sales_report: 'Satış Raporu',
+  generate_forecasts: 'Tahmin Üret',
+  record_stock_movement: 'Stok Hareketi Kaydet',
+  create_purchase_draft: 'Satın Alma Taslağı Oluştur',
+};
+
+export const assistantStatusLabels: Record<string, string> = {
+  ok: 'Tamamlandı',
+  confirmation_required: 'Onay Gerekli',
+  confirmed: 'Onaylandı',
+};

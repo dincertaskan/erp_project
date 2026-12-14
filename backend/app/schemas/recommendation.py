@@ -10,6 +10,17 @@ class RecommendationGenerateRequest(BaseModel):
     shortage_cost: float = Field(default=5.0, gt=0)
 
 
+class RecommendationGenerateResponse(BaseModel):
+    """skipped toplam atlanan ürün sayısıdır; her ürün tek sebeple sayılır (sıra: bekleyen öneri, açık satın alma
+    siparişi, yakında reddedilmiş öneri)."""
+
+    created: int
+    skipped: int
+    skipped_pending: int = 0
+    skipped_open_order: int = 0
+    skipped_recently_rejected: int = 0
+
+
 class RecommendationDecisionRequest(BaseModel):
     action: str = Field(pattern="^(approve|adjust|reject)$")
     quantity: int | None = Field(default=None, ge=1)
