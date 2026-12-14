@@ -94,6 +94,7 @@ export function ReportsPage() {
       <Card>
         <Space wrap size={12}>
           <DatePicker.RangePicker
+            aria-label="Tarih aralığı"
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -103,12 +104,14 @@ export function ReportsPage() {
           <Select
             allowClear
             placeholder="Tüm kategoriler"
+            aria-label="Kategori"
             style={{ width: 200 }}
             value={draft.categoryId}
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
           />
           <Select
+            aria-label="Gruplama"
             style={{ width: 150 }}
             value={draft.groupBy}
             options={groupOptions.map((o) => ({ ...o, label: `Gruplama: ${o.label}` }))}
