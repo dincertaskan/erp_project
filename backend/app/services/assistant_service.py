@@ -11,6 +11,7 @@ from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
 from app.schemas.report import SalesGroupBy
+from app.schemas.stock import MovementFilters
 from app.services.forecast_service import ForecastService
 from app.services.report_service import ReportService
 from app.services.stock_service import StockService
@@ -249,7 +250,7 @@ class AssistantService:
             return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
 
         if tool_name == "stock_movements":
-            res = self.stock.movements(page)
+            res = self.stock.movements(MovementFilters(), page)
             return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
 
         if tool_name == "forecasts":
