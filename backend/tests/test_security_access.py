@@ -331,9 +331,18 @@ ACCESS_MATRIX: dict[tuple[str, str], object] = {
     ("POST", "/forecasts/run"): ADMIN,
 }
 
-# Bu uçların erişimi ayrı düzeltme dalında (fix/recommendations-and-assistant) değiştiriliyor; matris hedef
-# durumu gösterir, karşılaştırma o dal birleşene kadar atlanır. Birleşince bu küme boşaltılmalıdır.
+# Bu uçların erişimi ayrı düzeltme dalında (#122, fix/recommendations-and-assistant) değiştiriliyor; matris
+# hedef durumu gösterir. Testleri o dal birleşene kadar beklenen hata (strict xfail) olarak çalışır; düzeltme
+# gelince XPASS testi kırar ve bu küme boşaltılmalıdır.
 FIXED_ON_OTHER_BRANCH = {("POST", "/assistant/validate")}
+PENDING_FIX = pytest.mark.xfail(strict=True, reason="#122 birleşince düzelir")
+
+
+def _matrix_params(keys):
+    return [
+        pytest.param(*key, id=f"{key[0]} {key[1]}", marks=PENDING_FIX if key in FIXED_ON_OTHER_BRANCH else ())
+        for key in keys
+    ]
 
 
 def _route_roles_by_template() -> dict[tuple[str, str], frozenset[UserRole] | None]:
@@ -354,12 +363,10 @@ def test_access_matrix_lists_every_route():
     assert set(ROUTE_ROLES) == set(ACCESS_MATRIX)
 
 
-@pytest.mark.parametrize("key", sorted(ACCESS_MATRIX), ids=[f"{m} {p}" for m, p in sorted(ACCESS_MATRIX)])
-def test_route_dependencies_match_the_access_matrix(key):
-    if key in FIXED_ON_OTHER_BRANCH:
-        pytest.skip("erişimi fix/recommendations-and-assistant dalında düzeltiliyor")
-    expected = ACCESS_MATRIX[key]
-    actual = ROUTE_ROLES[key]
+@pytest.mark.parametrize(("method", "path"), _matrix_params(sorted(ACCESS_MATRIX)))
+def test_route_dependencies_match_the_access_matrix(method, path):
+    expected = ACCESS_MATRIX[(method, path)]
+    actual = ROUTE_ROLES[(method, path)]
 
     assert actual == (None if expected in (PUBLIC, ANY) else expected)
 
@@ -381,12 +388,10 @@ def role_users(db):
     return users
 
 
-MATRIX_PROTECTED = sorted(
-    key for key, expected in ACCESS_MATRIX.items() if expected != PUBLIC and key not in FIXED_ON_OTHER_BRANCH
-)
+MATRIX_PROTECTED = sorted(key for key, expected in ACCESS_MATRIX.items() if expected != PUBLIC)
 
 
-@pytest.mark.parametrize(("method", "path"), MATRIX_PROTECTED, ids=[f"{m} {p}" for m, p in MATRIX_PROTECTED])
+@pytest.mark.parametrize(("method", "path"), _matrix_params(MATRIX_PROTECTED))
 def test_each_role_gets_the_expected_status(client, role_users, method, path):
     expected = ACCESS_MATRIX[(method, path)]
     url = re.sub(r"\{[^}]+\}", "1", path)

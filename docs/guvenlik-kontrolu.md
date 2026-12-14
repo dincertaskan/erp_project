@@ -1,6 +1,6 @@
 # Güvenlik Kontrolü (OWASP Top 10 – 2021)
 
-Tarih: 14.12.2026 (dönem sonu güncellemesi; ilk kontrol 22.11.2026). Kapsam: `backend/` (FastAPI API) ve `frontend/` bağımlılıkları; bu güncellemede ayrıca 1. dönemde eklenen uçlar (aşağıda). Kontrol kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; sızma testi yapılmadı.
+Tarih: 14.12.2026 (dönem sonu güncellemesi; ilk kontrol 22.11.2026). Kapsam: `backend/` (FastAPI API) ve `frontend/` bağımlılıkları; bu güncellemede ayrıca 22.11.2026'dan sonra eklenen uçlar (aşağıda). Kontrol kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; sızma testi yapılmadı.
 
 Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmada giderildi), **Açık** (bulundu, giderilmedi), **Kapsam dışı** (gerekçesiyle), **doğrulanmadı** (kontrol edilemedi). Önem: **Orta**, **Düşük**, **Bilgi**.
 
@@ -8,7 +8,7 @@ Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmad
 
 | Madde | Konu | Sonuç (14.12.2026) |
 |---|---|---|
-| A01 | Erişim denetimi hataları | Uygun (tüm uçlar rol matrisiyle test edildi); `/assistant/validate` ayrı dalda düzeltiliyor |
+| A01 | Erişim denetimi hataları | Bulgu 1 (`/assistant/validate`, #122) ve bulgu 7 (asistan uçlarında uç düzeyinde rol kısıtı, #128) ayrı PR'larda düzeltiliyor; `/assistant/validate` dışındaki 98 uç rol matrisiyle test edildi |
 | A02 | Kriptografik hatalar | Uygun (değişiklik yok) |
 | A03 | Enjeksiyon | Uygun |
 | A04 | Güvensiz tasarım | Düzeltildi (öneri miktarı sınırı); çift öneri kararı ayrı dalda düzeltiliyor |
@@ -16,7 +16,7 @@ Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmad
 | A06 | Zafiyetli ve güncel olmayan bileşenler | Uygun (0 zafiyet) |
 | A07 | Kimlik doğrulama hataları | Uygun (sınırlamalarla); önyüz CSP'si ayrı PR'da |
 | A08 | Yazılım ve veri bütünlüğü hataları | Uygun |
-| A09 | Güvenlik günlüğü ve izleme eksikleri | Düzeltildi (iki eksik olay); öneri kararları için Açık |
+| A09 | Güvenlik günlüğü ve izleme eksikleri | Düzeltildi (iki eksik olay); öneri olayları ayrı dalda (#122) düzeltiliyor |
 | A10 | Sunucu taraflı istek sahteciliği (SSRF) | Uygun |
 
 ## Dönem sonu güncellemesi (14.12.2026)
@@ -48,13 +48,13 @@ Barkod okutma tarayıcının kendi `BarcodeDetector` arayüzüyle ve kamerayla y
 
 | No | Madde | Önem | Bulgu | Durum | Test |
 |---|---|---|---|---|---|
-| 1 | A01 | Orta | `POST /assistant/validate` rol kısıtı olmadan giriş yapmış her kullanıcıya (müşteri dahil) açıktı. Veri döndürmez ama dahili doğrulama setini ve sonuçlarını gösterir. | Ayrı dalda düzeltiliyor (`fix/recommendations-and-assistant`, yalnızca yönetici). Matriste hedef rol (yönetici) yazılı; o dal birleşince `FIXED_ON_OTHER_BRANCH` kümesi boşaltılmalı. | O dalda `test_assistant_validation_suite_is_admin_only` |
+| 1 | A01 | Orta | `POST /assistant/validate` rol kısıtı olmadan giriş yapmış her kullanıcıya (müşteri dahil) açıktı. Veri döndürmez ama dahili doğrulama setini ve sonuçlarını gösterir. | Ayrı dalda (#122, `fix/recommendations-and-assistant`) düzeltiliyor: yalnızca yönetici. Matriste hedef rol (yönetici) yazılı; bu ucun matris testleri o dal birleşene kadar beklenen hata (`xfail`, `strict=True`) olarak çalışır. Düzeltme gelince testler beklenmedik biçimde geçer ve takım kırılır; o zaman `FIXED_ON_OTHER_BRANCH` kümesi boşaltılmalı. | O dalda `test_assistant_validation_suite_is_admin_only` |
 | 2 | A04 | Orta | `POST /stock/recommendations/{id}/decide` önerinin durumunu denetlemiyor ve satırı kilitlemiyordu; aynı öneriye iki kez (ya da eşzamanlı) karar verilince iki satın alma taslağı oluşuyordu. | Ayrı dalda düzeltiliyor (satır kilidi ve `RECOMMENDATION_ALREADY_DECIDED` 409). | O dalda `tests/test_recommendations.py` |
 | 3 | A04 | Düşük | Öneri düzeltmesinde (`action: adjust`) `quantity` için üst sınır yoktu. Satın alma satırı sınırını (1.000.000) aşan miktar servisteki taslak doğrulamasında yakalanmayan hataya, yani 500 yanıtına yol açıyordu. | **Düzeltildi:** `quantity` en fazla `MAX_ORDER_QTY`; aşan değer 422 döner, öneri beklemede kalır (`app/schemas/recommendation.py`). | `tests/test_security_review.py::test_adjusted_recommendation_quantity_is_bounded` |
-| 4 | A09 | Düşük | Satın alma taslağının düzenlenmesi (`PUT /purchase-orders/{id}`) günlüğe yazılmıyordu. Taslak oluşturulduktan sonra tedarikçi, satır ve maliyet değişse de günlükte yalnızca oluşturma anındaki toplam görünüyordu. | **Düzeltildi:** `purchase_order_updated` olayı; tedarikçi, beklenen tarih, satır sayısı ve toplam maliyetin eski ve yeni değeri yazılır (değişiklik yoksa kayıt yazılmaz). İşlem Geçmişi sayfasına etiketi eklendi. | `tests/test_security_review.py::test_purchase_order_draft_edit_is_audited` |
+| 4 | A09 | Düşük | Satın alma taslağının düzenlenmesi (`PUT /purchase-orders/{id}`) günlüğe yazılmıyordu. Taslak oluşturulduktan sonra tedarikçi, satır ve maliyet değişse de günlükte yalnızca oluşturma anındaki toplam görünüyordu. | **Düzeltildi:** `purchase_order_updated` olayı; tedarikçi, beklenen tarih, satır sayısı ve toplam maliyetin eski ve yeni değeri yazılır. Kayıt yalnızca bu dört değerden en az biri değiştiyse yazılır (yalnızca ürün ya da birim maliyet değişip toplam aynı kalırsa yazılmaz). İşlem Geçmişi sayfasına etiketi eklendi. | `tests/test_security_review.py::test_purchase_order_draft_edit_is_audited` |
 | 5 | A09 | Düşük | Stok sayımının iptali günlüğe yazılmıyordu (yalnızca sayım kaydındaki `closed_by` alanında kalıyordu). Depo personeli başkasının açtığı sayımı da iptal edebildiği için İşlem Geçmişi'nde görünmesi gerekir. | **Düzeltildi:** `stock_count_cancelled` olayı (satır sayısıyla). | `tests/test_security_review.py::test_stock_count_cancellation_is_audited` |
-| 6 | A09 | Düşük | Öneri üretme ve öneri kararı (onay, düzeltme, ret) denetim günlüğüne yazılmıyor. Karar veren ve zaman öneri kaydında (`decided_by`, `decided_at`) tutulur; onaydan oluşan taslak `purchase_order_created` olarak günlüğe yazılır. | **Açık.** Kod `recommendation_service.py`'de ve o dosya ayrı dalda değiştiriliyor; çakışmamak için o dal birleştikten sonra eklenmeli. | – |
-| 7 | A01 | Düşük | `POST /assistant/query` rol kısıtı olmadan açık; denetim serviste yapılıyor. Müşteri okuma araçlarında 403 alır; yazma niyetli bir soruda yalnızca "onaylıyor musunuz" yanıtı (veri yok, işlem yok) döner. | **Açık (kabul edildi).** Veri sızmıyor. Asistan denetleyicisi ayrı dalda değiştirildiği için uç düzeyinde personel kısıtı o dal birleştikten sonra eklenmeli. | `tests/test_security_access.py::test_assistant_read_tools_follow_the_role_rules`, `test_customer_cannot_confirm_assistant_actions` |
+| 6 | A09 | Düşük | Öneri üretme ve öneri kararı (onay, düzeltme, ret) denetim günlüğüne yazılmıyor. Karar veren ve zaman öneri kaydında (`decided_by`, `decided_at`) tutulur; onaydan oluşan taslak `purchase_order_created` olarak günlüğe yazılır. | Ayrı dalda (#122) düzeltiliyor: `recommendations_generated`, `recommendation_decided` ve `recommendations_cleaned` olayları eklenir. Bu dal birleşene kadar `dev`'de açıktır. | – |
+| 7 | A01 | Düşük | `POST /assistant/query` rol kısıtı olmadan açık; denetim serviste yapılıyor. Müşteri okuma araçlarında 403 alır; yazma niyetli bir soruda yalnızca "onaylıyor musunuz" yanıtı (veri yok, işlem yok) döner. | **Açık**, ayrı PR'da (#128) düzeltiliyor: `/assistant/query` ve `/assistant/confirm` yalnızca yönetici ve depo personeline açılır. Bu arada veri sızmıyor. | `tests/test_security_access.py::test_assistant_read_tools_follow_the_role_rules`, `test_customer_cannot_confirm_assistant_actions` |
 | 8 | A01 | Bilgi | Yöneticiden depo rolüne alınan kullanıcı, daha önce aldığı "onay bekleyen öneri" bildirimlerini (ürün adı, miktar) görmeye devam eder; öneri sayfası 403 döner. | Kabul edildi. Bildirimler kullanıcıya özeldir, başka kullanıcıya açılmaz. | `tests/test_notifications.py::test_mark_read_is_personal_and_idempotent`, `tests/test_security_access.py::test_notification_list_and_count_show_only_own_notifications` |
 | 9 | A03 | Bilgi | `GET /stock/recommendations?status=` serbest metin alır (enum doğrulaması yok). Değer ORM parametresi olarak gider, enjeksiyon yoktur; bilinmeyen değer boş liste döndürür. | Kabul edildi (dosya ayrı dalda). | – |
 
@@ -79,8 +79,9 @@ Barkod okutma tarayıcının kendi `BarcodeDetector` arayüzüyle ve kamerayla y
 - Geçersiz karar ve maliyet girdisinde 500 yerine 422.
 - `/assistant/confirm` yalnızca bilinen işlem adlarını kabul eder ve hiçbir işlemin çalıştırılmadığını açıkça bildirir.
 - Asistan ve önerilerde iş günü İstanbul saatine göre hesaplanır.
+- Öneri olaylarının denetim günlüğüne yazılması: `recommendations_generated`, `recommendation_decided`, `recommendations_cleaned` (bulgu 6).
 
-O dal birleştikten sonra yapılacaklar: `tests/test_security_access.py` içindeki `FIXED_ON_OTHER_BRANCH` kümesinin boşaltılması, öneri olaylarının denetim günlüğüne eklenmesi (bulgu 6) ve asistan uçlarına uç düzeyinde personel kısıtı (bulgu 7).
+O dal birleştikten sonra yapılacaklar: `tests/test_security_access.py` içindeki `FIXED_ON_OTHER_BRANCH` kümesinin boşaltılması (beklenen hata testleri bunu zorunlu kılar). Asistan uçlarına uç düzeyinde personel kısıtı (bulgu 7) ayrı PR'da (#128) ekleniyor; o PR birleşince matristeki iki uç personel olarak güncellenmeli.
 
 ### Bağımlılık taraması (14.12.2026)
 
@@ -106,6 +107,7 @@ Sürüm yükseltmesi yapılmadı; bağımlılık güncellemeleri ayrı PR'da (#1
 - `tests/test_security_access.py` uygulamadaki tüm uç noktaları otomatik toplar. Herkese açık olanlar (`/health`, `/auth/register`, `/auth/login`, Swagger/ReDoc/OpenAPI) dışındaki her uç nokta tokensız istekte 401 döndürür.
 - Müşteri tokenı personel uçlarında (`/users`, `/products`, `/stock`, `/orders`, `/customers`, `/dashboard`, `/reports`, `/categories`) 403 alır. Depo personeli yalnızca yönetici uçlarında 403 alır. Personel mağaza uçlarında (`/catalog`, `/me`) 403 alır.
 - Rol kısıtı olmayan korumalı uç yalnızca profil uçlarıdır (`/auth/me`, `/auth/me/password`). Yeni bir uç rol belirtmeden eklenirse test kırılır.
+  - *Not (14.12.2026):* 22.11.2026'dan sonra eklenen asistan uçları (`/assistant/query`, `/assistant/confirm`, `/assistant/validate`) da rol kısıtı olmadan eklendi; bkz. bulgu 1 ve 7.
 - IDOR: müşteri başka müşterinin siparişini `/me/orders/{id}` ile göremez, iptal edemez ve listede bulamaz (404). Sorgular oturumdaki müşteriyle sınırlanır.
 - Müşteri kartına bağlanma: yöneticinin uygulamada açtığı bir kartın e-postasıyla kayıt olan kişi, davet kodu girmeden karta bağlanamaz ve kartın siparişlerini göremez (aşağıda A04). Hesaba bağlı bir kartın e-postasıyla yeni kayıt 409 döner; kart önceki sahibinden alınamaz (`tests/test_auth.py`, `tests/test_customers.py`).
 - Sonuç: **Uygun**.
