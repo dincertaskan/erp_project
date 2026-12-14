@@ -6,7 +6,7 @@ import pytest
 
 from app.core import clock
 from app.core.errors import ForbiddenError
-from app.models import UserRole
+from app.models import StockMovement, StockMovementType, UserRole
 from app.schemas.report import SalesGroupBy
 from app.services.assistant_service import AssistantService, route_intent
 from tests.conftest import auth_headers
@@ -41,7 +41,7 @@ class _DummyStockService:
     def critical(self, page, *, category_ids):
         return _FakePage(total=2)
 
-    def movements(self, page):
+    def movements(self, filters, page):
         return _FakePage(total=6)
 
 
@@ -394,3 +394,40 @@ def test_summary_numbers_use_turkish_thousands_separator():
 
     assert stock == "Stok özeti: 32.959 aktif ürün, 1.250 kritik ürün, bugün 1.004 hareket."
     assert movements == "Toplam 12.500 stok hareketi listelendi."
+
+
+def _add_movement(db, product, user, movement_type, quantity, hours_ago):
+    movement = StockMovement(
+        product_id=product.id,
+        user_id=user.id,
+        movement_type=movement_type,
+        quantity=quantity,
+        previous_stock=10,
+        new_stock=10,
+        created_at=datetime.now(UTC) - timedelta(hours=hours_ago),
+    )
+    db.add(movement)
+    db.flush()
+    return movement
+
+
+@pytest.mark.parametrize("role", ["admin", "warehouse"])
+def test_query_endpoint_lists_recent_stock_movements(client, db, request, make_product, admin, role):
+    # Sahte servis yok: asistan gerçek StockService ve veritabanı ile çalışır.
+    user = request.getfixturevalue(role)
+    product = make_product()
+    oldest = _add_movement(db, product, admin, StockMovementType.IN, 5, hours_ago=48)
+    newest = _add_movement(db, product, admin, StockMovementType.OUT, 1, hours_ago=1)
+    middle = _add_movement(db, product, admin, StockMovementType.IN, 3, hours_ago=5)
+
+    res = client.post("/assistant/query", json={"query": "Son stok hareketlerini getir"}, headers=auth_headers(user))
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["tool"] == "stock_movements"
+    assert body["data"]["total"] == 3
+    assert [item["id"] for item in body["data"]["items"]] == [newest.id, middle.id, oldest.id]
+    assert body["message"] == "Toplam 3 stok hareketi listelendi."
+    # Stok hareketleri ekranıyla aynı sırayı verir (en yeni önce).
+    listed = client.get("/stock/movements", headers=auth_headers(user)).json()
+    assert [item["id"] for item in listed["items"]] == [item["id"] for item in body["data"]["items"]]
