@@ -2,6 +2,7 @@ import math
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -78,7 +79,7 @@ class RecommendationService:
             self.db.scalars(
                 select(Forecast)
                 .where(Forecast.category_id == category_id, Forecast.forecast_week >= current_week)
-                .distinct(Forecast.forecast_week)
+                .ext(distinct_on(Forecast.forecast_week))
                 .order_by(
                     Forecast.forecast_week.asc(),
                     Forecast.horizon.asc(),
