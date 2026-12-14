@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.models import Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
+from app.models import AuditEvent, Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
 from app.repositories.stock_repository import critical_threshold as stock_critical_threshold
 from app.schemas.catalog import critical_threshold
 from app.schemas.recommendation import (
@@ -17,11 +17,14 @@ from app.schemas.recommendation import (
     RecommendationGenerateResponse,
     RecommendationOut,
 )
+from app.services import audit
 from app.services.notifications import notify_recommendation_pending
 from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 
 # Öneri üretimini seri hale getiren işlem düzeyi danışma kilidinin anahtarı (PBI-46).
 GENERATE_LOCK_KEY = 46_001
+# Denetim günlüğündeki kayıt türü (audit_logs.entity_type).
+ENTITY = "recommendation"
 
 
 def _critical_quantile(holding_cost: float, shortage_cost: float) -> float:
@@ -119,6 +122,7 @@ class RecommendationService:
     def generate(
         self,
         *,
+        actor: User | None = None,
         category_id: int | None = None,
         horizon_weeks: int = 2,
         holding_cost: float = 1.0,
@@ -210,6 +214,15 @@ class RecommendationService:
             first_recommendation_id=min((r.id for r in new_recs), default=None),
             link="/stock/recommendations",
         )
+        audit.record(
+            self.db,
+            AuditEvent.RECOMMENDATIONS_GENERATED,
+            actor=actor,
+            entity_type=ENTITY,
+            entity_id=None,
+            entity_label="Stok önerileri",
+            new={"created": len(new_recs), "skipped": skipped, "category_id": category_id},
+        )
         self.db.commit()
         return RecommendationGenerateResponse(created=len(new_recs), skipped=skipped)
 
@@ -234,6 +247,7 @@ class RecommendationService:
                 code="RECOMMENDATION_ALREADY_DECIDED",
             )
 
+        old_quantity = rec.recommended_quantity
         now = datetime.now(UTC)
         rec.decided_by_id = actor.id
         rec.decided_at = now
@@ -242,6 +256,8 @@ class RecommendationService:
         drafts_created = 0
         draft_codes: list[str] = []
         skipped: list[dict] = []
+        order_qty: int | None = None
+        order_id: int | None = None
 
         if payload.action == "reject":
             rec.status = RecommendationStatus.REJECTED.value
@@ -267,9 +283,26 @@ class RecommendationService:
                 note=payload.note or f"Öneri #{rec.id} onayından oluşturuldu",
             )
             drafts_created = len(draft_res.orders)
+            order_id = draft_res.orders[0].id if draft_res.orders else None
             draft_codes = [d.code for d in draft_res.orders if getattr(d, "code", None)]
             skipped = [s.model_dump() if hasattr(s, "model_dump") else dict(s) for s in draft_res.skipped]
 
+        audit.record(
+            self.db,
+            AuditEvent.RECOMMENDATION_DECIDED,
+            actor=actor,
+            entity_type=ENTITY,
+            entity_id=rec.id,
+            entity_label=rec.product.sku if rec.product else None,
+            old={"status": RecommendationStatus.PENDING.value, "order_quantity": old_quantity},
+            new={
+                "action": payload.action,
+                "status": rec.status,
+                "order_quantity": order_qty,
+                "purchase_order_id": order_id,
+                "purchase_order_code": draft_codes[0] if draft_codes else None,
+            },
+        )
         self.db.commit()
         self.db.refresh(rec)
 

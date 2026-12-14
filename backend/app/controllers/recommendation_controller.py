@@ -44,11 +44,12 @@ def get_recommendation_metrics(
 @router.post("/generate", response_model=RecommendationGenerateResponse, status_code=201)
 def generate_recommendations(
     payload: RecommendationGenerateRequest | None = None,
-    _: User = Depends(admin_only),
+    actor: User = Depends(admin_only),
     db: Session = Depends(get_db),
 ):
     body = payload or RecommendationGenerateRequest()
     return RecommendationService(db).generate(
+        actor=actor,
         category_id=body.category_id,
         horizon_weeks=body.horizon_weeks,
         holding_cost=body.holding_cost,

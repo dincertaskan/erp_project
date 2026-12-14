@@ -7,7 +7,18 @@ from sqlalchemy import event, func, select
 
 from app.core import clock
 from app.core.errors import UnprocessableError
-from app.models import Category, Forecast, Notification, Product, PurchaseOrderLine, StockRecommendation, Supplier, User
+from app.models import (
+    AuditEvent,
+    AuditLog,
+    Category,
+    Forecast,
+    Notification,
+    Product,
+    PurchaseOrderLine,
+    StockRecommendation,
+    Supplier,
+    User,
+)
 from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services.recommendation_service import RecommendationService
 from tests.conftest import auth_headers
@@ -302,3 +313,50 @@ def test_list_reads_each_category_forecast_band_once(db, make_product, make_cate
 
     assert len(result["items"]) == 3
     assert sum("FROM forecasts" in s for s in statements) == 1
+
+
+def _audit_logs(db, event: AuditEvent) -> list[AuditLog]:
+    return db.scalars(select(AuditLog).where(AuditLog.event_type == event).order_by(AuditLog.id)).all()
+
+
+def test_generate_is_audited_with_counts(client, db, admin, make_product):
+    product = make_product(stock=1, min_stock=10)
+    headers = auth_headers(admin)
+
+    client.post("/stock/recommendations/generate", json={"category_id": product.category_id}, headers=headers)
+    client.post("/stock/recommendations/generate", json={"category_id": product.category_id}, headers=headers)
+
+    first, second = _audit_logs(db, AuditEvent.RECOMMENDATIONS_GENERATED)
+    assert first.actor_id == admin.id
+    assert first.entity_type == "recommendation"
+    assert first.new_value == {"created": 1, "skipped": 0, "category_id": product.category_id}
+    assert second.new_value == {"created": 0, "skipped": 1, "category_id": product.category_id}
+
+
+@pytest.mark.parametrize(
+    ("payload", "status", "quantity", "drafts"),
+    [
+        ({"action": "approve"}, "approved", 15, 1),
+        ({"action": "adjust", "quantity": 20}, "adjusted", 20, 1),
+        ({"action": "reject"}, "rejected", None, 0),
+    ],
+)
+def test_decision_is_audited(client, db, admin, make_product, payload, status, quantity, drafts):
+    rec = _pending_recommendation(db, make_product)
+
+    res = client.post(f"/stock/recommendations/{rec.id}/decide", json=payload, headers=auth_headers(admin))
+
+    assert res.status_code == 200
+    (log,) = _audit_logs(db, AuditEvent.RECOMMENDATION_DECIDED)
+    assert log.actor_id == admin.id
+    assert (log.entity_type, log.entity_id) == ("recommendation", rec.id)
+    assert log.entity_label == db.get(Product, rec.product_id).sku
+    assert log.old_value == {"status": "pending", "order_quantity": 15}
+    order_id = db.scalar(
+        select(PurchaseOrderLine.purchase_order_id).where(PurchaseOrderLine.product_id == rec.product_id)
+    )
+    assert log.new_value["action"] == payload["action"]
+    assert log.new_value["status"] == status
+    assert log.new_value["order_quantity"] == quantity
+    assert log.new_value["purchase_order_id"] == order_id
+    assert (order_id is not None) == bool(drafts)

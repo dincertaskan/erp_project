@@ -5,11 +5,13 @@ import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { AuditLog } from '@/api/audit';
 import type { Page, User } from '@/api/types';
-import { formatCurrency, formatDate, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
 import {
   auditEventLabels,
   orderStatusLabels,
   purchaseOrderStatusLabels,
+  recommendationActionLabels,
+  recommendationStatusLabels,
   roleLabels,
   type AuditEvent,
   type OrderStatus,
@@ -53,6 +55,12 @@ const fieldLabels: Record<string, string> = {
   expected_date: 'Beklenen teslim',
   lines: 'Teslim alınan',
   quantity: 'Toplam adet',
+  created: 'Yeni öneri',
+  skipped: 'Atlanan ürün',
+  category_id: 'Kategori',
+  action: 'Karar',
+  order_quantity: 'Sipariş miktarı',
+  purchase_order_code: 'Satın alma taslağı',
 };
 
 const failureReasons: Record<string, string> = {
@@ -68,7 +76,13 @@ const entityLinks: Partial<Record<AuditLog['entity_type'], string>> = {
   purchase_order: '/purchase-orders',
 };
 
+// Kayıtta saklanan ama ekranda okunur karşılığı başka alanda gösterilen alanlar.
+const hiddenFields = new Set(['purchase_order_id']);
+
 function formatValue(row: AuditLog, key: string, value: unknown): string {
+  if (key === 'category_id' && row.entity_type === 'recommendation') {
+    return value === null || value === undefined ? 'Tümü' : `#${String(value)}`;
+  }
   if (value === null || value === undefined) return '–';
   switch (key) {
     case 'role':
@@ -82,7 +96,14 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
     case 'order_date':
     case 'expected_date':
       return formatDate(value as string);
+    case 'created':
+    case 'skipped':
+    case 'order_quantity':
+      return formatNumber(Number(value));
+    case 'action':
+      return recommendationActionLabels[String(value)] ?? String(value);
     case 'status':
+      if (row.entity_type === 'recommendation') return recommendationStatusLabels[String(value)] ?? String(value);
       return row.entity_type === 'purchase_order'
         ? (purchaseOrderStatusLabels[value as PurchaseOrderStatus] ?? String(value))
         : (orderStatusLabels[value as OrderStatus] ?? String(value));
@@ -99,7 +120,9 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
 
 /** Eski ve yeni değerleri alan alan gösterir: "Rol: Müşteri → Depo Personeli" */
 function Change({ row }: { row: AuditLog }) {
-  const keys = [...new Set([...Object.keys(row.old_value ?? {}), ...Object.keys(row.new_value ?? {})])];
+  const keys = [...new Set([...Object.keys(row.old_value ?? {}), ...Object.keys(row.new_value ?? {})])].filter(
+    (key) => !hiddenFields.has(key),
+  );
   if (keys.length === 0) return <>–</>;
   return (
     <Space direction="vertical" size={0}>

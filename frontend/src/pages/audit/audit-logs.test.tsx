@@ -128,6 +128,49 @@ describe('AuditLogsPage', () => {
     expect(typeof lastParams()?.to).toBe('string');
   });
 
+  it('shows stock recommendation runs and decisions with readable values', async () => {
+    mockGet([
+      {
+        ...base,
+        id: 10,
+        created_at: '2026-12-14T10:01:00Z',
+        event_type: 'recommendation_decided',
+        entity_type: 'recommendation',
+        entity_id: 41,
+        entity_label: 'ELK-0001',
+        old_value: { status: 'pending', order_quantity: 15 },
+        new_value: {
+          action: 'adjust',
+          status: 'adjusted',
+          order_quantity: 20,
+          purchase_order_id: 12,
+          purchase_order_code: 'SAT-2026-000012',
+        },
+      },
+      {
+        ...base,
+        id: 9,
+        created_at: '2026-12-14T10:00:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { created: 1250, skipped: 3, category_id: null },
+      },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('Öneri Kararı')).toBeInTheDocument();
+    expect(screen.getByText('Öneri Üretimi')).toBeInTheDocument();
+    expect(screen.getByText('Karar: Düzelt')).toBeInTheDocument();
+    expect(screen.getByText('Durum: Beklemede → Düzeltildi')).toBeInTheDocument();
+    expect(screen.getByText('Sipariş miktarı: 15 → 20')).toBeInTheDocument();
+    expect(screen.getByText('Satın alma taslağı: SAT-2026-000012')).toBeInTheDocument();
+    expect(screen.getByText('Yeni öneri: 1.250')).toBeInTheDocument();
+    expect(screen.getByText('Atlanan ürün: 3')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: Tümü')).toBeInTheDocument();
+    expect(screen.queryByText(/purchase_order_id/)).not.toBeInTheDocument();
+  });
+
   it('shows purchase order receipts and sends with readable values', async () => {
     mockGet([
       {
