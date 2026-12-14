@@ -281,3 +281,24 @@ def test_generate_endpoint_reports_created_and_skipped(client, db, admin, make_p
     assert first.status_code == 201
     assert first.json() == {"created": 1, "skipped": 0}
     assert second.json() == {"created": 0, "skipped": 1}
+
+
+def test_list_reads_each_category_forecast_band_once(db, make_product, make_category):
+    category = make_category()
+    for _ in range(3):
+        make_product(category, stock=1, min_stock=10)
+    RecommendationService(db).generate()
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        result = RecommendationService(db).list_recommendations()
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert len(result["items"]) == 3
+    assert sum("FROM forecasts" in s for s in statements) == 1

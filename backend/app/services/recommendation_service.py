@@ -34,10 +34,17 @@ def _critical_quantile(holding_cost: float, shortage_cost: float) -> float:
 class RecommendationService:
     def __init__(self, db: Session):
         self.db = db
+        # Aynı kategorideki öneriler aynı tahmin bandını gösterir; liste her kategori için bir kez okur.
+        self._bands: dict[int, list[ForecastBandPoint]] = {}
 
     def _forecast_band_for_category(self, category_id: int | None) -> list[ForecastBandPoint]:
         if category_id is None:
             return []
+        if category_id not in self._bands:
+            self._bands[category_id] = self._read_forecast_band(category_id)
+        return self._bands[category_id]
+
+    def _read_forecast_band(self, category_id: int) -> list[ForecastBandPoint]:
         rows = self.db.scalars(
             select(Forecast).where(Forecast.category_id == category_id).order_by(Forecast.forecast_week.asc()).limit(8)
         ).all()
