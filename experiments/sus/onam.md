@@ -9,8 +9,10 @@ Bu çalışma, YM 491 dersi kapsamında geliştirilen "Akıllı ERP" web uygulam
 - Sonuçlar yalnızca toplu olarak, ders raporunda ve sunumunda kullanılır.
 - Katılım gönüllüdür. İstediğiniz an gerekçe göstermeden çalışmayı bırakabilirsiniz; bu durumda verileriniz kullanılmaz.
 
-İletişim (ad, e-posta): ______________________
+İletişim: Elanur Demir, e-posta: ______________________
 
 Yukarıdaki bilgileri okudum ve çalışmaya katılmayı kabul ediyorum.
+
+18 yaşını doldurmuş olduğumu beyan ederim.
 
 Katılımcı kodu: ______ Tarih: ______ Onay: ☐ Evet
