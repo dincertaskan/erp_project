@@ -12,6 +12,7 @@ from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
 from app.schemas.report import SalesGroupBy
+from app.schemas.stock import MovementFilters
 from app.services.forecast_service import ForecastService
 from app.services.report_service import ReportService
 from app.services.stock_service import StockService
@@ -238,7 +239,7 @@ class AssistantService:
             return self.stock.critical(page, category_ids=params.get("category_ids", [])).model_dump()
 
         if tool_name == "stock_movements":
-            return self.stock.movements(page).model_dump()
+            return self.stock.movements(MovementFilters(), page).model_dump()
 
         if tool_name == "forecasts":
             today = clock.now().date()
