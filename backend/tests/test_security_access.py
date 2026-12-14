@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute, iter_route_contexts
 
 from app.core.config import settings
 from app.main import app
-from app.models import Order, OrderStatus, UserRole
+from app.models import Customer, Notification, NotificationType, Order, OrderStatus, User, UserRole
 from tests.conftest import auth_headers
 
 PUBLIC_ROUTES = {("GET", "/health"), ("POST", "/auth/register"), ("POST", "/auth/login")}
@@ -252,3 +252,236 @@ def test_customer_cannot_read_another_customers_order(client, make_user, custome
 
     assert detail.status_code == 404
     assert listed.json()["total"] == 0
+
+
+# --- Rol başına beklenen erişim matrisi (dönem sonu güvenlik kontrolü) ---
+#
+# Her uç nokta burada açıkça listelenir: yeni bir uç eklenip matrise yazılmazsa ya da bağımlılığındaki rol kısıtı
+# matristen farklıysa test kırılır. Beklenen kodlar: anonim 401 (herkese açıklar hariç), izinli olmayan rol 403,
+# izinli rol 401/403 dışında bir kod (gövdesiz istekte 404/422 de olabilir; önemli olan yetki katmanını geçmesi).
+
+PUBLIC = "public"
+ANY = "any"  # giriş yapmış her kullanıcı; rol denetimi (varsa) serviste yapılır
+ADMIN = frozenset({UserRole.ADMIN})
+STAFF = frozenset({UserRole.ADMIN, UserRole.WAREHOUSE})
+CUSTOMER = frozenset({UserRole.CUSTOMER})
+
+ACCESS_MATRIX: dict[tuple[str, str], object] = {
+    ("GET", "/health"): PUBLIC,
+    ("POST", "/auth/register"): PUBLIC,
+    ("POST", "/auth/login"): PUBLIC,
+    ("GET", "/auth/me"): ANY,
+    ("PATCH", "/auth/me"): ANY,
+    ("POST", "/auth/logout"): ANY,
+    ("POST", "/auth/me/password"): ANY,
+    # Asistan: uç noktada personel; satış raporu ve tahmin araçları ayrıca serviste yalnızca yönetici.
+    ("POST", "/assistant/query"): STAFF,
+    ("POST", "/assistant/confirm"): STAFF,
+    ("POST", "/assistant/validate"): ADMIN,
+    ("GET", "/users"): ADMIN,
+    ("PATCH", "/users/{user_id}/role"): ADMIN,
+    ("PATCH", "/users/{user_id}/status"): ADMIN,
+    ("GET", "/categories"): STAFF,
+    ("POST", "/categories"): ADMIN,
+    ("PUT", "/categories/{category_id}"): ADMIN,
+    ("PATCH", "/categories/{category_id}/status"): ADMIN,
+    ("GET", "/products"): STAFF,
+    ("GET", "/products/next-sku"): ADMIN,
+    ("GET", "/products/{product_id}"): STAFF,
+    ("POST", "/products"): ADMIN,
+    ("PUT", "/products/{product_id}"): ADMIN,
+    ("PATCH", "/products/{product_id}/status"): ADMIN,
+    ("GET", "/products/{product_id}/movements"): STAFF,
+    ("POST", "/stock/movements"): STAFF,
+    ("GET", "/stock/movements"): STAFF,
+    ("GET", "/stock/critical"): STAFF,
+    ("GET", "/stock/critical/count"): STAFF,
+    ("GET", "/stock/summary"): STAFF,
+    ("GET", "/stock/anomalies"): ADMIN,
+    ("GET", "/stock/anomalies/benchmark"): ADMIN,
+    ("GET", "/stock/counts"): STAFF,
+    ("POST", "/stock/counts"): STAFF,
+    ("GET", "/stock/counts/{count_id}"): STAFF,
+    ("PUT", "/stock/counts/{count_id}/lines"): STAFF,
+    ("DELETE", "/stock/counts/{count_id}/lines/{product_id}"): STAFF,
+    ("POST", "/stock/counts/{count_id}/complete"): STAFF,
+    ("POST", "/stock/counts/{count_id}/cancel"): STAFF,
+    ("GET", "/stock/recommendations"): ADMIN,
+    ("GET", "/stock/recommendations/metrics"): ADMIN,
+    ("POST", "/stock/recommendations/generate"): ADMIN,
+    ("POST", "/stock/recommendations/{recommendation_id}/decide"): ADMIN,
+    ("GET", "/suppliers"): STAFF,
+    ("GET", "/suppliers/{supplier_id}"): STAFF,
+    ("POST", "/suppliers"): ADMIN,
+    ("PUT", "/suppliers/{supplier_id}"): ADMIN,
+    ("PATCH", "/suppliers/{supplier_id}/status"): ADMIN,
+    # Satın alma: depo görür ve teslim alır; oluşturma, düzenleme, gönderme ve iptal yöneticinindir.
+    ("GET", "/purchase-orders"): STAFF,
+    ("POST", "/purchase-orders"): ADMIN,
+    ("POST", "/purchase-orders/drafts"): ADMIN,
+    ("GET", "/purchase-orders/{order_id}"): STAFF,
+    ("PUT", "/purchase-orders/{order_id}"): ADMIN,
+    ("POST", "/purchase-orders/{order_id}/send"): ADMIN,
+    ("POST", "/purchase-orders/{order_id}/receive"): STAFF,
+    ("POST", "/purchase-orders/{order_id}/cancel"): ADMIN,
+    ("GET", "/customers"): ADMIN,
+    ("GET", "/customers/cities"): ADMIN,
+    ("POST", "/customers"): ADMIN,
+    ("GET", "/customers/{customer_id}"): ADMIN,
+    ("PUT", "/customers/{customer_id}"): ADMIN,
+    ("PATCH", "/customers/{customer_id}/status"): ADMIN,
+    ("POST", "/customers/{customer_id}/invite"): ADMIN,
+    ("GET", "/customers/{customer_id}/orders"): ADMIN,
+    ("GET", "/orders"): STAFF,
+    ("POST", "/orders"): ADMIN,
+    ("POST", "/orders/pick-list"): STAFF,
+    ("POST", "/orders/bulk-ship"): STAFF,
+    ("GET", "/orders/{order_id}"): STAFF,
+    ("POST", "/orders/{order_id}/approve"): ADMIN,
+    ("POST", "/orders/{order_id}/ship"): STAFF,
+    ("PUT", "/orders/{order_id}/shipment"): STAFF,
+    ("POST", "/orders/{order_id}/complete"): ADMIN,
+    ("POST", "/orders/{order_id}/cancel"): ADMIN,
+    ("GET", "/dashboard/summary"): ADMIN,
+    ("GET", "/dashboard/sales-trend"): ADMIN,
+    ("GET", "/dashboard/top-products"): ADMIN,
+    ("GET", "/catalog/categories"): CUSTOMER,
+    ("GET", "/catalog/products"): CUSTOMER,
+    ("GET", "/catalog/products/{product_id}"): CUSTOMER,
+    ("GET", "/catalog/products/{product_id}/also-bought"): CUSTOMER,
+    ("POST", "/catalog/products/{product_id}/demand"): CUSTOMER,
+    ("DELETE", "/catalog/products/{product_id}/demand"): CUSTOMER,
+    ("POST", "/me/cart/validate"): CUSTOMER,
+    ("POST", "/me/orders"): CUSTOMER,
+    ("GET", "/me/orders"): CUSTOMER,
+    ("GET", "/me/orders/{order_id}"): CUSTOMER,
+    ("POST", "/me/orders/{order_id}/cancel"): CUSTOMER,
+    ("GET", "/me/demand-requests"): CUSTOMER,
+    ("POST", "/me/demand-requests/seen"): CUSTOMER,
+    ("GET", "/reports/sales"): ADMIN,
+    ("GET", "/reports/stock"): ADMIN,
+    ("GET", "/reports/orders"): ADMIN,
+    ("GET", "/audit-logs"): ADMIN,
+    # Bildirimler: personel; her kullanıcı yalnızca kendi bildirimlerini görür (aşağıdaki IDOR testleri).
+    ("GET", "/notifications"): STAFF,
+    ("GET", "/notifications/unread-count"): STAFF,
+    ("POST", "/notifications/read-all"): STAFF,
+    ("POST", "/notifications/{notification_id}/read"): STAFF,
+    ("GET", "/forecasts"): ADMIN,
+    ("POST", "/forecasts/run"): ADMIN,
+}
+
+
+def _matrix_params(keys):
+    return [pytest.param(*key, id=f"{key[0]} {key[1]}") for key in keys]
+
+
+def _route_roles_by_template() -> dict[tuple[str, str], frozenset[UserRole] | None]:
+    roles = {}
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        if not isinstance(route, APIRoute):
+            continue
+        for method in context.methods - {"HEAD"}:
+            roles[(method, context.path)] = _allowed_roles(route)
+    return roles
+
+
+ROUTE_ROLES = _route_roles_by_template()
+
+
+def test_access_matrix_lists_every_route():
+    assert set(ROUTE_ROLES) == set(ACCESS_MATRIX)
+
+
+@pytest.mark.parametrize(("method", "path"), _matrix_params(sorted(ACCESS_MATRIX)))
+def test_route_dependencies_match_the_access_matrix(method, path):
+    expected = ACCESS_MATRIX[(method, path)]
+    actual = ROUTE_ROLES[(method, path)]
+
+    assert actual == (None if expected in (PUBLIC, ANY) else expected)
+
+
+@pytest.fixture
+def role_users(db):
+    """Matris testi için her rolden bir kullanıcı. Tokenla giriş yapıldığından şifre özeti gerekmez (bcrypt yavaş)."""
+    users = {}
+    for role in UserRole:
+        user = User(
+            full_name=f"Matris {role.value}", email=f"matrix-{role.value}@example.com", password_hash="-", role=role
+        )
+        db.add(user)
+        db.flush()
+        if role == UserRole.CUSTOMER:
+            db.add(Customer(user_id=user.id, full_name=user.full_name, email=user.email))
+            db.flush()
+        users[role] = user
+    return users
+
+
+MATRIX_PROTECTED = sorted(key for key, expected in ACCESS_MATRIX.items() if expected != PUBLIC)
+
+
+@pytest.mark.parametrize(("method", "path"), _matrix_params(MATRIX_PROTECTED))
+def test_each_role_gets_the_expected_status(client, role_users, method, path):
+    expected = ACCESS_MATRIX[(method, path)]
+    url = re.sub(r"\{[^}]+\}", "1", path)
+
+    assert client.request(method, url).status_code == 401
+    for role in (UserRole.CUSTOMER, UserRole.WAREHOUSE, UserRole.ADMIN):
+        status = client.request(method, url, headers=auth_headers(role_users[role])).status_code
+        if expected == ANY or role in expected:
+            assert status not in (401, 403), f"{role.value}: {status}"
+        else:
+            assert status == 403, f"{role.value}: {status}"
+
+
+# --- Asistan: araç düzeyindeki rol denetimi servistedir ---
+
+
+@pytest.mark.parametrize(
+    ("role", "query", "status"),
+    [
+        (UserRole.CUSTOMER, "Kritik stok nedir?", 403),
+        (UserRole.WAREHOUSE, "Kritik stok nedir?", 200),
+        (UserRole.WAREHOUSE, "Son 30 gunun satis raporu nedir?", 403),
+        (UserRole.WAREHOUSE, "Tahminleri listele", 403),
+        (UserRole.ADMIN, "Tahminleri listele", 200),
+    ],
+)
+def test_assistant_read_tools_follow_the_role_rules(client, role_users, role, query, status):
+    response = client.post("/assistant/query", headers=auth_headers(role_users[role]), json={"query": query})
+
+    assert response.status_code == status
+
+
+def test_customer_cannot_confirm_assistant_actions(client, role_users):
+    response = client.post(
+        "/assistant/confirm",
+        headers=auth_headers(role_users[UserRole.CUSTOMER]),
+        json={"tool": "create_purchase_draft", "query": "taslak oluştur"},
+    )
+
+    assert response.status_code == 403
+
+
+# --- IDOR: bildirimler yalnızca sahibine ---
+
+
+def test_notification_list_and_count_show_only_own_notifications(client, db, role_users):
+    admin, warehouse = role_users[UserRole.ADMIN], role_users[UserRole.WAREHOUSE]
+    db.add(
+        Notification(
+            user_id=warehouse.id, type=NotificationType.CRITICAL_STOCK, title="Depo", entity_type="product", entity_id=1
+        )
+    )
+    db.flush()
+
+    listed = client.get("/notifications", headers=auth_headers(admin))
+    count = client.get("/notifications/unread-count", headers=auth_headers(admin))
+    read_all = client.post("/notifications/read-all", headers=auth_headers(admin))
+
+    assert listed.json()["total"] == 0
+    assert count.json() == {"count": 0}
+    assert read_all.json() == {"count": 0}
+    assert client.get("/notifications/unread-count", headers=auth_headers(warehouse)).json() == {"count": 1}
