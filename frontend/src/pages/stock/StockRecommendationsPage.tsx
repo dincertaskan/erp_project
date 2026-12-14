@@ -16,9 +16,20 @@ const STATUS_MAP: Record<string, { label: string; color: string }> = {
   adjusted: { label: 'Düzeltildi', color: 'blue' },
   rejected: { label: 'Reddedildi', color: 'red' },
 };
-function generateMessage({ created, skipped }: GenerateResponse): string {
+const SKIP_REASONS: [keyof GenerateResponse, string][] = [
+  ['skipped_pending', 'bekleyen önerisi var'],
+  ['skipped_open_order', 'açık satın alma siparişi var'],
+  ['skipped_recently_rejected', 'önerisi son 7 günde reddedildi'],
+];
+function generateMessage(result: GenerateResponse): string {
+  const { created, skipped } = result;
   const head = created > 0 ? `${formatNumber(created)} yeni öneri oluşturuldu` : 'Yeni öneri oluşturulmadı';
-  if (skipped > 0) return `${head}; bekleyen önerisi olan ${formatNumber(skipped)} ürün atlandı.`;
+  if (skipped > 0) {
+    const reasons = SKIP_REASONS.filter(([key]) => result[key] > 0)
+      .map(([key, label]) => `${label}: ${formatNumber(result[key])}`)
+      .join(', ');
+    return `${head}; ${formatNumber(skipped)} ürün atlandı (${reasons}).`;
+  }
   return created > 0 ? `${head}.` : `${head}: stoğu kritik eşiğin altında olan ürün yok.`;
 }
 export function StockRecommendationsPage() {

@@ -36,10 +36,17 @@ export interface RecommendationsListResponse {
   items: StockRecommendationItem[];
   metrics: AcceptanceMetrics;
 }
-/** Üretim yalnızca stoğu kritik eşiğin altındaki ürünlere öneri yazar; bekleyen önerisi olan ürün atlanır. */
+/**
+ * Üretim yalnızca stoğu kritik eşiğin altındaki ürünlere öneri yazar. Bekleyen önerisi olan, açık satın alma
+ * siparişinde (taslak, sipariş verildi, kısmen teslim alındı) bulunan ya da önerisi son 7 günde reddedilen ürün
+ * atlanır; her ürün tek sebeple sayılır ve skipped bunların toplamıdır.
+ */
 export interface GenerateResponse {
   created: number;
   skipped: number;
+  skipped_pending: number;
+  skipped_open_order: number;
+  skipped_recently_rejected: number;
 }
 export interface DecisionResponse {
   recommendation: StockRecommendationItem;

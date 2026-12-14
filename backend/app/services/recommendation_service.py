@@ -1,12 +1,23 @@
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
-from app.models import AuditEvent, Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
+from app.models import (
+    AuditEvent,
+    Category,
+    Forecast,
+    Product,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseOrderStatus,
+    RecommendationStatus,
+    StockRecommendation,
+    User,
+)
 from app.repositories.stock_repository import critical_threshold as stock_critical_threshold
 from app.schemas.catalog import critical_threshold
 from app.schemas.recommendation import (
@@ -25,6 +36,15 @@ from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 GENERATE_LOCK_KEY = 46_001
 # Denetim günlüğündeki kayıt türü (audit_logs.entity_type).
 ENTITY = "recommendation"
+# Reddedilen öneri bu kadar gün içinde aynı ürün için yeniden üretilmez (yönetici kararına saygı; sonra yeniden
+# değerlendirilir). Süre karar zamanından (decided_at) sayılır.
+REJECTION_COOLDOWN_DAYS = 7
+# Bu durumdaki satın alma siparişlerinde satırı olan ürün zaten tedarik sürecindedir; öneri üretilmez.
+OPEN_ORDER_STATUSES = (
+    PurchaseOrderStatus.DRAFT,
+    PurchaseOrderStatus.ORDERED,
+    PurchaseOrderStatus.PARTIALLY_RECEIVED,
+)
 
 
 def _critical_quantile(holding_cost: float, shortage_cost: float) -> float:
@@ -133,8 +153,11 @@ class RecommendationService:
         Öneri yalnızca stoğu kritik eşiğin altındaki aktif ürünlere üretilir (stok < eşik; kritik stok
         sayfasıyla aynı kural, eşik dinamik yeniden sipariş noktası ayarına uyar). Eşik tedarik süresindeki
         talebi karşılayacak stoktur; stok altına inmişse yeni mal gelene kadar stoksuz kalma riski vardır.
-        Bekleyen önerisi olan ürün atlanır. Eşzamanlı iki üretim işlem düzeyinde danışma kilidiyle sıraya
-        girer; ikincisi ilkinin yazdığı bekleyen önerileri görür ve aynı ürüne ikinci öneri yazmaz.
+        Şu ürünler atlanır ve her biri tek sebeple sayılır (bu sırayla): bekleyen önerisi olanlar
+        (skipped_pending), taslak / sipariş verildi / kısmen teslim alındı durumundaki bir satın alma siparişinde
+        satırı olanlar (skipped_open_order) ve önerisi son REJECTION_COOLDOWN_DAYS (7) gün içinde reddedilenler
+        (skipped_recently_rejected); skipped bunların toplamıdır. Eşzamanlı iki üretim işlem düzeyinde danışma
+        kilidiyle sıraya girer; ikincisi ilkinin yazdığı bekleyen önerileri görür ve aynı ürüne ikinci öneri yazmaz.
         """
         q_star = _critical_quantile(holding_cost, shortage_cost)
         self.db.execute(select(func.pg_advisory_xact_lock(GENERATE_LOCK_KEY)))
@@ -147,22 +170,17 @@ class RecommendationService:
         if category_id is not None:
             stmt = stmt.where(Product.category_id == category_id)
         products = self.db.scalars(stmt).all()
-        pending = set(
-            self.db.scalars(
-                select(StockRecommendation.product_id).where(
-                    StockRecommendation.status == RecommendationStatus.PENDING.value
-                )
-            )
-        )
+        skip_reason = self._skip_reasons([p.id for p in products])
+        skipped = {"skipped_pending": 0, "skipped_open_order": 0, "skipped_recently_rejected": 0}
 
         target_week = clock.now().date()
         forecasts_by_category: dict[int, list[Forecast]] = {}
         new_recs: list[StockRecommendation] = []
-        skipped = 0
 
         for prod in products:
-            if prod.id in pending:
-                skipped += 1
+            reason_key = skip_reason.get(prod.id)
+            if reason_key is not None:
+                skipped[reason_key] += 1
                 continue
             if prod.category_id not in forecasts_by_category:
                 forecasts_by_category[prod.category_id] = list(
@@ -221,10 +239,49 @@ class RecommendationService:
             entity_type=ENTITY,
             entity_id=None,
             entity_label="Stok önerileri",
-            new={"created": len(new_recs), "skipped": skipped, "category_id": category_id},
+            new={
+                "created": len(new_recs),
+                "skipped": sum(skipped.values()),
+                **skipped,
+                "category_id": category_id,
+            },
         )
         self.db.commit()
-        return RecommendationGenerateResponse(created=len(new_recs), skipped=skipped)
+        return RecommendationGenerateResponse(created=len(new_recs), skipped=sum(skipped.values()), **skipped)
+
+    def _skip_reasons(self, product_ids: list[int]) -> dict[int, str]:
+        """Atlanacak ürün -> sebep (yanıttaki sayaç adı). Bir ürün birden çok sebebe uyarsa ilk sebep kullanılır."""
+        if not product_ids:
+            return {}
+        cutoff = datetime.now(UTC) - timedelta(days=REJECTION_COOLDOWN_DAYS)
+        rec_product = StockRecommendation.product_id
+        checks = [
+            (
+                "skipped_pending",
+                select(rec_product).where(
+                    rec_product.in_(product_ids), StockRecommendation.status == RecommendationStatus.PENDING.value
+                ),
+            ),
+            (
+                "skipped_open_order",
+                select(PurchaseOrderLine.product_id)
+                .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderLine.purchase_order_id)
+                .where(PurchaseOrderLine.product_id.in_(product_ids), PurchaseOrder.status.in_(OPEN_ORDER_STATUSES)),
+            ),
+            (
+                "skipped_recently_rejected",
+                select(rec_product).where(
+                    rec_product.in_(product_ids),
+                    StockRecommendation.status == RecommendationStatus.REJECTED.value,
+                    StockRecommendation.decided_at >= cutoff,
+                ),
+            ),
+        ]
+        reasons: dict[int, str] = {}
+        for key, query in checks:
+            for product_id in self.db.scalars(query):
+                reasons.setdefault(product_id, key)
+        return reasons
 
     def decide(
         self,

@@ -154,7 +154,14 @@ describe('AuditLogsPage', () => {
         event_type: 'recommendations_generated',
         entity_type: 'recommendation',
         entity_label: 'Stok önerileri',
-        new_value: { created: 1250, skipped: 3, category_id: null },
+        new_value: {
+          created: 1250,
+          skipped: 3,
+          skipped_pending: 1,
+          skipped_open_order: 2,
+          skipped_recently_rejected: 0,
+          category_id: null,
+        },
       },
     ]);
     renderPage();
@@ -167,6 +174,7 @@ describe('AuditLogsPage', () => {
     expect(screen.getByText('Satın alma taslağı: SAT-2026-000012')).toBeInTheDocument();
     expect(screen.getByText('Yeni öneri: 1.250')).toBeInTheDocument();
     expect(screen.getByText('Atlanan ürün: 3')).toBeInTheDocument();
+    expect(screen.getByText('Açık satın alma siparişi olan: 2')).toBeInTheDocument();
     expect(screen.getByText('Kategori: Tümü')).toBeInTheDocument();
     expect(screen.queryByText(/purchase_order_id/)).not.toBeInTheDocument();
   });

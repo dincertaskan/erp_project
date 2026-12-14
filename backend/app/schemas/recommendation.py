@@ -11,8 +11,14 @@ class RecommendationGenerateRequest(BaseModel):
 
 
 class RecommendationGenerateResponse(BaseModel):
+    """skipped toplam atlanan ürün sayısıdır; her ürün tek sebeple sayılır (sıra: bekleyen öneri, açık satın alma
+    siparişi, yakında reddedilmiş öneri)."""
+
     created: int
     skipped: int
+    skipped_pending: int = 0
+    skipped_open_order: int = 0
+    skipped_recently_rejected: int = 0
 
 
 class RecommendationDecisionRequest(BaseModel):

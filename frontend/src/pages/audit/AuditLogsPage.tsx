@@ -57,6 +57,9 @@ const fieldLabels: Record<string, string> = {
   quantity: 'Toplam adet',
   created: 'Yeni öneri',
   skipped: 'Atlanan ürün',
+  skipped_pending: 'Bekleyen önerisi olan',
+  skipped_open_order: 'Açık satın alma siparişi olan',
+  skipped_recently_rejected: 'Son 7 günde reddedilen',
   category_id: 'Kategori',
   action: 'Karar',
   order_quantity: 'Sipariş miktarı',
@@ -101,6 +104,9 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
       return formatDate(value as string);
     case 'created':
     case 'skipped':
+    case 'skipped_pending':
+    case 'skipped_open_order':
+    case 'skipped_recently_rejected':
     case 'order_quantity':
     case 'ineligible':
     case 'duplicates':

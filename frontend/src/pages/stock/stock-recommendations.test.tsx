@@ -131,11 +131,19 @@ describe('StockRecommendationsPage', () => {
       acceptance_rate: 0,
     };
     vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
-    vi.mocked(recommendationsApi.generate).mockResolvedValue({ created: 1250, skipped: 3 });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({
+      created: 1250,
+      skipped: 1003,
+      skipped_pending: 1000,
+      skipped_open_order: 0,
+      skipped_recently_rejected: 3,
+    });
     render(<StockRecommendationsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
     expect(
-      await screen.findByText('1.250 yeni öneri oluşturuldu; bekleyen önerisi olan 3 ürün atlandı.'),
+      await screen.findByText(
+        '1.250 yeni öneri oluşturuldu; 1.003 ürün atlandı (bekleyen önerisi var: 1.000, önerisi son 7 günde reddedildi: 3).',
+      ),
     ).toBeInTheDocument();
   });
 
@@ -149,7 +157,13 @@ describe('StockRecommendationsPage', () => {
       acceptance_rate: 0,
     };
     vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
-    vi.mocked(recommendationsApi.generate).mockResolvedValue({ created: 0, skipped: 0 });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({
+      created: 0,
+      skipped: 0,
+      skipped_pending: 0,
+      skipped_open_order: 0,
+      skipped_recently_rejected: 0,
+    });
     render(<StockRecommendationsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
     expect(

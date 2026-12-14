@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -14,7 +14,9 @@ from app.models import (
     Forecast,
     Notification,
     Product,
+    PurchaseOrder,
     PurchaseOrderLine,
+    PurchaseOrderStatus,
     StockRecommendation,
     Supplier,
     User,
@@ -22,7 +24,7 @@ from app.models import (
 from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services import audit
 from app.services.purchase_order_service import DraftItem, PurchaseOrderService
-from app.services.recommendation_service import RecommendationService
+from app.services.recommendation_service import REJECTION_COOLDOWN_DAYS, RecommendationService
 from tests.conftest import auth_headers
 
 
@@ -243,11 +245,12 @@ def test_generate_skips_products_with_pending_recommendation(db, make_product):
     service.generate()
     (old,) = _pending_of(db, decided.id)
     old.status = "rejected"
+    old.decided_at = datetime.now(UTC) - timedelta(days=REJECTION_COOLDOWN_DAYS + 1)
     db.commit()
 
     result = service.generate()
 
-    assert (result.created, result.skipped) == (1, 1)
+    assert (result.created, result.skipped, result.skipped_pending) == (1, 1, 1)
     assert len(_pending_of(db, pending.id)) == 1
     assert len(_pending_of(db, decided.id)) == 1
 
@@ -292,8 +295,20 @@ def test_generate_endpoint_reports_created_and_skipped(client, db, admin, make_p
     second = client.post("/stock/recommendations/generate", headers=headers)
 
     assert first.status_code == 201
-    assert first.json() == {"created": 1, "skipped": 0}
-    assert second.json() == {"created": 0, "skipped": 1}
+    assert first.json() == {
+        "created": 1,
+        "skipped": 0,
+        "skipped_pending": 0,
+        "skipped_open_order": 0,
+        "skipped_recently_rejected": 0,
+    }
+    assert second.json() == {
+        "created": 0,
+        "skipped": 1,
+        "skipped_pending": 1,
+        "skipped_open_order": 0,
+        "skipped_recently_rejected": 0,
+    }
 
 
 def test_list_reads_each_category_forecast_band_once(db, make_product, make_category):
@@ -331,8 +346,15 @@ def test_generate_is_audited_with_counts(client, db, admin, make_product):
     first, second = _audit_logs(db, AuditEvent.RECOMMENDATIONS_GENERATED)
     assert first.actor_id == admin.id
     assert first.entity_type == "recommendation"
-    assert first.new_value == {"created": 1, "skipped": 0, "category_id": product.category_id}
-    assert second.new_value == {"created": 0, "skipped": 1, "category_id": product.category_id}
+    counts = {"skipped_pending": 0, "skipped_open_order": 0, "skipped_recently_rejected": 0}
+    assert first.new_value == {"created": 1, "skipped": 0, **counts, "category_id": product.category_id}
+    assert second.new_value == {
+        "created": 0,
+        "skipped": 1,
+        **counts,
+        "skipped_pending": 1,
+        "category_id": product.category_id,
+    }
 
 
 @pytest.mark.parametrize(
@@ -394,3 +416,98 @@ def test_create_drafts_still_commits_by_default(db, admin, make_product):
     db.rollback()
 
     assert _draft_count(db, rec.product_id) == 1
+
+
+def _order_with_line(db, product: Product, status: PurchaseOrderStatus) -> PurchaseOrder:
+    supplier = Supplier(name=f"Açık Sipariş Tedarikçi {product.id}-{status.value}", is_active=True)
+    order = PurchaseOrder(
+        code=f"SAT-TEST-{product.id}-{status.value}",
+        supplier=supplier,
+        status=status,
+        lines=[PurchaseOrderLine(product_id=product.id, quantity=5, unit_cost=Decimal("1"))],
+    )
+    db.add(order)
+    db.flush()
+    return order
+
+
+@pytest.mark.parametrize(
+    ("status", "skipped"),
+    [
+        (PurchaseOrderStatus.DRAFT, True),
+        (PurchaseOrderStatus.ORDERED, True),
+        (PurchaseOrderStatus.PARTIALLY_RECEIVED, True),
+        (PurchaseOrderStatus.RECEIVED, False),
+        (PurchaseOrderStatus.CANCELLED, False),
+    ],
+)
+def test_generate_skips_products_with_open_purchase_order(db, make_product, status, skipped):
+    product = make_product(stock=1, min_stock=10)
+    _order_with_line(db, product, status)
+
+    result = RecommendationService(db).generate(category_id=product.category_id)
+
+    assert (result.created, result.skipped, result.skipped_open_order) == ((0, 1, 1) if skipped else (1, 0, 0))
+    assert len(_pending_of(db, product.id)) == (0 if skipped else 1)
+
+
+@pytest.mark.parametrize(
+    ("days_ago", "skipped"), [(0, True), (REJECTION_COOLDOWN_DAYS - 1, True), (REJECTION_COOLDOWN_DAYS + 1, False)]
+)
+def test_generate_skips_recently_rejected_products(db, make_product, days_ago, skipped):
+    product = make_product(stock=1, min_stock=10)
+    db.add(
+        StockRecommendation(
+            product_id=product.id,
+            category_id=product.category_id,
+            forecast_week=date(2026, 12, 14),
+            recommended_quantity=5,
+            reason="Reddedilen öneri",
+            status="rejected",
+            decided_at=datetime.now(UTC) - timedelta(days=days_ago),
+        )
+    )
+    db.flush()
+
+    result = RecommendationService(db).generate(category_id=product.category_id)
+
+    assert (result.created, result.skipped, result.skipped_recently_rejected) == ((0, 1, 1) if skipped else (1, 0, 0))
+    assert len(_pending_of(db, product.id)) == (0 if skipped else 1)
+
+
+def test_generate_counts_each_product_under_one_skip_reason(db, make_product, make_category):
+    category = make_category()
+    pending = make_product(category, stock=1, min_stock=10)
+    ordered = make_product(category, stock=1, min_stock=10)
+    rejected = make_product(category, stock=1, min_stock=10)
+    fresh = make_product(category, stock=1, min_stock=10)
+    service = RecommendationService(db)
+    service.generate(category_id=category.id)
+    for product in (ordered, rejected, fresh):
+        (rec,) = _pending_of(db, product.id)
+        db.delete(rec)
+    _order_with_line(db, ordered, PurchaseOrderStatus.ORDERED)
+    _order_with_line(db, pending, PurchaseOrderStatus.DRAFT)  # bekleyen önerisi de var: tek sebep sayılır
+    db.add(
+        StockRecommendation(
+            product_id=rejected.id,
+            category_id=category.id,
+            forecast_week=date(2026, 12, 14),
+            recommended_quantity=5,
+            reason="Reddedilen öneri",
+            status="rejected",
+            decided_at=datetime.now(UTC),
+        )
+    )
+    db.flush()
+
+    result = service.generate(category_id=category.id)
+
+    assert result.model_dump() == {
+        "created": 1,
+        "skipped": 3,
+        "skipped_pending": 1,
+        "skipped_open_order": 1,
+        "skipped_recently_rejected": 1,
+    }
+    assert len(_pending_of(db, fresh.id)) == 1
