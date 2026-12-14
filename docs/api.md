@@ -222,6 +222,16 @@ Tahminler haftada bir `python -m app.forecasts` komutuyla üretilir (`--weeks-ah
 | GET | `/forecasts` | Yönetici | Tahminler, en yeni hafta önce (sayfalı; `category_id`, `from`, `to`: tahmin edilen haftanın tarihi, iki uç dahil) | |
 | POST | `/forecasts/run` | Yönetici | Tahminleri hemen üretir (`weeks_ahead` 1–12, varsayılan 4); hafta, kategori ve satır sayısını döner | |
 
+## Asistan
+
+Doğal dil ERP asistanı (PBI-49) personel aracıdır. Sorgu ve onay uçları yalnızca Personele açıktır; müşteri bu uçlara istek gönderdiğinde istek servise ulaşmadan `FORBIDDEN` (403) döner. Rol izni olan sorgularda bile her araç ayrıca kendi rol kısıtını uygular (ör. tahmin ve satış raporu yalnızca Yönetici).
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| POST | `/assistant/query` | Personel | Doğal dil sorgusunu (`query`, 1–500 karakter) okuma servislerine yönlendirir; yazma niyetinde işlemi çalıştırmaz, `confirmation_required` döner | `FORBIDDEN` (403, müşteri ya da aracın rolü dışındaki personel) |
+| POST | `/assistant/confirm` | Personel | Onay bekleyen yazma/aksiyon talebini (`tool`, `query`) onaylar | `FORBIDDEN` (403, müşteri) |
+| POST | `/assistant/validate` | Giriş yapmış kullanıcı | 30 soruluk yönlendirme ve rol/onay doğrulama setini çalıştırır | |
+
 ## Mağaza
 
 Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş anında sepeti yeniden doğrular.
