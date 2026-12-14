@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
 # Canlı demo sırasında: demo veritabanını demo/demo.dump dökümüne geri döndürür.
 # Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders'ı çalıştırır (SEED_PASSWORD gerekir).
-# Ardından eski öneri üretiminin bıraktığı kayıtları temizler (python -m app.recommendations cleanup --apply);
-# arka uç imajında bu komut yoksa kısa bir not yazıp devam eder.
+# Her iki yolda da göçleri uygular (döküm eski şemayla alınmış olabilir) ve eski öneri üretiminin bıraktığı
+# kayıtları temizler (python -m app.recommendations cleanup --apply); arka uç imajında bu komut yoksa kısa bir not
+# yazıp devam eder.
 # Kullanım (depo kökünden, docker compose ile db çalışırken):
-#   scripts/demo-sifirla.sh --yes              # varsayılan hedef: erp
 #   scripts/demo-sifirla.sh --yes <veritabanı>
-# --yes verilmezse yalnızca yapılacakları yazar. Deney ve test veritabanları reddedilir.
+#   COMPOSE_FILE=docker-compose.prod.yml scripts/demo-sifirla.sh --yes erp    # üretim compose'u
+# Veritabanı adı zorunludur. --yes verilmezse yalnızca yapılacakları yazar. Deney ve test veritabanları reddedilir.
+# Arka uç durdurulduktan sonra bir adım başarısız olursa (ya da Ctrl+C) arka uç yine de yeniden başlatılır.
 # İnternet gerekmez: yalnızca yerelde var olan imajlar ve döküm kullanılır.
 set -euo pipefail
 
 usage() {
-  echo "Kullanım: $0 [--yes] [veritabanı]   (varsayılan veritabanı: erp)" >&2
+  echo "Kullanım: $0 [--yes] <veritabanı>" >&2
+  echo "  ör. $0 --yes erp" >&2
+  echo "  Üretim compose'u için: COMPOSE_FILE=docker-compose.prod.yml $0 --yes erp" >&2
   exit 2
 }
 
@@ -25,7 +29,10 @@ for arg in "$@"; do
     *) [[ -n "$TARGET_DB" ]] && usage; TARGET_DB="$arg" ;;
   esac
 done
-TARGET_DB="${TARGET_DB:-erp}"
+if [[ -z "$TARGET_DB" ]]; then
+  echo "Hedef veritabanı adı verilmedi." >&2
+  usage
+fi
 
 if [[ ! "$TARGET_DB" =~ ^[a-z_][a-z0-9_]*$ ]]; then
   echo "Geçersiz veritabanı adı: $TARGET_DB (yalnızca küçük harf, rakam ve alt çizgi)" >&2
@@ -48,7 +55,7 @@ if [[ -f "$DUMP" ]]; then
   PLAN="'$DUMP' dökümü geri yüklenecek"
 else
   MODE="seed"
-  PLAN="döküm yok; göçler ve 'python -m app.seed --with-orders' çalıştırılacak"
+  PLAN="döküm yok; 'python -m app.seed --with-orders' çalıştırılacak"
   if [[ -z "${SEED_PASSWORD:-}" ]]; then
     echo "Döküm bulunamadı ($DUMP) ve SEED_PASSWORD tanımlı değil. Önce scripts/demo-hazirla.sh çalıştırın" >&2
     echo "ya da demo hesap şifresini SEED_PASSWORD ile verin." >&2
@@ -56,12 +63,14 @@ else
   fi
 fi
 
+echo "Compose dosyası: ${COMPOSE_FILE:-docker-compose.yml}"
 echo "Hedef veritabanı: $TARGET_DB"
 echo "  1. Arka uç çalışıyorsa durdurulur, '$TARGET_DB' veritabanına açık bağlantılar kapatılır."
 echo "  2. '$TARGET_DB' silinir ve boş olarak yeniden oluşturulur (içindeki TÜM veri gider)."
 echo "  3. $PLAN."
-echo "  4. Eski stok önerisi kayıtları temizlenir (python -m app.recommendations cleanup --apply; komut yoksa atlanır)."
-echo "  5. Arka uç durdurulduysa yeniden başlatılır."
+echo "  4. Göçler uygulanır (alembic upgrade head) ve eski stok önerisi kayıtları temizlenir"
+echo "     (python -m app.recommendations cleanup --apply; komut yoksa atlanır)."
+echo "  5. Arka uç durdurulduysa yeniden başlatılır ve sağlıklı olması beklenir."
 if [[ "$CONFIRM" != 1 ]]; then
   echo "Hiçbir şey yapılmadı. Onaylamak için --yes ekleyin." >&2
   exit 1
@@ -69,10 +78,37 @@ fi
 
 start=$(date +%s)
 
-backend_running=0
+backend_stopped=0
+db_done=0
+CONTAINER_FILE=""
+
+# Çıkışta (hata ya da Ctrl+C dahil): db konteynerindeki geçici dökümü siler, durdurulan arka ucu yeniden başlatır ve
+# hata durumunda ne yapılacağını yazar.
+on_exit() {
+  local rc=$?
+  trap - EXIT
+  if [[ -n "$CONTAINER_FILE" ]]; then
+    docker compose exec -T db rm -f "$CONTAINER_FILE" >/dev/null 2>&1 || true
+  fi
+  if [[ "$backend_stopped" == 1 ]]; then
+    echo "Arka uç yeniden başlatılıyor (sıfırlama yarıda kaldı)..." >&2
+    docker compose start backend >/dev/null 2>&1 \
+      || echo "Arka uç başlatılamadı; elle başlatın: docker compose start backend" >&2
+  fi
+  if [[ "$rc" != 0 && "$db_done" != 1 ]]; then
+    echo "HATA: sıfırlama tamamlanamadı (çıkış kodu $rc). '$TARGET_DB' boş ya da yarım kalmış olabilir." >&2
+    echo "Sorunu giderip komutu yeniden çalıştırın: $0 --yes $TARGET_DB" >&2
+    echo "Döküm bozuksa scripts/demo-hazirla.sh ile yeniden alın ya da demo/demo.dump'ı kaldırıp SEED_PASSWORD ile seed yolunu kullanın." >&2
+  fi
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM
+
 if [[ -n "$(docker compose ps --status running -q backend 2>/dev/null)" ]]; then
-  backend_running=1
   echo "Arka uç durduruluyor..."
+  # Durdurma yarıda kalsa da çıkışta yeniden başlatılması için bayrak önce kaldırılır.
+  backend_stopped=1
   docker compose stop backend >/dev/null
 fi
 
@@ -83,37 +119,51 @@ DROP DATABASE IF EXISTS "$TARGET_DB" WITH (FORCE);
 CREATE DATABASE "$TARGET_DB";
 SQL
 
+SEED=""
 if [[ "$MODE" == dump ]]; then
   echo "Döküm geri yükleniyor..."
   CONTAINER_FILE="/tmp/erp-demo-$$.dump"
   docker compose cp "$DUMP" "db:$CONTAINER_FILE"
   docker compose exec -T db sh -c \
     "pg_restore -U \"\$POSTGRES_USER\" -d '$TARGET_DB' --no-owner --exit-on-error -j 4 '$CONTAINER_FILE'; rc=\$?; rm -f '$CONTAINER_FILE'; exit \$rc"
+  CONTAINER_FILE=""
+  echo "Göçler uygulanıyor ve eski stok önerisi kayıtları temizleniyor..."
 else
-  echo "Göçler ve seed çalıştırılıyor..."
-  # Bağlantı adresi compose'taki DATABASE_URL'den türetilir; yalnızca veritabanı adı değişir.
-  docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c \
-    "export DATABASE_URL=\"\${DATABASE_URL%/*}/$TARGET_DB\" && alembic upgrade head && python -m app.seed --with-orders"
+  SEED="python -m app.seed --with-orders && "
+  echo "Göçler, seed ve eski stok önerisi temizliği çalıştırılıyor..."
 fi
-
-echo "Eski stok önerisi kayıtları temizleniyor..."
-# Komut yalnızca imajda varsa çalışır (modül aranır, içe aktarılmaz): yoksa not yazılıp devam edilir; varsa ve
-# başarısız olursa betik de başarısız olur.
+# Göçler her iki yolda da burada, tek konteynerde uygulanır: geri yüklenen döküm eski şemayla alınmış olabilir ve
+# arka uç açılışta göç çalıştırmayabilir (RUN_MIGRATIONS; üretimde ayrı migrate servisi).
+# Öneri temizliği yalnızca komut imajda varsa çalışır (modül aranır, içe aktarılmaz): yoksa not yazılıp devam
+# edilir; varsa ve başarısız olursa betik de başarısız olur.
 CLEANUP='if python -c "import importlib.util as u, sys; sys.exit(u.find_spec(sys.argv[1]) is None)" app.recommendations; then
   python -m app.recommendations cleanup --apply
 else
   echo "Not: arka uç imajında python -m app.recommendations yok; öneri temizliği atlandı."
 fi'
-docker compose run --rm --no-deps backend sh -c \
-  "export DATABASE_URL=\"\${DATABASE_URL%/*}/$TARGET_DB\" && $CLEANUP"
+# Bağlantı adresi backend servisinin DATABASE_URL'inden türetilir (geliştirme ve üretim compose'unda tanımlı);
+# yalnızca veritabanı adı değişir.
+docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c \
+  "export DATABASE_URL=\"\${DATABASE_URL%/*}/$TARGET_DB\" && alembic upgrade head && $SEED$CLEANUP"
+db_done=1
 
-if [[ "$backend_running" == 1 ]]; then
+if [[ "$backend_stopped" == 1 ]]; then
   echo "Arka uç başlatılıyor..."
   docker compose start backend >/dev/null
+  backend_stopped=0
+  healthy=0
   for _ in $(seq 1 60); do
-    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q backend)")" == healthy ]] && break
+    if [[ "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q backend)" 2>/dev/null)" == healthy ]]; then
+      healthy=1
+      break
+    fi
     sleep 1
   done
+  if [[ "$healthy" != 1 ]]; then
+    echo "HATA: '$TARGET_DB' sıfırlandı ancak arka uç 60 sn içinde sağlıklı duruma geçmedi." >&2
+    echo "Günlüklere bakın: docker compose logs --tail 100 backend" >&2
+    exit 4
+  fi
 fi
 
 echo "Tamamlandı: '$TARGET_DB' sıfırlandı ($(( $(date +%s) - start )) sn)."

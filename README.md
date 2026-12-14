@@ -101,19 +101,22 @@ Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki
 **Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın.
 
 ```bash
-scripts/demo-hazirla.sh              # PowerShell: .\scripts\demo-hazirla.ps1
-scripts/demo-hazirla.sh erp_baska    # varsayılan kaynak erp; başka bir veritabanı da verilebilir
+scripts/demo-hazirla.sh erp          # PowerShell: .\scripts\demo-hazirla.ps1 erp
 ```
 
 **Sunum sırasında (gerektiğinde):** veritabanını dökümdeki hâline döndürün.
 
 ```bash
-scripts/demo-sifirla.sh --yes        # PowerShell: .\scripts\demo-sifirla.ps1 --yes
+scripts/demo-sifirla.sh --yes erp    # PowerShell: .\scripts\demo-sifirla.ps1 --yes erp
 ```
 
-Komut arka ucu durdurur, hedef veritabanına (varsayılan `erp`) açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes`). Geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
+Kaynak ve hedef veritabanı adı her iki komutta da zorunludur (varsayılan yoktur); ad verilmezse komut kullanım bilgisini yazar ve 2 koduyla çıkar.
 
-- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~3–4 sn, geri yükleme ~4–6 sn (arka uç yeniden başlatması hariç); dökümsüz seed yolu ~7–8 sn. Öneri temizliği arka uç konteynerini bir kez daha açar: temiz dökümde ~2–5 sn ekler; eski hatayla alınmış ~33 bin ürünlük dökümde (~131 bin kayıt silinir) ~10 sn.
+Komut arka ucu durdurur, hedef veritabanına açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler, göçleri (`alembic upgrade head`) uygular ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Göçler geri yüklemeden sonra her durumda çalışır; döküm daha eski bir şemayla alınmış olsa ve arka uç açılışta göç çalıştırmasa da (`RUN_MIGRATIONS`, üretim) şema günceldir. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes erp`). Göçlerle aynı konteynerde, geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
+
+- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~2–4 sn; geri yükleme, göçler ve öneri temizliği birlikte ~7–9 sn (arka uç yeniden başlatması hariç; ölçüm 0010'dan 0019'a dokuz göç uygulanan bir dökümle); dökümsüz seed yolu ~7–8 sn ve temizlik süresi. Eski hatayla alınmış ~33 bin ürünlük dökümde öneri temizliği (~131 bin kayıt silinir) ~10 sn sürer.
+- Hata durumu: arka uç durdurulduktan sonra bir adım başarısız olursa (bozuk döküm, göç hatası, Ctrl+C) arka uç yine de yeniden başlatılır, `db` konteynerindeki geçici döküm silinir ve komut sıfırdan farklı bir kodla çıkar; ekrana veritabanının yarım kalmış olabileceği ve komutun yeniden nasıl çalıştırılacağı yazılır. Arka uç 60 sn içinde sağlıklı duruma geçmezse komut "Tamamlandı" yazmaz, `docker compose logs` önerir ve 4 koduyla çıkar.
+- Üretim compose'u: komutlar `docker compose`'un `COMPOSE_FILE` değişkenine uyar; ör. `COMPOSE_FILE=docker-compose.prod.yml scripts/demo-sifirla.sh --yes erp` (PowerShell: `$env:COMPOSE_FILE = 'docker-compose.prod.yml'; .\scripts\demo-sifirla.ps1 --yes erp`). Göç, seed ve temizlik `docker compose run --rm --no-deps backend` ile çalışır; üretim tanımında `DATABASE_URL` ve `SECRET_KEY` backend servisinde tanımlı olduğundan aynı komut çalışır, ancak üretim yığını için gereken `POSTGRES_PASSWORD` ve `SECRET_KEY` (kökteki `.env` ya da ortam) bu sırada da tanımlı olmalıdır. Tek seferlik `migrate` servisi çalıştırılmaz; göçleri betik kendisi uygular.
 - Güvenlik: `--yes` verilmezse komut yalnızca ne yapacağını yazar ve çıkar. `erp_deney*`, `erp_w*`, `erp_x*`, `erp_demo` ve `*_test` adlı deney, ölçüm ve test veritabanları her durumda reddedilir; veritabanı adı yalnızca küçük harf, rakam ve alt çizgi içerebilir.
 
 ## Olist verisi
