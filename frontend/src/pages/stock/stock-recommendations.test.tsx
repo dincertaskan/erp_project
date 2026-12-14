@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { recommendationsApi } from '@/api/recommendations';
+import { ApiError } from '@/api/client';
+import { recommendationsApi, type StockRecommendationItem } from '@/api/recommendations';
 import { StockRecommendationsPage } from './StockRecommendationsPage';
 
 vi.mock('@/api/recommendations', () => ({
@@ -78,5 +79,45 @@ describe('StockRecommendationsPage', () => {
     await waitFor(() =>
       expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }),
     );
+  });
+
+  it('shows the server message and reloads when the recommendation was already decided', async () => {
+    const pending: StockRecommendationItem = {
+      id: 7,
+      product_id: 10,
+      product_name: 'Klavye',
+      product_sku: 'KB-1',
+      category_id: null,
+      category_name: null,
+      forecast_week: '2026-12-14',
+      recommended_quantity: 5,
+      adjusted_quantity: null,
+      final_quantity: 5,
+      reason: 'Test',
+      status: 'pending',
+      decision_note: null,
+      decided_at: null,
+      created_at: '2026-12-06T10:00:00Z',
+      forecast_band: [],
+    };
+    const metrics = {
+      total_decided: 1,
+      approved_count: 1,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 1,
+      acceptance_rate: 100,
+    };
+    vi.mocked(recommendationsApi.list)
+      .mockResolvedValueOnce({ items: [pending], metrics })
+      .mockResolvedValueOnce({ items: [{ ...pending, status: 'approved' }], metrics });
+    vi.mocked(recommendationsApi.decide).mockRejectedValue(
+      new ApiError(409, 'RECOMMENDATION_ALREADY_DECIDED', 'Bu öneri için zaten karar verilmiş.'),
+    );
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reddet' }));
+    expect(await screen.findByText('Bu öneri için zaten karar verilmiş.')).toBeInTheDocument();
+    await waitFor(() => expect(recommendationsApi.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reddet' })).not.toBeInTheDocument());
   });
 });

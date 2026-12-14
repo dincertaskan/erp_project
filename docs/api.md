@@ -93,6 +93,17 @@ Hareket türleri (`type`): `in` (Giriş), `out` (Çıkış), `order_out` (Sipari
 
 Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`) verilir; sayım farkları `count_out` hareketi olarak girer. Miktar sinyali, aynı ürünün o hareketten önceki en fazla 60 çıkışına göre hesaplanan robust z-skorudur (medyan/MAD); hareketin kendisi ve sonraki hareketler taban çizgisine girmez, ürünün 5'ten az önceki çıkışı varsa miktar sinyali üretilmez. En az 10 adetlik elle ya da sayım çıkışı önceki stoğun %70'ini ya da fazlasını götürüyorsa `high_stock_depletion` sayılır (sipariş çıkışında ayrıca z ≥ 2 gerekir). Saat sinyali İstanbul saatine göredir: 08:00–20:00 dışı `off_hours`, sipariş çıkışında daha düşük ağırlıklıdır. İki sinyal `1 − (1 − miktar)(1 − saat)` ile birleşir; skor ≥ 0,5 anomali sayılır. Yanıtta `score`, `quantity_score`, `time_score`, `z_score`, `local_hour` ve nedenler (`reasons`) döner.
 
+### Stok önerileri
+
+Talep tahminlerinden üretilen sipariş önerileri (PBI-46). Durumlar: `pending` (Beklemede), `approved` (Onaylandı), `adjusted` (Düzeltildi), `rejected` (Reddedildi). Karar yalnızca bekleyen öneriye verilir; öneri satırı `SELECT … FOR UPDATE` ile kilitlenir, böylece aynı öneriye eşzamanlı ya da tekrarlanan onay ikinci bir taslak sipariş üretmez. Onay ve düzeltme `PurchaseOrderService.create_drafts` ile taslak satın alma siparişi oluşturur.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| GET | `/stock/recommendations` | Yönetici | Öneriler, en yeni önce (`status`, `category_id`) ve kabul oranı metrikleri | |
+| GET | `/stock/recommendations/metrics` | Yönetici | Kabul oranı metrikleri | |
+| POST | `/stock/recommendations/generate` | Yönetici | Aktif ürünler için öneri üretir (`category_id`, `horizon_weeks` 1–8, `holding_cost` ≥ 0, `shortage_cost` > 0) | `VALIDATION_ERROR` (422) |
+| POST | `/stock/recommendations/{recommendation_id}/decide` | Yönetici | Karar verir (`action`: `approve`, `adjust`, `reject`; `adjust` için `quantity` ≥ 1; `note`) | `NOT_FOUND` (404), `RECOMMENDATION_ALREADY_DECIDED` (409), `VALIDATION_ERROR` (422, `adjust` miktarsız) |
+
 ### Stok sayımı
 
 Sayım durumları: `draft` (Açık), `completed` (Tamamlandı), `cancelled` (İptal). Açık sayıma ürün başına sayılan miktar girilir; stok ancak sayım tamamlanınca değişir. Stok sipariş onayında düşülür ama ürün raftan kargoda çıkar; bu yüzden rafta beklenen miktar (`expected_qty`) sistem stoğu (`system_qty`) ile Hazırlanıyor durumundaki uygulama siparişlerindeki miktarın (`reserved_qty`) toplamıdır. Kargolanmış siparişler ve Olist'ten aktarılan siparişler dahil edilmez. Tamamlanırken her satırın farkı (`difference` = sayılan − beklenen) `count_in` ya da `count_out` hareketiyle, "Sayım düzeltmesi #<sayım no>" açıklamasıyla stoğa işlenir; yeni stok sayılan − `reserved_qty` olur. Farkı 0 olan satır hareket yazmaz. Bir üründe sayılan miktar `reserved_qty`'den azsa sayım tamamlanmaz (`STOCK_COUNT_BELOW_RESERVED`, `details` içinde `product_id`, `sku`, `name`, `counted`, `reserved`). Satırlarda `system_qty`, `reserved_qty`, sayılan miktar (`counted_qty`), `difference`, giriş zamanı (`counted_at`) ve yazılan hareket (`movement_id`) saklanır. Açık sayımda bu değerler güncel stok ve siparişlere göre hesaplanır. Tamamlanma `audit_logs`'a `stock_count_completed` olayı olarak yazılır.

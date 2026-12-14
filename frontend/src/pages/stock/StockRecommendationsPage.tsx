@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, InputNumber, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { ApiError } from '@/api/client';
 import { type AcceptanceMetrics, recommendationsApi, type StockRecommendationItem } from '@/api/recommendations';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
@@ -82,8 +83,10 @@ export function StockRecommendationsPage() {
         type: res.skipped?.length ? 'warning' : 'success',
         text: `Karar kaydedildi (Taslak: ${res.drafts_created}, Atlanan: ${res.skipped?.length ?? 0}).`,
       });
-    } catch {
-      setMsg({ type: 'error', text: 'Karar kaydedilemedi.' });
+    } catch (err) {
+      setMsg({ type: 'error', text: err instanceof ApiError ? err.message : 'Karar kaydedilemedi.' });
+      // Öneriye başka bir oturumda karar verilmişse listedeki güncel durum gösterilir.
+      if (err instanceof ApiError && err.code === 'RECOMMENDATION_ALREADY_DECIDED') await load();
     }
   };
   const active = useMemo(() => items.find((i) => i.id === selectedId) ?? items[0] ?? null, [items, selectedId]);
@@ -115,25 +118,28 @@ export function StockRecommendationsPage() {
     {
       title: 'Karar',
       key: 'a',
-      render: (_, r) => (
-        <Space wrap>
-          <Button type="primary" size="small" onClick={() => void onDecide(r, 'approve')}>
-            Onayla
-          </Button>
-          <InputNumber
-            size="small"
-            min={1}
-            value={adjustQty[r.id] ?? r.recommended_quantity}
-            onChange={(v) => typeof v === 'number' && setAdjustQty((p) => ({ ...p, [r.id]: v }))}
-          />
-          <Button size="small" onClick={() => void onDecide(r, 'adjust')}>
-            D?zelt
-          </Button>
-          <Button danger size="small" onClick={() => void onDecide(r, 'reject')}>
-            Reddet
-          </Button>
-        </Space>
-      ),
+      render: (_, r) =>
+        r.status !== 'pending' ? (
+          <Text type="secondary">-</Text>
+        ) : (
+          <Space wrap>
+            <Button type="primary" size="small" onClick={() => void onDecide(r, 'approve')}>
+              Onayla
+            </Button>
+            <InputNumber
+              size="small"
+              min={1}
+              value={adjustQty[r.id] ?? r.recommended_quantity}
+              onChange={(v) => typeof v === 'number' && setAdjustQty((p) => ({ ...p, [r.id]: v }))}
+            />
+            <Button size="small" onClick={() => void onDecide(r, 'adjust')}>
+              D?zelt
+            </Button>
+            <Button danger size="small" onClick={() => void onDecide(r, 'reject')}>
+              Reddet
+            </Button>
+          </Space>
+        ),
     },
   ];
   return (

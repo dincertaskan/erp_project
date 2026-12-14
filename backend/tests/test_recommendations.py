@@ -3,9 +3,11 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event, func, select
 
 from app.core.errors import UnprocessableError
-from app.models import Category, Forecast, Notification, Product, StockRecommendation, Supplier, User
+from app.models import Category, Forecast, Notification, Product, PurchaseOrderLine, StockRecommendation, Supplier, User
+from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services.recommendation_service import RecommendationService
 from tests.conftest import auth_headers
 
@@ -105,6 +107,12 @@ def _pending_recommendation(db, make_product) -> StockRecommendation:
     return rec
 
 
+def _draft_count(db, product_id: int) -> int:
+    return db.scalar(
+        select(func.count()).select_from(PurchaseOrderLine).where(PurchaseOrderLine.product_id == product_id)
+    )
+
+
 def test_adjust_without_quantity_returns_422(client, db, admin, make_product):
     rec = _pending_recommendation(db, make_product)
 
@@ -125,7 +133,46 @@ def test_invalid_cost_parameters_raise_unprocessable(db, holding, shortage, fiel
     assert exc.value.details == [{"field": field, "message": "Maliyet parametreleri geçersiz."}]
 
 
+@pytest.mark.parametrize("second", ["approve", "adjust", "reject"])
+def test_decided_recommendation_cannot_be_decided_again(client, db, admin, make_product, second):
+    rec = _pending_recommendation(db, make_product)
+    headers = auth_headers(admin)
+
+    first = client.post(f"/stock/recommendations/{rec.id}/decide", json={"action": "approve"}, headers=headers)
+    assert first.status_code == 200
+    assert first.json()["drafts_created"] == 1
+
+    again = client.post(
+        f"/stock/recommendations/{rec.id}/decide", json={"action": second, "quantity": 3}, headers=headers
+    )
+
+    assert again.status_code == 409
+    assert again.json()["code"] == "RECOMMENDATION_ALREADY_DECIDED"
+    assert _draft_count(db, rec.product_id) == 1
+    stored = db.get(StockRecommendation, rec.id)
+    db.refresh(stored)
+    assert stored.status == "approved"
+    assert stored.adjusted_quantity is None
+
+
 def test_decide_unknown_recommendation_returns_404(client, admin):
     res = client.post("/stock/recommendations/999999/decide", json={"action": "reject"}, headers=auth_headers(admin))
 
     assert res.status_code == 404
+
+
+def test_decide_locks_the_recommendation_row(db, admin, make_product):
+    rec = _pending_recommendation(db, make_product)
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        RecommendationService(db).decide(admin, rec.id, RecommendationDecisionRequest(action="reject"))
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert any("stock_recommendations" in s and "FOR UPDATE" in s for s in statements)

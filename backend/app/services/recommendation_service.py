@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError, UnprocessableError
+from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.models import Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
 from app.schemas.recommendation import (
     AcceptanceMetricsOut,
@@ -179,9 +179,20 @@ class RecommendationService:
         recommendation_id: int,
         payload: RecommendationDecisionRequest,
     ) -> RecommendationDecisionResponse:
-        rec = self.db.get(StockRecommendation, recommendation_id)
+        # Satır kilitlenir: aynı öneriye eşzamanlı iki karar ikinci bir taslak sipariş üretemez.
+        rec = self.db.scalar(
+            select(StockRecommendation)
+            .where(StockRecommendation.id == recommendation_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         if rec is None:
             raise NotFoundError("Öneri bulunamadı.")
+        if rec.status != RecommendationStatus.PENDING.value:
+            raise ConflictError(
+                "Bu öneri için zaten karar verilmiş. Sayfayı yenileyip tekrar deneyin.",
+                code="RECOMMENDATION_ALREADY_DECIDED",
+            )
 
         now = datetime.now(UTC)
         rec.decided_by_id = actor.id
