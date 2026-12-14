@@ -67,6 +67,7 @@ const fieldLabels: Record<string, string> = {
   ineligible: 'Kurala uymayan öneri',
   duplicates: 'Mükerrer öneri',
   notifications: 'Eski bildirim',
+  before: 'Şu tarihten önce oluşanlar',
 };
 
 const failureReasons: Record<string, string> = {
@@ -101,6 +102,7 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
       return formatCurrency(value as string);
     case 'order_date':
     case 'expected_date':
+    case 'before':
       return formatDate(value as string);
     case 'created':
     case 'skipped':

@@ -194,3 +194,63 @@ def test_command_requires_subcommand(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         command.main()
     assert exc.value.code == 2
+
+
+def test_ineligible_pending_is_removed_regardless_of_age(db, make_product):
+    # Kural tarihe bakmaz: sonradan stoğu yükselen ürünün yeni bekleyen önerisi de silinir.
+    product = make_product(stock=50, min_stock=5)
+    fresh = _rec(db, product)
+    fresh.created_at = datetime.now(UTC)
+    db.flush()
+
+    assert cleanup_recommendations(db, apply=True) == CleanupCounts(1, 0, 0)
+
+
+def test_before_limits_cleanup_to_older_records(db, admin, make_product):
+    high = make_product(stock=10, min_stock=5)
+    low = make_product(stock=0, min_stock=5)
+    old_ineligible = _rec(db, high, days_ago=3)
+    new_ineligible = _rec(db, high)
+    # 30 Kasım 21:30 UTC = 1 Aralık 00:30 İstanbul: iş saat diliminde 1 Aralık'tan önce değildir.
+    boundary = _rec(db, high)
+    boundary.created_at = datetime(2026, 11, 30, 21, 30, tzinfo=UTC)
+    newest = _rec(db, low)
+    old_duplicate = _rec(db, low, days_ago=4)
+    new_duplicate = _rec(db, low, days_ago=0)
+    new_duplicate.created_at = NOW - timedelta(hours=1)
+    old_notification = _notification(db, admin, 2_000_000_000)
+    old_notification.created_at = NOW - timedelta(days=5)
+    new_notification = _notification(db, admin, 2_000_000_001)
+    db.flush()
+
+    before = date(2026, 12, 1)
+    assert cleanup_recommendations(db, apply=False, before=before) == CleanupCounts(1, 1, 1)
+    assert cleanup_recommendations(db, apply=True, before=before) == CleanupCounts(1, 1, 1)
+
+    remaining = _rec_ids(db)
+    assert {old_ineligible.id, old_duplicate.id} & remaining == set()
+    assert {new_ineligible.id, boundary.id, newest.id, new_duplicate.id} <= remaining
+    assert old_notification.id not in _notification_ids(db)
+    assert new_notification.id in _notification_ids(db)
+    (log,) = _cleanup_logs(db)
+    assert log.new_value == {"ineligible": 1, "duplicates": 1, "notifications": 1, "before": "2026-12-01"}
+
+
+def test_command_passes_before_date(db, make_product, monkeypatch, capsys):
+    monkeypatch.setattr(command, "SessionLocal", lambda: nullcontext(db))
+    high = make_product(stock=10, min_stock=5)
+    _rec(db, high, days_ago=3)
+    _rec(db, high)
+
+    monkeypatch.setattr("sys.argv", ["app.recommendations", "cleanup", "--before", "2026-12-01"])
+    assert command.main() == 0
+    out = capsys.readouterr().out
+    assert "Kurala uymayan bekleyen öneri: 1" in out
+    assert "2026-12-01" in out
+
+
+def test_command_rejects_invalid_before_date(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["app.recommendations", "cleanup", "--before", "01.12.2026"])
+    with pytest.raises(SystemExit) as exc:
+        command.main()
+    assert exc.value.code == 2

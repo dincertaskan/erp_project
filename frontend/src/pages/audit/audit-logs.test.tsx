@@ -189,7 +189,7 @@ describe('AuditLogsPage', () => {
         event_type: 'recommendations_cleaned',
         entity_type: 'recommendation',
         entity_label: 'Stok önerileri',
-        new_value: { ineligible: 33012, duplicates: 4, notifications: 66024 },
+        new_value: { ineligible: 33012, duplicates: 4, notifications: 66024, before: '2026-12-01' },
       },
     ]);
     renderPage();
@@ -198,6 +198,7 @@ describe('AuditLogsPage', () => {
     expect(screen.getByText('Kurala uymayan öneri: 33.012')).toBeInTheDocument();
     expect(screen.getByText('Mükerrer öneri: 4')).toBeInTheDocument();
     expect(screen.getByText('Eski bildirim: 66.024')).toBeInTheDocument();
+    expect(screen.getByText('Şu tarihten önce oluşanlar: 01.12.2026')).toBeInTheDocument();
   });
 
   it('shows purchase order receipts and sends with readable values', async () => {

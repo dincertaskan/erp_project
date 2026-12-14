@@ -146,9 +146,10 @@ Düzeltilmeden önceki "Öneri Üret" her basışta her aktif ürüne bekleyen �
 ```bash
 docker compose exec backend python -m app.recommendations cleanup            # deneme: sayıları gösterir
 docker compose exec backend python -m app.recommendations cleanup --apply    # siler
+docker compose exec backend python -m app.recommendations cleanup --apply --before 2026-12-01   # yalnızca eski kayıtlar
 ```
 
-Silinenler: ürünü bugünkü kurala uymayan (pasif ya da stoğu kritik eşiğin altında olmayan) bekleyen öneriler, aynı ürünün en yenisi dışındaki bekleyen önerileri ve eski öneri başına bildirimlerden okunmamış olup önerisi artık olmayanlar. Karar verilmiş öneriler, satın alma siparişleri, denetim kayıtları ve yeni özet bildirimler silinmez. Ayrıntılar `docs/api.md` "Stok önerileri" bölümündedir. Komut tekrar çalıştırılabilir.
+Silinenler: ürünü bugünkü kurala uymayan (pasif ya da stoğu kritik eşiğin altında olmayan) bekleyen öneriler — **ne zaman oluşturulduklarına bakılmaz**; eski koddan kalanlar kadar, dün üretilip bugün stoğu yükselen ürünün bekleyen önerisi de silinir —, aynı ürünün en yenisi dışındaki bekleyen önerileri ve eski öneri başına bildirimlerden okunmamış olup önerisi artık olmayanlar. Karar verilmiş öneriler, satın alma siparişleri, denetim kayıtları ve yeni özet bildirimler silinmez. Ayrıntılar `docs/api.md` "Stok önerileri" bölümündedir. Yalnızca eski kayıtları temizlemek için `--before YYYY-MM-DD` verin: o zaman yalnızca `created_at`'i bu tarihten (İstanbul saatiyle günün başı) önce olan öneri ve bildirimler sayılır ve silinir. Komut tekrar çalıştırılabilir.
 
 ## Birlikte alınan ürünler
 
