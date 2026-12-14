@@ -1,11 +1,12 @@
+import importlib.util
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.models import Order, OrderStatus, PaymentMethod, StockMovement, StockMovementType
 from app.services import stock_ledger
-from tests.conftest import auth_headers
+from tests.conftest import BACKEND_DIR, auth_headers
 
 
 def product_payload(category_id: int, **overrides) -> dict:
@@ -267,6 +268,42 @@ def test_https_image_url_is_saved_on_create_and_update(client, admin, make_categ
     )
     assert updated.status_code == 200
     assert updated.json()["image_url"] == "https://cdn.example.com/b.png"
+
+
+def _load_migration(name: str):
+    path = BACKEND_DIR / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    return migration
+
+
+def test_migration_clears_stored_non_https_image_urls(client, db, admin, make_product):
+    migration = _load_migration("0021_clear_non_https_image_urls")
+    kept = ["https://cdn.example.com/a.jpg", None]
+    cleared = [*NON_HTTPS_IMAGE_URLS, "HTTPS://cdn.example.com/a.jpg", "https:///a.jpg", ""]
+    products = {url: make_product() for url in [*kept, *cleared]}
+    for url, product in products.items():
+        product.image_url = url
+    db.flush()
+
+    db.execute(text(migration.CLEAR_NON_HTTPS_IMAGE_URLS))
+    db.expire_all()
+
+    for url in kept:
+        assert products[url].image_url == url
+    for url in cleared:
+        assert products[url].image_url is None, url
+
+    # Temizlenen ürün, formun tam PUT isteğiyle yeniden düzenlenebilir.
+    product = products["http://cdn.example.com/a.jpg"]
+    response = client.put(
+        f"/products/{product.id}",
+        headers=auth_headers(admin),
+        json=product_payload(product.category_id, sku=product.sku, image_url=product.image_url),
+    )
+    assert response.status_code == 200
+    assert response.json()["image_url"] is None
 
 
 @pytest.mark.parametrize("image_url", [None, ""])
