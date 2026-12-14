@@ -25,7 +25,8 @@ export type AuditEvent =
   | 'recommendation_decided'
   | 'recommendations_cleaned'
   | 'login_failed'
-  | 'login_throttled';
+  | 'login_throttled'
+  | 'password_change_failed';
 
 export const roleLabels: Record<UserRole, string> = {
   admin: 'Yönetici',
@@ -100,6 +101,7 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   recommendations_cleaned: 'Öneri Temizliği',
   login_failed: 'Başarısız Giriş',
   login_throttled: 'Engellenen Giriş',
+  password_change_failed: 'Hatalı Şifre Değiştirme',
 };
 
 export const stockStatusLabels: Record<StockStatus, string> = {
