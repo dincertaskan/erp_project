@@ -202,7 +202,7 @@ Sürümler tam olarak sabitlenmiştir (`==` ve `package-lock.json`); değişikli
 
 ### A10 – SSRF
 
-- Sunucu kullanıcıdan gelen bir adrese istek atmaz. Ürün görsel adresi (`image_url`) yalnızca `http(s)` olarak doğrulanıp saklanır, sunucu tarafından indirilmez.
+- Sunucu kullanıcıdan gelen bir adrese istek atmaz. Ürün görsel adresi (`image_url`) eklenirken ya da değiştirilirken yalnızca `https://` adresi olarak doğrulanıp saklanır (kural öncesi kaydedilmiş, değişmeyen `http://` adresleri korunur ama arayüzün CSP'si nedeniyle yüklenmez); sunucu tarafından indirilmez.
 - Sonuç: **Uygun**.
 
 ## Girdi doğrulama ve sınırlar
