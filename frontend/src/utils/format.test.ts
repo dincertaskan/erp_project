@@ -3,6 +3,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDecimal,
   formatNumber,
   formatRelative,
   formatWithMonthName,
@@ -46,5 +47,15 @@ describe('locale-sensitive formats', () => {
     dayjs.locale('en');
     expect(formatWithMonthName('2026-11-21', 'D MMM')).toBe('21 Kas');
     expect(formatRelative(dayjs().subtract(5, 'minute').toDate())).toBe('5 dakika önce');
+  });
+});
+
+describe('formatDecimal', () => {
+  it('uses Turkish separators and at most two decimals', () => {
+    expect(formatDecimal(10.25)).toBe('10,25');
+    expect(formatDecimal(44.6549)).toBe('44,65');
+    expect(formatDecimal(1250.5)).toBe('1.250,5');
+    expect(formatDecimal(0)).toBe('0');
+    expect(formatDecimal(null)).toBe('–');
   });
 });

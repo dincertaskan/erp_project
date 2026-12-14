@@ -429,32 +429,32 @@ Sayılar 14.12.2026'da `dev` dalının `2fe2959` commit'inde alınmıştır.
 
 ### 7.2 Güvenlik kontrolü (OWASP Top 10 – 2021)
 
-Kontrol 22.11.2026'da kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; sızma testi yapılmadı (kaynak: `docs/guvenlik-kontrolu.md`).
+Kontrol 22.11.2026'da kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; 14.12.2026'da 22.11.2026'dan sonra eklenen uçlar için yenilendi (PR #126). Sızma testi yapılmadı (kaynak: `docs/guvenlik-kontrolu.md`).
 
-| Madde | Konu | Sonuç |
-|---|---|---|
-| A01 | Erişim denetimi | Uygun (testlerle doğrulandı) |
-| A02 | Kriptografik hatalar | Düzeltildi |
-| A03 | Enjeksiyon | Uygun; Excel formül enjeksiyonu düzeltildi |
-| A04 | Güvensiz tasarım | Düzeltildi (kalan risk belgelendi) |
-| A05 | Güvenlik yanlış yapılandırması | Düzeltildi |
-| A06 | Zafiyetli bileşenler | Uygun |
-| A07 | Kimlik doğrulama hataları | Uygun (sınırlamalarla) |
-| A08 | Yazılım ve veri bütünlüğü | Uygun |
-| A09 | Günlük ve izleme | Uygun (sınırlamalarla) |
-| A10 | SSRF | Uygun |
+| Madde | Konu | İlk kontrol (22.11.2026) | Dönem sonu (14.12.2026) |
+|---|---|---|---|
+| A01 | Erişim denetimi | Uygun (testlerle doğrulandı) | Düzeltildi: asistan uçlarının rol kısıtı (#122, #128); 99 uç rol matrisiyle test edildi |
+| A02 | Kriptografik hatalar | Düzeltildi | Uygun (değişiklik yok) |
+| A03 | Enjeksiyon | Uygun; Excel formül enjeksiyonu düzeltildi | Uygun |
+| A04 | Güvensiz tasarım | Düzeltildi (kalan risk belgelendi) | Düzeltildi: öneri miktarı sınırı, çift öneri kararı (#122) |
+| A05 | Güvenlik yanlış yapılandırması | Düzeltildi | Uygun; önyüz sayfasına CSP eklendi (#124) |
+| A06 | Zafiyetli bileşenler | Uygun | Uygun (0 zafiyet) |
+| A07 | Kimlik doğrulama hataları | Uygun (sınırlamalarla) | Uygun (sınırlamalarla) |
+| A08 | Yazılım ve veri bütünlüğü | Uygun | Uygun |
+| A09 | Günlük ve izleme | Uygun (sınırlamalarla) | Düzeltildi: satın alma taslağı düzenleme, sayım iptali ve öneri olayları günlüğe yazılıyor |
+| A10 | SSRF | Uygun | Uygun |
 
 Öne çıkan önlemler:
-- `tests/test_security_access.py` uygulamadaki bütün uç noktaları otomatik toplar; herkese açık olanlar dışındaki her uç tokensız istekte 401 döndürür, roller yetkisiz uçlarda 403 alır. Yeni bir uç rol belirtmeden eklenirse test kırılır (A01).
+- `tests/test_security_access.py` uygulamadaki bütün uç noktaları otomatik toplar; herkese açık olanlar dışındaki her uç tokensız istekte 401 döndürür, roller yetkisiz uçlarda 403 alır. 14.12.2026'dan beri her uç için beklenen roller bir erişim matrisinde yazılıdır (99 uç); yeni bir uç matrise eklenmeden ya da rol belirtilmeden eklenirse test kırılır (A01).
 - Müşteri kartına bağlanmak için davet kodu; kod tek kullanımlık, 7 gün geçerli ve veritabanında HMAC özetiyle saklanıyor (A04).
 - Giriş denemesi sınırları veritabanında ve üç düzeyde (e-posta + IP, e-posta, IP); kayıt ucunda IP başına hız sınırı; çıkışta ve şifre değişikliğinde token'ların geçersizleşmesi (`token_version`) (A07).
 - Yönetim işlemleri ve başarısız girişler için denetim günlüğü (`audit_logs`, İşlem Geçmişi sayfası) (A09).
-- Güvenlik başlıkları ve kısıtlayıcı CSP, açık CORS listesi; üretimde API belgeleri kapalı (`ENABLE_DOCS: "false"`, `docker-compose.prod.yml`) (A05).
+- Güvenlik başlıkları ve kısıtlayıcı CSP (API'de ve 14.12.2026'dan beri nginx'in sunduğu önyüz sayfasında; `frontend/nginx-security-headers.conf`), açık CORS listesi; üretimde API belgeleri kapalı (`ENABLE_DOCS: "false"`, `docker-compose.prod.yml`) (A05).
 - Bağımlılık taraması: `pip-audit` ve `npm audit` bilinen zafiyet bulmadı (22.11.2026; kaynak: `docs/guvenlik-kontrolu.md`, A06).
 
 Kalan riskler 8.2'de listelenmiştir.
 
-Kontrol 14.12.2026'da dönem sonu için yenilendi (`docs/guvenlik-kontrolu.md`, PR #126): 1. dönemde eklenen uçlar için rol matrisi, yeni bulgular ve bağımlılık taraması. O PR ve bulgularını düzelten PR'lar (#122, #128) henüz birleşmediği için yukarıdaki tablo 22.11.2026 kontrolünü gösterir.
+Dönem sonu kontrolünün bulguları ve test adları `docs/guvenlik-kontrolu.md`'nin "Dönem sonu güncellemesi" bölümündedir.
 
 ### 7.3 Performans ve yük testi
 
@@ -462,7 +462,6 @@ Deney 1, Deney 2 ve Locust yük testinin sonuçları 6. bölümdedir. GAB 3.3.3'
 
 Ekip kontrol etmeli:
 - Test sayıları ve kapsam değerleri teslimden hemen önce yeniden alınmalı (Dependabot ve diğer PR'lar birleşince değişir); kapsam değerleri CI çıktısından yazılmalı.
-- 7.2'deki tablo ve önlemler #122, #126 ve #128 birleşince 14.12.2026 kontrolüne göre güncellenmeli (özellikle A01, A04, A09 ve asistan uçlarının rol denetimi).
 - Bağımlılık taramasının teslim tarihine yakın yeniden çalıştırılması.
 
 ---
@@ -478,9 +477,9 @@ Yazacak kişi: ____
 | # | Bulgu | Durum |
 |---|---|---|
 | D1 | Deney 3 (SUS) yapılmadı (PBI-23) | Açık |
-| A7 | Erişim token'ı tarayıcıda `localStorage`'da tutuluyor; XSS olursa çalınabilir. Önyüz sayfasının (nginx'in sunduğu `index.html`) kendi CSP başlığı yok | Açık, kabul edilen risk (`docs/guvenlik-kontrolu.md`, A07 notu) |
+| A7 | Erişim token'ı tarayıcıda `localStorage`'da tutuluyor; XSS olursa çalınabilir. Önyüz sayfasına CSP eklendi (#124); riski hafifletir, kaldırmaz | Açık, kabul edilen risk (`docs/guvenlik-kontrolu.md`, A07 notu) |
 | S1, S3 | `main` dalının güncellenmesi, `v1.0` sürümü ve dal koruma kuralları (PBI-32) | `v1.0` etiketi yok; dal koruması depo sahibinin ayarı. Ekip kontrol etmeli |
-| S2 | İlk PR'ların (#10–#55) tek hesaptan açılıp incelenmeden birleştirilmesi; PR inceleme düzeni (PBI-34) | İnceleme düzeni hazırlanıyor. Ekip kontrol etmeli |
+| S2 | İlk PR'ların (#10–#55) tek hesaptan açılıp incelenmeden birleştirilmesi; PR inceleme düzeni (PBI-34) | PR şablonuna inceleme adımları eklendi (#119). Dönem sonu PR'ları (#119–#129) ekip onayı alınmadan, CI yeşil olduktan sonra birleştirildi. Ekip kontrol etmeli |
 | E2 | Gerçek commit yapan eşzamanlılık testlerinde kararsızlık riski (PBI-21) | Ekip kontrol etmeli |
 | E3 | Yeni arayüzün farklı tarayıcı, telefon ve üç rolle elle test edilmesi (PBI-22) | Ekip kontrol etmeli |
 | T5 | Önyüzde tekrarlanan bileşenler ve dağınık query key'ler (PBI-16) | Ekip kontrol etmeli |
@@ -488,7 +487,7 @@ Yazacak kişi: ____
 ### 8.2 Güvenlikte kalan riskler
 
 Kaynak: `docs/guvenlik-kontrolu.md`.
-- Token `localStorage`'da; önyüz sayfası için önerilen CSP gerçek tarayıcıda denenip eklenmeli.
+- Token `localStorage`'da; önyüz sayfasının CSP'si (#124) riski hafifletir ama kaldırmaz. HttpOnly çereze geçiş CSRF korumasıyla birlikte ileride değerlendirilebilir.
 - Kayıt ucunun sayacı bellekte ve süreç başına; birden fazla worker'da sınır worker sayısıyla çarpılır.
 - Giriş sayacında kontrol ve yazma ayrı adımlar; eşzamanlı isteklerde sınır birkaç deneme aşılabilir.
 - Çok sayıda IP kullanan bir saldırgan bir e-postaya 15 dakikada 50 hatalı denemeyle o hesabı kilitleyebilir (bilinçli kabul edilen bedel).

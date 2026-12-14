@@ -121,7 +121,7 @@ Türlere göre sayılar: Yeni 24, Değişti 24, Durum güncellemesi 9, Kaldırı
   "Kapsam dışında" listesi değişmez. Kargo takip numarası elle girilir; kargo firması entegrasyonu hâlâ kapsam dışıdır.
 
 - **Gerekçe:** Bu işler 1.0'da kapsamda yoktu, dönem içinde eklendi.
-- **Kanıt:** #80, #85, #86, #91, #92, #93, #99, #100, #101, #104; `feat/pbi-49` dalının birleştirmeleri (commit `1a09d37` – `e9baa5b`); `docs/teslim/final-raporu.md` (dal `docs/final-teslim`), 5.4.
+- **Kanıt:** #80, #85, #86, #91, #92, #93, #99, #100, #101, #104; `feat/pbi-49` dalının birleştirmeleri (commit `1a09d37` – `e9baa5b`); `docs/teslim/final-raporu.md`, 5.4.
 
 ### D-04 · 1.4 Tanımlar ve Kısaltmalar · Yeni
 
@@ -260,7 +260,7 @@ Türlere göre sayılar: Yeni 24, Değişti 24, Durum güncellemesi 9, Kaldırı
   > Durum (1.1): FR-01 – FR-19'un tamamı (17 Zorunlu, 2 İstenen) 1. dönem sonunda karşılanmıştır. Her gereksinim için kanıt Final Raporu 3.1'deki tabloda verilmiştir.
 
 - **Gerekçe:** Teslim durumunun belgede görünmesi.
-- **Kanıt:** `docs/teslim/final-raporu.md` (dal `docs/final-teslim`), 3.1.
+- **Kanıt:** `docs/teslim/final-raporu.md`, 3.1.
 
 ### D-15 · FR-20 · Durum güncellemesi
 
@@ -342,10 +342,10 @@ Türlere göre sayılar: Yeni 24, Değişti 24, Durum güncellemesi 9, Kaldırı
 
   | No | Alan | Gereksinim | Öncelik |
   |---|---|---|---|
-  | FR-27 | Kullanıcı | Sistem kritik yönetim işlemlerini (rol ve hesap durumu değişikliği, müşteri durumu, ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, kargo bilgisi düzeltmesi, stok sayımının tamamlanması, tedarikçi ve satın alma işlemleri) ve başarısız ya da engellenen giriş denemelerini işlemi yapan kullanıcı, tarih, eski ve yeni değer ve istemci adresiyle kaydetmelidir. Yönetici bu kayıtları tarih, olay türü ve kullanıcıya göre süzerek görüntüleyebilmelidir. | 1. dönemde eklendi |
+  | FR-27 | Kullanıcı | Sistem kritik yönetim işlemlerini (rol ve hesap durumu değişikliği, müşteri durumu, ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, kargo bilgisi düzeltmesi, stok sayımının tamamlanması ve iptali, tedarikçi ve satın alma işlemleri, satın alma taslağının düzenlenmesi, stok önerisi üretimi, öneri kararı ve öneri temizliği) ve başarısız ya da engellenen giriş denemelerini işlemi yapan kullanıcı, tarih, eski ve yeni değer ve istemci adresiyle kaydetmelidir. Yönetici bu kayıtları tarih, olay türü ve kullanıcıya göre süzerek görüntüleyebilmelidir. | 1. dönemde eklendi |
 
 - **Gerekçe:** OWASP A09 (günlük ve izleme) önlemi.
-- **Kanıt:** #57 (PBI-05); `backend/migrations/versions/0008_audit_logs.py`; `backend/app/controllers/audit_controller.py`; `backend/tests/test_audit.py`; `docs/api.md`, `GET /audit-logs`; `docs/kullanici-kilavuzu.md`, "İşlem geçmişi".
+- **Kanıt:** #57 (PBI-05); #122 (`recommendations_generated`, `recommendation_decided`, `recommendations_cleaned`); #126 (`purchase_order_updated`, `stock_count_cancelled`); `backend/migrations/versions/0008_audit_logs.py`; `backend/app/controllers/audit_controller.py`; `backend/tests/test_audit.py`, `backend/tests/test_security_review.py`; `docs/api.md`, `GET /audit-logs`; `docs/kullanici-kilavuzu.md`, "İşlem geçmişi".
 
 ### D-23 · FR-28 · Yeni
 

@@ -329,3 +329,15 @@ def test_query_endpoint_allows_staff(client, request, role):
     res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(user))
 
     assert res.status_code == 200
+
+
+def test_summary_numbers_use_turkish_thousands_separator():
+    svc = AssistantService(db=object())
+
+    stock = svc._format_summary(
+        "stock_summary", {"active_products": 32959, "critical_count": 1250, "today_movements": 1004}
+    )
+    movements = svc._format_summary("stock_movements", {"total": 12500})
+
+    assert stock == "Stok özeti: 32.959 aktif ürün, 1.250 kritik ürün, bugün 1.004 hareket."
+    assert movements == "Toplam 12.500 stok hareketi listelendi."

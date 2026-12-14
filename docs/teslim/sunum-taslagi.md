@@ -248,7 +248,7 @@ Canlı demo bozulursa sunum durmadan 30 saniye içinde yedeğe geçilir: önce s
    docker compose start backend
    ```
 
-   PR #124 birleşince bunun yerine `scripts/demo-sifirla.sh --yes erp` (Windows'ta `scripts/demo-sifirla.ps1`) kullanılır; arka ucu kendisi durdurup yeniden başlatır.
+   Bunun yerine `scripts/demo-sifirla.sh --yes erp` (Windows'ta `scripts/demo-sifirla.ps1`) kullanılır; arka ucu kendisi durdurup yeniden başlatır.
 
 2. Üç tarayıcıda çıkış yapıp yeniden giriş yap; müşteri sepetini boşalt.
 3. Uygulama yanıt vermiyorsa: `docker compose restart backend frontend`, ardından `http://localhost:8000/health`.
