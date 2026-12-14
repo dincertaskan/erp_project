@@ -390,6 +390,30 @@ def test_list_reads_each_category_forecast_band_once(db, make_product, make_cate
     assert sum("FROM forecasts" in s for s in statements) == 1
 
 
+def test_list_loads_products_and_categories_in_one_query_each(db, make_product, make_category):
+    for _ in range(2):
+        category = make_category()
+        for _ in range(2):
+            make_product(category, stock=1, min_stock=10)
+    RecommendationService(db).generate()
+    db.expire_all()
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        result = RecommendationService(db).list_recommendations()
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert len(result["items"]) == 4
+    assert sum("FROM products" in s for s in statements) == 1
+    assert sum("FROM categories" in s for s in statements) == 1
+
+
 def _audit_logs(db, event: AuditEvent) -> list[AuditLog]:
     return db.scalars(select(AuditLog).where(AuditLog.event_type == event).order_by(AuditLog.id)).all()
 
