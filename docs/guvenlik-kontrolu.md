@@ -1,31 +1,113 @@
 # Güvenlik Kontrolü (OWASP Top 10 – 2021)
 
-Tarih: 22.11.2026. Kapsam: `backend/` (FastAPI API) ve `frontend/` bağımlılıkları. Kontrol kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; sızma testi yapılmadı.
+Tarih: 14.12.2026 (dönem sonu güncellemesi; ilk kontrol 22.11.2026). Kapsam: `backend/` (FastAPI API) ve `frontend/` bağımlılıkları; bu güncellemede ayrıca 22.11.2026'dan sonra eklenen uçlar (aşağıda). Kontrol kod incelemesi, bağımlılık taraması ve otomatik testlerle yapıldı; sızma testi yapılmadı.
 
-Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmada giderildi), **Açık** (bulundu, giderilmedi), **Kapsam dışı** (gerekçesiyle), **doğrulanmadı** (kontrol edilemedi).
+Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmada giderildi), **Açık** (bulundu, giderilmedi), **Kapsam dışı** (gerekçesiyle), **doğrulanmadı** (kontrol edilemedi). Önem: **Orta**, **Düşük**, **Bilgi**.
 
 ## Özet
 
-| Madde | Konu | Sonuç |
+| Madde | Konu | Sonuç (14.12.2026) |
 |---|---|---|
-| A01 | Erişim denetimi hataları | Uygun (testlerle doğrulandı) |
-| A02 | Kriptografik hatalar | Düzeltildi |
-| A03 | Enjeksiyon | Uygun; Excel formül enjeksiyonu Düzeltildi |
-| A04 | Güvensiz tasarım | Düzeltildi (kalan risk belgelendi) |
-| A05 | Güvenlik yanlış yapılandırması | Düzeltildi |
-| A06 | Zafiyetli ve güncel olmayan bileşenler | Uygun |
-| A07 | Kimlik doğrulama hataları | Uygun (sınırlamalarla) |
+| A01 | Erişim denetimi hataları | Düzeltildi: bulgu 1 (`/assistant/validate`, #122) ve bulgu 7 (asistan uçlarında uç düzeyinde rol kısıtı, #128); 99 uç rol matrisiyle test edildi |
+| A02 | Kriptografik hatalar | Uygun (değişiklik yok) |
+| A03 | Enjeksiyon | Uygun |
+| A04 | Güvensiz tasarım | Düzeltildi (öneri miktarı sınırı; çift öneri kararı #122'de) |
+| A05 | Güvenlik yanlış yapılandırması | Uygun |
+| A06 | Zafiyetli ve güncel olmayan bileşenler | Uygun (0 zafiyet) |
+| A07 | Kimlik doğrulama hataları | Uygun (sınırlamalarla); önyüz CSP'si eklendi (#124) |
 | A08 | Yazılım ve veri bütünlüğü hataları | Uygun |
-| A09 | Güvenlik günlüğü ve izleme eksikleri | Uygun (sınırlamalarla) |
+| A09 | Güvenlik günlüğü ve izleme eksikleri | Düzeltildi (iki eksik olay; öneri olayları #122'de) |
 | A10 | Sunucu taraflı istek sahteciliği (SSRF) | Uygun |
 
-## Ayrıntılar
+## Dönem sonu güncellemesi (14.12.2026)
+
+### Kapsam: yeni uçlar
+
+Uygulamadaki 99 uç nokta (yöntem ve yol çifti) `tests/test_security_access.py` içindeki `ACCESS_MATRIX`'te tek tek, beklenen rolüyle listelenir. Test üç şeyi denetler: (1) uygulamadaki uçlar ile matris birebir aynıdır (yeni bir uç matrise yazılmadan eklenirse test kırılır); (2) her ucun bağımlılığındaki `require_roles` kısıtı matristeki rolle aynıdır; (3) her uç için anonim istek 401, izinli olmayan rol 403 alır, izinli rol yetki katmanını geçer (401/403 dışında bir kod). İncelenen yeni uçlar:
+
+| Uç grubu | Anonim | Müşteri | Depo | Yönetici |
+|---|---|---|---|---|
+| `POST /assistant/query` | 401 | 403 | stok araçları 200; satış raporu ve tahmin 403 | 200 |
+| `POST /assistant/confirm` | 401 | 403 | 200 | 200 |
+| `POST /assistant/validate` | 401 | 403 | 403 | 200 |
+| `/stock/recommendations*` (liste, metrik, üret, karar) | 401 | 403 | 403 | 200 |
+| `GET /purchase-orders`, `GET /purchase-orders/{id}`, `POST /purchase-orders/{id}/receive` | 401 | 403 | 200 | 200 |
+| `POST /purchase-orders`, `/drafts`, `PUT /{id}`, `/{id}/send`, `/{id}/cancel` | 401 | 403 | 403 | 200 |
+| `GET /suppliers`, `GET /suppliers/{id}` | 401 | 403 | 200 | 200 |
+| `POST /suppliers`, `PUT /suppliers/{id}`, `PATCH /suppliers/{id}/status` | 401 | 403 | 403 | 200 |
+| `/notifications*` (yalnızca kendi bildirimleri) | 401 | 403 | 200 | 200 |
+| `/stock/counts*` | 401 | 403 | 200 | 200 |
+| `/stock/anomalies`, `/stock/anomalies/benchmark` | 401 | 403 | 403 | 200 |
+| `GET /forecasts`, `POST /forecasts/run` | 401 | 403 | 403 | 200 |
+| `GET /catalog/products/{id}/also-bought` | 401 | 200 | 403 | 403 |
+| Barkod arama (`GET /products?search=<barkod>`) | 401 | 403 | 200 | 200 |
+
+Barkod okutma tarayıcının kendi `BarcodeDetector` arayüzüyle ve kamerayla yapılır; yeni bir paket eklenmedi. Okunan değer yalnızca ürün listesinin `search` parametresine gönderilir (en fazla 100 karakter, SKU ve ada göre ILIKE; `%`, `_` ve `\` kaçışlanır).
+
+### Bulgular
+
+| No | Madde | Önem | Bulgu | Durum | Test |
+|---|---|---|---|---|---|
+| 1 | A01 | Orta | `POST /assistant/validate` rol kısıtı olmadan giriş yapmış her kullanıcıya (müşteri dahil) açıktı. Veri döndürmez ama dahili doğrulama setini ve sonuçlarını gösterir. | **Düzeltildi (#122):** yalnızca yönetici. | `tests/test_security_access.py::test_assistant_validation_suite_is_admin_only`, rol matrisi |
+| 2 | A04 | Orta | `POST /stock/recommendations/{id}/decide` önerinin durumunu denetlemiyor ve satırı kilitlemiyordu; aynı öneriye iki kez (ya da eşzamanlı) karar verilince iki satın alma taslağı oluşuyordu. | **Düzeltildi (#122):** satır kilidi ve `RECOMMENDATION_ALREADY_DECIDED` 409. | `tests/test_recommendations.py` |
+| 3 | A04 | Düşük | Öneri düzeltmesinde (`action: adjust`) `quantity` için üst sınır yoktu. Satın alma satırı sınırını (1.000.000) aşan miktar servisteki taslak doğrulamasında yakalanmayan hataya, yani 500 yanıtına yol açıyordu. | **Düzeltildi:** `quantity` en fazla `MAX_ORDER_QTY`; aşan değer 422 döner, öneri beklemede kalır (`app/schemas/recommendation.py`). | `tests/test_security_review.py::test_adjusted_recommendation_quantity_is_bounded` |
+| 4 | A09 | Düşük | Satın alma taslağının düzenlenmesi (`PUT /purchase-orders/{id}`) günlüğe yazılmıyordu. Taslak oluşturulduktan sonra tedarikçi, satır ve maliyet değişse de günlükte yalnızca oluşturma anındaki toplam görünüyordu. | **Düzeltildi:** `purchase_order_updated` olayı; tedarikçi, beklenen tarih, satır sayısı ve toplam maliyetin eski ve yeni değeri yazılır. Kayıt yalnızca bu dört değerden en az biri değiştiyse yazılır (yalnızca ürün ya da birim maliyet değişip toplam aynı kalırsa yazılmaz). İşlem Geçmişi sayfasına etiketi eklendi. | `tests/test_security_review.py::test_purchase_order_draft_edit_is_audited` |
+| 5 | A09 | Düşük | Stok sayımının iptali günlüğe yazılmıyordu (yalnızca sayım kaydındaki `closed_by` alanında kalıyordu). Depo personeli başkasının açtığı sayımı da iptal edebildiği için İşlem Geçmişi'nde görünmesi gerekir. | **Düzeltildi:** `stock_count_cancelled` olayı (satır sayısıyla). | `tests/test_security_review.py::test_stock_count_cancellation_is_audited` |
+| 6 | A09 | Düşük | Öneri üretme ve öneri kararı (onay, düzeltme, ret) denetim günlüğüne yazılmıyor. Karar veren ve zaman öneri kaydında (`decided_by`, `decided_at`) tutulur; onaydan oluşan taslak `purchase_order_created` olarak günlüğe yazılır. | **Düzeltildi (#122):** `recommendations_generated`, `recommendation_decided` ve `recommendations_cleaned` olayları. | `tests/test_recommendations.py` |
+| 7 | A01 | Düşük | `POST /assistant/query` ve `/assistant/confirm` rol kısıtı olmadan açıktı; denetim yalnızca serviste yapılıyordu. Müşteri okuma araçlarında 403 alıyordu; yazma niyetli bir soruda yalnızca "onaylıyor musunuz" yanıtı (veri yok, işlem yok) dönüyordu. | **Düzeltildi (#128):** iki uç da yalnızca yönetici ve depo personeline açık; müşteri 403 alır. | `tests/test_security_access.py::test_customer_is_forbidden_on_assistant`, `test_assistant_query_and_confirm_are_staff_only_routes`, rol matrisi |
+| 8 | A01 | Bilgi | Yöneticiden depo rolüne alınan kullanıcı, daha önce aldığı "onay bekleyen öneri" bildirimlerini (ürün adı, miktar) görmeye devam eder; öneri sayfası 403 döner. | Kabul edildi. Bildirimler kullanıcıya özeldir, başka kullanıcıya açılmaz. | `tests/test_notifications.py::test_mark_read_is_personal_and_idempotent`, `tests/test_security_access.py::test_notification_list_and_count_show_only_own_notifications` |
+| 9 | A03 | Bilgi | `GET /stock/recommendations?status=` serbest metin alır (enum doğrulaması yok). Değer ORM parametresi olarak gider, enjeksiyon yoktur; bilinmeyen değer boş liste döndürür. | Kabul edildi. | – |
+
+### Maddelere göre yeni uçlar
+
+- **A01:** Yukarıdaki matris. IDOR: bildirim listesi, okunmamış sayısı ve "tümünü okundu işaretle" yalnızca oturumdaki kullanıcının satırlarını kapsar; başkasının bildirimini okundu işaretleme 404 döner (`tests/test_notifications.py`, `tests/test_security_access.py`). Müşteri yalnızca kendi siparişini görür ve iptal eder (önceki kontrol). Satın alma siparişini depo personeli görür ve teslim alır; oluşturamaz, düzenleyemez, gönderemez, iptal edemez (`tests/test_purchase_orders.py::test_warehouse_can_view_and_receive_only`, matris). Tedarikçileri depo görür, değiştiremez (`tests/test_suppliers.py`). Kombinasyon önerileri (`also-bought`) yalnızca müşteriye açıktır ve yalnızca satıştaki, stokta olan ürünleri döndürür.
+- **A03:** Asistan sorguyu küçük harfe çevirip anahtar kelimeyle eşler; SQL, `eval` ya da dinamik kod çalıştırma yoktur. Okuma araçlarının parametreleri (sayfa, tarih aralığı) sunucuda sabittir; sorgu en fazla 500 karakterdir. `confirm` yanıtındaki sorgu metni JSON olarak döner ve önyüzde React tarafından kaçışlanır. Arama parametreleri sınırlıdır ve kaçışlanır: satın alma kodu 40, tedarikçi 100, ürün ve barkod 100 karakter (`app/repositories/search.py`).
+- **A04:** Çift teslim alma: sipariş satırı kilitlenir, tamamı alınmış sipariş 409 döner, kalan miktardan fazlası reddedilir (`test_order_cannot_be_received_twice`, `test_concurrent_receipts_add_stock_once`, `RECEIPT_EXCEEDS_REMAINING`). Taslak ya da iptal edilmiş sipariş teslim alınamaz (`test_drafts_and_cancelled_orders_cannot_be_received`). Kapanmış sayım: tamamlanmış ya da iptal edilmiş sayıma satır eklenemez, silinemez, yeniden tamamlanamaz ve iptal edilemez (409 `STOCK_COUNT_CLOSED`; `test_completed_count_cannot_be_changed`, `test_cancelled_count_leaves_stock_alone`); eşzamanlı tamamlama farkı bir kez işler (`test_concurrent_completions_apply_the_difference_once`). Bekleyen siparişlerden az sayım reddedilir (`STOCK_COUNT_BELOW_RESERVED`). Çift öneri kararı ve öneri miktarı: bulgu 2 ve 3.
+- **A05:** Güvenlik başlıkları ara katmanla tüm yeni uçlara da eklenir. Swagger ve ReDoc üretimde kapalıdır (`docker-compose.prod.yml`: `ENABLE_DOCS: "false"`); geliştirmede açıktır.
+- **A07:** Yeni bir kimlik doğrulama yolu eklenmedi; tüm yeni uçlar aynı token ve sürüm denetimini kullanır.
+- **A08:** Bu dönemde arka uç ve önyüz bağımlılıklarında değişiklik yok; barkod için paket eklenmedi.
+- **A09:** Durum değiştiren yeni işlemler ve günlük olayları: tedarikçi ekleme/güncelleme/durum (`supplier_created`, `supplier_updated`), satın alma oluşturma, taslak düzenleme, gönderme, teslim alma, iptal (`purchase_order_created`, `purchase_order_updated`, `purchase_order_sent`, `purchase_order_received`, `purchase_order_cancelled`), sayım tamamlama ve iptali (`stock_count_completed`, `stock_count_cancelled`), kargo bilgisi düzeltmesi (`order_shipment_updated`). Sayım açma ve satır girişi stoğu değiştirmez, günlüğe yazılmaz. Tahminlerin elle çalıştırılması (`POST /forecasts/run`) yazılmaz: yalnızca yönetici yapabilir ve haftalık komutun ürettiği veriyi yeniden üretir (kabul edildi). Öneriler: bulgu 6.
+- **A10:** Yeni uçlar dış adrese istek atmaz. Kargo takibi yalnızca takip numarası ve firma adını saklar, tahmini teslim aralığını sunucuda hesaplar.
+- **Hız sınırı:** Giriş ve kayıt dışında hız sınırı yoktur. Ağır hesap yapan uçlar (`POST /forecasts/run`, `POST /stock/recommendations/generate`, `GET /stock/anomalies/benchmark`) yalnızca yöneticiye açıktır ve parametreleri sınırlıdır (`weeks_ahead` 1–12, `horizon_weeks` 1–8, `seed` ≤ 100000). Asistan sorguları sayfa boyutu 20 ile mevcut okuma servislerini çağırır. Kabul edildi (iç personel kullanımı).
+
+### Ayrı PR'larda düzeltilenler (#122, #128)
+
+#122 (`fix/recommendations-and-assistant`) şunları getirdi:
+
+- `/assistant/validate` yalnızca yönetici (bulgu 1).
+- Öneri kararında satır kilidi ve zaten karar verilmiş öneriye 409 `RECOMMENDATION_ALREADY_DECIDED` (bulgu 2).
+- Geçersiz karar ve maliyet girdisinde 500 yerine 422.
+- `/assistant/confirm` yalnızca bilinen işlem adlarını kabul eder ve hiçbir işlemin çalıştırılmadığını açıkça bildirir.
+- Asistan ve önerilerde iş günü İstanbul saatine göre hesaplanır.
+- Öneri olaylarının denetim günlüğüne yazılması: `recommendations_generated`, `recommendation_decided`, `recommendations_cleaned` (bulgu 6).
+
+#128 asistan sorgu ve onay uçlarına uç düzeyinde personel kısıtını ekledi (bulgu 7). İkisi birleştikten sonra rol matrisi (`tests/test_security_access.py`) bu üç ucu hedef rolleriyle, beklenen hata işareti olmadan test eder.
+
+### Bağımlılık taraması (14.12.2026)
+
+| Tarama | Araç | Sonuç |
+|---|---|---|
+| Arka uç (`requirements.txt`) | pip-audit 2.10.1 | Bilinen zafiyet yok |
+| Arka uç geliştirme (`requirements-dev.txt`) | pip-audit 2.10.1 | Bilinen zafiyet yok |
+| Önyüz üretim bağımlılıkları | `npm audit --omit=dev` (npm 11.21.0, `npm ci` sonrası) | 0 zafiyet |
+| Önyüz tüm bağımlılıklar | `npm audit` | 0 zafiyet |
+
+Tarama sürüm yükseltmesinden önce yapıldı; güvenli bağımlılık güncellemeleri sonradan #120 ile alındı. Tarama teslimden önce yeniden çalıştırılmalı.
+
+### Kalan kabul edilmiş riskler
+
+- **A07 – token `localStorage`'da:** Önyüz sayfası artık kendi `Content-Security-Policy` başlığını taşır (#124; politika aşağıda A05 ve A07 bölümlerinde). Token `localStorage`'da kalmaya devam eder; kalan risk A07 notunda.
+- Bulgu 8 ve 9 (yukarıda).
+- İlk kontrolde kabul edilen sınırlamalar (A04 kayıt ucu, A07 sayaçlar, A09 merkezi izleme) geçerliliğini korur.
+
+## Ayrıntılar (ilk kontrol, 22.11.2026)
 
 ### A01 – Erişim denetimi
 
 - `tests/test_security_access.py` uygulamadaki tüm uç noktaları otomatik toplar. Herkese açık olanlar (`/health`, `/auth/register`, `/auth/login`, Swagger/ReDoc/OpenAPI) dışındaki her uç nokta tokensız istekte 401 döndürür.
 - Müşteri tokenı personel uçlarında (`/users`, `/products`, `/stock`, `/orders`, `/customers`, `/dashboard`, `/reports`, `/categories`) 403 alır. Depo personeli yalnızca yönetici uçlarında 403 alır. Personel mağaza uçlarında (`/catalog`, `/me`) 403 alır.
-- Rol kısıtı olmayan korumalı uç yalnızca profil uçlarıdır (`/auth/me`, `/auth/me/password`). Yeni bir uç rol belirtmeden eklenirse test kırılır.
+- Rol kısıtı olmayan korumalı uç yalnızca profil uçlarıdır (`/auth/me`, `/auth/me/password`, `/auth/logout`). Yeni bir uç rol belirtmeden eklenirse test kırılır.
+  - *Not (14.12.2026):* 22.11.2026'dan sonra eklenen asistan uçları (`/assistant/query`, `/assistant/confirm`, `/assistant/validate`) da rol kısıtı olmadan eklenmişti; #122 ve #128 ile düzeltildi (bulgu 1 ve 7).
 - IDOR: müşteri başka müşterinin siparişini `/me/orders/{id}` ile göremez, iptal edemez ve listede bulamaz (404). Sorgular oturumdaki müşteriyle sınırlanır.
 - Müşteri kartına bağlanma: yöneticinin uygulamada açtığı bir kartın e-postasıyla kayıt olan kişi, davet kodu girmeden karta bağlanamaz ve kartın siparişlerini göremez (aşağıda A04). Hesaba bağlı bir kartın e-postasıyla yeni kayıt 409 döner; kart önceki sahibinden alınamaz (`tests/test_auth.py`, `tests/test_customers.py`).
 - Sonuç: **Uygun**.
@@ -63,6 +145,7 @@ Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmad
 - Düzeltme: CORS'ta `allow_credentials` kapatıldı. Kimlik doğrulama `Authorization` başlığıyla yapılır, çerez kullanılmaz. İzinli kaynaklar açık listedir (`localhost:5173` + `CORS_ORIGINS`); bilinmeyen kaynak reddedilir.
 - Beklenmeyen hatalarda ayrıntı istemciye dönmez, yalnızca sunucu loguna yazılır. İstek gövdelerinde tanımsız alanlar reddedilir.
 - Not: 500 yanıtları Starlette'in en dıştaki hata katmanında üretildiği için güvenlik başlıklarını taşımaz; gövde ayrıntı içermediği için risk düşüktür.
+- Düzeltme (önyüz): nginx önyüzün tüm yanıtlarına (`index.html`, `/assets/`, öteki statik dosyalar) `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` ve `Permissions-Policy: camera=(self), microphone=(), geolocation=()` ekler (`frontend/nginx-security-headers.conf`). Politika: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`. `'unsafe-inline'` yalnızca stil içindir (Ant Design CSS-in-JS); betikte `'unsafe-inline'` ve `'unsafe-eval'` yoktur. Üretim imajında başsız Chrome ile üç rolün tüm ana ekranları (grafikler, dış adresli ürün görselleri, barkod kamerası dahil) açıldı; konsolda CSP ihlali görülmedi.
 - Sonuç: **Düzeltildi**.
 
 ### A06 – Zafiyetli bileşenler
@@ -98,7 +181,8 @@ Sürümler tam olarak sabitlenmiştir (`==` ve `package-lock.json`); değişikli
   - API yanıtları kısıtlayıcı bir `Content-Security-Policy` (`default-src 'none'`), `X-Content-Type-Options: nosniff` ve `X-Frame-Options: DENY` taşır; böylece bir API yanıtı tarayıcıda belge olarak açılsa bile betik çalıştıramaz.
   - Excel dışa aktarımında formül enjeksiyonu engellenir (A03).
   - Çalınan bir token'ın ömrü sınırlıdır: en fazla 60 dakika geçerlidir ve kullanıcı çıkış yaptığında ya da şifresini değiştirdiğinde hemen geçersizleşir (token sürümü).
-- **Kalan risk:** Önyüz sayfasının (nginx'in sunduğu `index.html`) kendi `Content-Security-Policy` başlığı yoktur; API'nin CSP'si sayfada çalışan betikleri kısıtlamaz. Önerilen politika: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` (Ant Design satır içi stil kullandığından `style-src` için `'unsafe-inline'` gerekir). Gerçek tarayıcıda denenerek eklenmelidir.
+  - Önyüz sayfası da `Content-Security-Policy` taşır (A05): `script-src 'self'` satır içi ve dış kaynaklı betikleri, `connect-src 'self'` başka adreslere istek atılmasını engeller. Bir XSS açığı olsa bile enjekte edilen betik çalışmaz, token başka bir sunucuya `fetch` ile gönderilemez.
+- **Kalan risk (kabul edildi):** Token `localStorage`'da kalır; CSP riski hafifletir ama kaldırmaz (ör. uygulamanın kendi betiklerinde bir açık, ya da `img-src https:` üzerinden görsel adresine gömülerek sızdırma). HttpOnly çereze geçiş CSRF korumasıyla birlikte ileride değerlendirilebilir.
 
 ### A08 – Yazılım ve veri bütünlüğü
 
@@ -118,7 +202,7 @@ Sürümler tam olarak sabitlenmiştir (`==` ve `package-lock.json`); değişikli
 
 ### A10 – SSRF
 
-- Sunucu kullanıcıdan gelen bir adrese istek atmaz. Ürün görsel adresi (`image_url`) yalnızca `http(s)` olarak doğrulanıp saklanır, sunucu tarafından indirilmez.
+- Sunucu kullanıcıdan gelen bir adrese istek atmaz. Ürün görsel adresi (`image_url`) eklenirken ya da değiştirilirken yalnızca `https://` adresi olarak doğrulanıp saklanır (kural öncesi kaydedilmiş, değişmeyen `http://` adresleri korunur ama arayüzün CSP'si nedeniyle yüklenmez); sunucu tarafından indirilmez.
 - Sonuç: **Uygun**.
 
 ## Girdi doğrulama ve sınırlar
@@ -130,6 +214,7 @@ Sürümler tam olarak sabitlenmiştir (`==` ve `package-lock.json`); değişikli
 
 ## Testler
 
-- `tests/test_security_access.py`: uç nokta envanteri, 401/403 kontrolleri, token doğrulaması, IDOR.
+- `tests/test_security_access.py`: uç nokta envanteri, rol başına erişim matrisi (`ACCESS_MATRIX`: her uç için anonim, müşteri, depo ve yönetici), 401/403 kontrolleri, asistanın servis düzeyindeki rol kuralları, token doğrulaması, IDOR (siparişler, bildirimler).
+- `tests/test_security_review.py`: dönem sonu kontrolünde bulunan açıklar (öneri miktarı sınırı, satın alma taslağı düzenleme ve sayım iptali günlüğü).
 - `tests/test_security_headers.py`: güvenlik başlıkları ve dokümantasyon yollarında CSP istisnası.
 - `tests/test_security_config.py`: CORS davranışı ve JWT algoritma kısıtı.

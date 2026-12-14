@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.purchasing import MAX_ORDER_QTY
+
 
 class RecommendationGenerateRequest(BaseModel):
     category_id: int | None = None
@@ -10,9 +12,21 @@ class RecommendationGenerateRequest(BaseModel):
     shortage_cost: float = Field(default=5.0, gt=0)
 
 
+class RecommendationGenerateResponse(BaseModel):
+    """skipped toplam atlanan ürün sayısıdır; her ürün tek sebeple sayılır (sıra: bekleyen öneri, açık satın alma
+    siparişi, yakında reddedilmiş öneri)."""
+
+    created: int
+    skipped: int
+    skipped_pending: int = 0
+    skipped_open_order: int = 0
+    skipped_recently_rejected: int = 0
+
+
 class RecommendationDecisionRequest(BaseModel):
     action: str = Field(pattern="^(approve|adjust|reject)$")
-    quantity: int | None = Field(default=None, ge=1)
+    # Düzeltilen miktar satın alma taslağına yazılır; taslak satırının sınırını aşamaz.
+    quantity: int | None = Field(default=None, ge=1, le=MAX_ORDER_QTY)
     note: str | None = Field(default=None, max_length=500)
 
 

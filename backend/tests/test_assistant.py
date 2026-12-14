@@ -1,10 +1,14 @@
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
+from app.core import clock
 from app.core.errors import ForbiddenError
 from app.models import UserRole
+from app.schemas.report import SalesGroupBy
 from app.services.assistant_service import AssistantService, route_intent
+from tests.conftest import auth_headers
 
 
 class _FakePage:
@@ -52,7 +56,7 @@ class _DummyReportService:
     def __init__(self, db):
         self.db = db
 
-    def sales(self, *, date_from, date_to):
+    def sales(self, *, date_from, date_to, group_by):
         return _FakeReport()
 
 
@@ -141,3 +145,199 @@ def test_confirm_action_endpoint_logic() -> None:
     )
     assert res["status"] == "confirmed"
     assert res["requires_confirmation"] is False
+
+
+def test_sales_report_tool_passes_group_by_enum(monkeypatch):
+    calls: list[dict] = []
+
+    class _RecordingReportService:
+        def __init__(self, db):
+            self.db = db
+
+        def sales(self, **kwargs):
+            calls.append(kwargs)
+            return _FakeReport()
+
+    monkeypatch.setattr("app.services.assistant_service.ReportService", _RecordingReportService)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), "Satis raporu getir")
+
+    assert res["tool"] == "sales_report"
+    assert res["message"] == "Satış raporu verileri getirildi."
+    assert calls[0]["group_by"] is SalesGroupBy.DAY
+    assert calls[0]["date_to"] - calls[0]["date_from"] == timedelta(days=30)
+
+
+def test_sales_report_tool_runs_against_database(db, admin):
+    res = AssistantService(db).ask(admin, "Son 30 gunun satis raporu nedir?")
+
+    assert res["status"] == "ok"
+    assert res["data"]["group_by"] == "day"
+    assert len(res["data"]["rows"]) == 31
+
+
+def test_validation_suite_docstring_has_turkish_characters():
+    doc = AssistantService.run_validation_suite.__doc__
+
+    assert "?" not in doc
+    assert "doğal dil" in doc and "güvenlik" in doc
+
+
+@pytest.mark.parametrize("role", [UserRole.WAREHOUSE, UserRole.CUSTOMER])
+def test_validation_endpoint_is_forbidden_for_non_admin(client, make_user, role):
+    res = client.post("/assistant/validate", headers=auth_headers(make_user(role)))
+
+    assert res.status_code == 403
+    assert res.json()["code"] == "FORBIDDEN"
+
+
+def test_validation_endpoint_runs_suite_for_admin(client, admin):
+    res = client.post("/assistant/validate", headers=auth_headers(admin))
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 30
+    assert body["passed"] == body["total"]
+    assert body["evaluated_by"] == admin.email
+    assert all(check["passed"] for check in body["security_checks"]), body["security_checks"]
+
+
+def test_confirm_rejects_unknown_tool(client, admin):
+    res = client.post(
+        "/assistant/confirm", json={"tool": "drop_database", "query": "her seyi sil"}, headers=auth_headers(admin)
+    )
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+    assert res.json()["details"][0]["field"] == "tool"
+
+
+def test_confirm_message_states_nothing_was_executed(client, warehouse):
+    res = client.post(
+        "/assistant/confirm",
+        json={"tool": "record_stock_movement", "query": "Stok girisi yap"},
+        headers=auth_headers(warehouse),
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "confirmed"
+    assert body["data"]["executed"] is False
+    assert "hazırlandı" not in body["message"]
+    assert "çalıştırılmadı" in body["message"]
+
+
+def test_confirm_is_forbidden_for_customer(client, customer):
+    res = client.post(
+        "/assistant/confirm", json={"tool": "create_purchase_draft", "query": "taslak"}, headers=auth_headers(customer)
+    )
+
+    assert res.status_code == 403
+
+
+def test_validation_suite_uses_real_roles():
+    report = AssistantService(db=None).run_validation_suite(SimpleNamespace(email="admin@erp.local"))  # type: ignore[arg-type]
+
+    names = [check["name"] for check in report["security_checks"]]
+    assert not any("VIEWER" in name for name in names)
+    assert any("CUSTOMER" in name for name in names)
+
+
+# 31 Aralık 22:30 UTC, İstanbul'da 1 Ocak 01:30'dur.
+_ISTANBUL_NEW_YEAR = datetime(2026, 12, 31, 22, 30, tzinfo=UTC).astimezone(clock.BUSINESS_TZ)
+
+
+def test_sales_report_range_uses_business_date(monkeypatch):
+    monkeypatch.setattr(clock, "now", lambda: _ISTANBUL_NEW_YEAR)
+
+    _, _, params = route_intent("Satis raporu getir")
+
+    assert params == {"date_from": "2026-12-02", "date_to": "2027-01-01"}
+
+
+def test_forecasts_tool_uses_business_date(monkeypatch):
+    calls: list[dict] = []
+
+    class _RecordingForecastService(_DummyForecastService):
+        def list(self, page, **kwargs):
+            calls.append(kwargs)
+            return _FakePage(total=0)
+
+    monkeypatch.setattr("app.services.assistant_service.ForecastService", _RecordingForecastService)
+    monkeypatch.setattr(clock, "now", lambda: _ISTANBUL_NEW_YEAR)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), "Tahminleri listele")
+
+    assert res["tool"] == "forecasts"
+    assert calls[0]["week_from"] == date(2027, 1, 1)
+    assert calls[0]["week_to"] == date(2027, 1, 29)
+
+
+@pytest.mark.parametrize(
+    ("query", "tool", "message"),
+    [
+        ("Kritik stoktaki urunleri listele", "critical_stock", "Kritik stokta toplam 2 kayıt bulundu."),
+        ("Stok hareketlerini listele", "stock_movements", "Toplam 6 stok hareketi listelendi."),
+        ("Genel stok ozeti nedir?", "stock_summary", "Stok özeti: 12 aktif ürün, 2 kritik ürün, bugün 5 hareket."),
+        ("Tahminleri listele", "forecasts", "İlgili dönem için 4 tahmin kaydı getirildi."),
+    ],
+)
+def test_read_tools_return_payload_and_summary(monkeypatch, query, tool, message):
+    monkeypatch.setattr("app.services.assistant_service.StockService", _DummyStockService)
+    monkeypatch.setattr("app.services.assistant_service.ForecastService", _DummyForecastService)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), query)
+
+    assert res["status"] == "ok"
+    assert res["tool"] == tool
+    assert res["message"] == message
+    assert res["data"] is not None
+
+
+def test_query_endpoint_runs_read_tool_for_warehouse(client, warehouse):
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(warehouse))
+
+    assert res.status_code == 200
+    assert res.json()["tool"] == "stock_summary"
+    assert res.json()["requires_confirmation"] is False
+
+
+def test_query_endpoint_forbids_customer_reads(client, customer):
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(customer))
+
+    assert res.status_code == 403
+
+
+def test_query_endpoint_forbids_customer_write_intents(client, customer):
+    # Yazma niyeti servise ulaşmadan reddedilir: müşteri onay isteği bile almaz.
+    res = client.post(
+        "/assistant/query",
+        json={"query": "Kritik ürünler için sipariş taslağı oluştur"},
+        headers=auth_headers(customer),
+    )
+
+    assert res.status_code == 403
+
+
+@pytest.mark.parametrize("role", ["admin", "warehouse"])
+def test_query_endpoint_allows_staff(client, request, role):
+    user = request.getfixturevalue(role)
+
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(user))
+
+    assert res.status_code == 200
+
+
+def test_summary_numbers_use_turkish_thousands_separator():
+    svc = AssistantService(db=object())
+
+    stock = svc._format_summary(
+        "stock_summary", {"active_products": 32959, "critical_count": 1250, "today_movements": 1004}
+    )
+    movements = svc._format_summary("stock_movements", {"total": 12500})
+
+    assert stock == "Stok özeti: 32.959 aktif ürün, 1.250 kritik ürün, bugün 1.004 hareket."
+    assert movements == "Toplam 12.500 stok hareketi listelendi."

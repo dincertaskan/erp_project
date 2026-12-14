@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { recommendationsApi } from '@/api/recommendations';
+import { ApiError } from '@/api/client';
+import { recommendationsApi, type StockRecommendationItem } from '@/api/recommendations';
 import { StockRecommendationsPage } from './StockRecommendationsPage';
 
 vi.mock('@/api/recommendations', () => ({
@@ -23,12 +24,14 @@ describe('StockRecommendationsPage', () => {
           recommended_quantity: 20,
           adjusted_quantity: null,
           final_quantity: 20,
-          reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+          reason: 'Talep ve tedarik süresine göre 20 adet önerildi.',
           status: 'pending',
           decision_note: null,
           decided_at: null,
           created_at: '2026-12-06T10:00:00Z',
-          forecast_band: [{ forecast_week: '2026-12-14', q10: 10, q50: 18, q90: 25, model_name: 'moving_average_4w' }],
+          forecast_band: [
+            { forecast_week: '2026-12-14', q10: 10.25, q50: 18, q90: 1250.5, model_name: 'moving_average_4w' },
+          ],
         },
       ],
       metrics: {
@@ -52,7 +55,7 @@ describe('StockRecommendationsPage', () => {
         recommended_quantity: 20,
         adjusted_quantity: null,
         final_quantity: 20,
-        reason: 'Talep ve tedarik s?resine g?re 20 adet ?nerildi.',
+        reason: 'Talep ve tedarik süresine göre 20 adet önerildi.',
         status: 'approved',
         decision_note: null,
         decided_at: '2026-12-06T10:05:00Z',
@@ -73,10 +76,102 @@ describe('StockRecommendationsPage', () => {
     });
     render(<StockRecommendationsPage />);
     expect(await screen.findByText('Mouse')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Tahmin band? grafi?i' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Tahmin bandı grafiği' })).toBeInTheDocument();
+    expect(screen.getByText('14.12.2026')).toBeInTheDocument();
+    expect(screen.getByText(/10,25/)).toHaveTextContent('10,25 / 18 / 1.250,5');
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
     await waitFor(() =>
       expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }),
     );
+  });
+
+  it('shows the server message and reloads when the recommendation was already decided', async () => {
+    const pending: StockRecommendationItem = {
+      id: 7,
+      product_id: 10,
+      product_name: 'Klavye',
+      product_sku: 'KB-1',
+      category_id: null,
+      category_name: null,
+      forecast_week: '2026-12-14',
+      recommended_quantity: 5,
+      adjusted_quantity: null,
+      final_quantity: 5,
+      reason: 'Test',
+      status: 'pending',
+      decision_note: null,
+      decided_at: null,
+      created_at: '2026-12-06T10:00:00Z',
+      forecast_band: [],
+    };
+    const metrics = {
+      total_decided: 1,
+      approved_count: 1,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 1,
+      acceptance_rate: 100,
+    };
+    vi.mocked(recommendationsApi.list)
+      .mockResolvedValueOnce({ items: [pending], metrics })
+      .mockResolvedValueOnce({ items: [{ ...pending, status: 'approved' }], metrics });
+    vi.mocked(recommendationsApi.decide).mockRejectedValue(
+      new ApiError(409, 'RECOMMENDATION_ALREADY_DECIDED', 'Bu öneri için zaten karar verilmiş.'),
+    );
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Reddet' }));
+    expect(await screen.findByText('Bu öneri için zaten karar verilmiş.')).toBeInTheDocument();
+    await waitFor(() => expect(recommendationsApi.list).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reddet' })).not.toBeInTheDocument());
+  });
+
+  it('reports how many recommendations were created and skipped', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({
+      created: 1250,
+      skipped: 1003,
+      skipped_pending: 1000,
+      skipped_open_order: 0,
+      skipped_recently_rejected: 3,
+    });
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(
+      await screen.findByText(
+        '1.250 yeni öneri oluşturuldu; 1.003 ürün atlandı (bekleyen önerisi var: 1.000, önerisi son 7 günde reddedildi: 3).',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says so when no product needs reordering', async () => {
+    const metrics = {
+      total_decided: 0,
+      approved_count: 0,
+      adjusted_count: 0,
+      rejected_count: 0,
+      accepted_count: 0,
+      acceptance_rate: 0,
+    };
+    vi.mocked(recommendationsApi.list).mockResolvedValue({ items: [], metrics });
+    vi.mocked(recommendationsApi.generate).mockResolvedValue({
+      created: 0,
+      skipped: 0,
+      skipped_pending: 0,
+      skipped_open_order: 0,
+      skipped_recently_rejected: 0,
+    });
+    render(<StockRecommendationsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Öneri Üret' }));
+    expect(
+      await screen.findByText('Yeni öneri oluşturulmadı: stoğu kritik eşiğin altında olan ürün yok.'),
+    ).toBeInTheDocument();
   });
 });

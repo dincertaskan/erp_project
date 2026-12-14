@@ -1,0 +1,2 @@
+# Kabuk betikleri Windows'ta da LF satır sonuyla çıkarılır (CRLF ile bash çalışmaz).
+*.sh text eol=lf

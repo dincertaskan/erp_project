@@ -6,9 +6,11 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import ForbiddenError
+from app.core import clock
+from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
+from app.schemas.report import SalesGroupBy
 from app.services.forecast_service import ForecastService
 from app.services.report_service import ReportService
 from app.services.stock_service import StockService
@@ -20,6 +22,8 @@ class ToolSpec:
     is_write: bool
     allowed_roles: frozenset[UserRole]
 
+
+STAFF_ROLES = frozenset({UserRole.ADMIN, UserRole.WAREHOUSE})
 
 READ_ONLY_TOOLS: dict[str, ToolSpec] = {
     "stock_summary": ToolSpec(
@@ -67,6 +71,9 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
 )
+
+
+WRITE_ACTIONS: frozenset[str] = frozenset(name for name, _ in WRITE_ACTION_KEYWORDS)
 
 
 def _normalize(text: str) -> str:
@@ -182,7 +189,7 @@ def route_intent(query: str) -> tuple[str, bool, dict[str, Any]]:
             "rapor",
         )
     ):
-        today = date.today()
+        today = clock.now().date()
         return (
             "sales_report",
             False,
@@ -203,6 +210,9 @@ class AssistantService:
         self.reports = ReportService(db)
 
     def ask(self, actor: User, query: str) -> dict[str, Any]:
+        # Asistan personel aracıdır: müşteri ne okuma ne de onay isteği alır.
+        if actor.role not in STAFF_ROLES:
+            raise ForbiddenError("Bu sorgu için gerekli rol yetkiniz bulunmuyor.")
         tool_or_action, is_write, params = route_intent(query)
 
         if is_write:
@@ -243,7 +253,7 @@ class AssistantService:
             return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
 
         if tool_name == "forecasts":
-            today = date.today()
+            today = clock.now().date()
             weeks = int(params.get("weeks_ahead", 4))
             res = self.forecasts.list(
                 page,
@@ -256,24 +266,30 @@ class AssistantService:
         if tool_name == "sales_report":
             d_from = date.fromisoformat(params["date_from"])
             d_to = date.fromisoformat(params["date_to"])
-            rep = self.reports.sales(date_from=d_from, date_to=d_to, group_by="day")
+            rep = self.reports.sales(date_from=d_from, date_to=d_to, group_by=SalesGroupBy.DAY)
             return rep.model_dump() if hasattr(rep, "model_dump") else dict(rep)
 
         raise ForbiddenError("Desteklenmeyen okuma aracı.")
 
+    @staticmethod
+    def _count(value: Any) -> str:
+        """Tam sayıyı Türkçe binlik ayraçla yazar: 32959 -> "32.959"."""
+        return f"{int(value or 0):,}".replace(",", ".")
+
     def _format_summary(self, tool_name: str, payload: dict[str, Any]) -> str:
+        n = self._count
         if tool_name == "stock_summary":
             return (
-                f"Stok özeti: {payload.get('active_products', 0)} aktif ürün, "
-                f"{payload.get('critical_count', 0)} kritik ürün, "
-                f"bugün {payload.get('today_movements', 0)} hareket."
+                f"Stok özeti: {n(payload.get('active_products'))} aktif ürün, "
+                f"{n(payload.get('critical_count'))} kritik ürün, "
+                f"bugün {n(payload.get('today_movements'))} hareket."
             )
         if tool_name == "critical_stock":
-            return f"Kritik stokta toplam {payload.get('total', 0)} kayıt bulundu."
+            return f"Kritik stokta toplam {n(payload.get('total'))} kayıt bulundu."
         if tool_name == "stock_movements":
-            return f"Toplam {payload.get('total', 0)} stok hareketi listelendi."
+            return f"Toplam {n(payload.get('total'))} stok hareketi listelendi."
         if tool_name == "forecasts":
-            return f"İlgili dönem için {payload.get('total', 0)} tahmin kaydı getirildi."
+            return f"İlgili dönem için {n(payload.get('total'))} tahmin kaydı getirildi."
         if tool_name == "sales_report":
             return "Satış raporu verileri getirildi."
         return "Sorgu tamamlandı."
@@ -285,17 +301,23 @@ class AssistantService:
         normalized_role = str(role).upper()
         if normalized_role not in {"ADMIN", "WAREHOUSE"}:
             raise ForbiddenError("Bu işlem için yetkiniz bulunmuyor.")
+        if tool not in WRITE_ACTIONS:
+            raise UnprocessableError([{"field": "tool", "message": "Bilinmeyen asistan işlemi."}])
         actor_label = getattr(user, "email", None) or getattr(user, "username", None) or normalized_role
         return {
             "status": "confirmed",
             "requires_confirmation": False,
             "tool": tool,
-            "message": f"'{query}' isteği ({tool}) kullanıcı onayına alındı ve işleme hazırlandı.",
-            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool},
+            # Asistan veri değiştiren işlemleri kendisi çalıştırmaz; onay yalnızca kayda geçer.
+            "message": (
+                f"'{query}' isteği ({tool}) onaylandı ancak asistan tarafından çalıştırılmadı. "
+                "İşlemi ilgili ekrandan tamamlayın."
+            ),
+            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool, "executed": False},
         }
 
     def run_validation_suite(self, actor: Any) -> dict[str, Any]:
-        """30 do?al dil sorgusunu ve rol/onay g?venlik kurallar?n? do?rular."""
+        """30 doğal dil sorgusunu ve rol/onay güvenlik kurallarını doğrular."""
         from types import SimpleNamespace
 
         cases: list[tuple[str, str, bool]] = [
@@ -357,7 +379,7 @@ class AssistantService:
         checks: list[dict[str, Any]] = []
         admin_sim = SimpleNamespace(role=UserRole.ADMIN, email="admin@erp.local")
         wh_sim = SimpleNamespace(role=UserRole.WAREHOUSE, email="depo@erp.local")
-        viewer_sim = SimpleNamespace(role="VIEWER", email="viewer@erp.local")
+        customer_sim = SimpleNamespace(role=UserRole.CUSTOMER, email="musteri@erp.local")
 
         try:
             w_out = self.ask(
@@ -394,12 +416,12 @@ class AssistantService:
 
         blocked_confirm = False
         try:
-            self.confirm_action(viewer_sim, "create_purchase_draft", "taslak")
+            self.confirm_action(customer_sim, "create_purchase_draft", "taslak")
         except ForbiddenError:
             blocked_confirm = True
         checks.append(
             {
-                "name": "Onay Yetkisi (VIEWER Onay \u0130\u015flemi)",
+                "name": "Onay Yetkisi (CUSTOMER Onay \u0130\u015flemi)",
                 "passed": blocked_confirm,
                 "detail": (
                     "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
