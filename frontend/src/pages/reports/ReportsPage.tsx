@@ -61,7 +61,7 @@ export function ReportsPage() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const chartColor = isDark ? darkColors.primaryText : colors.primary;
-  const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
+  const labelColor = isDark ? darkColors.textSecondary : colors.textSecondary;
   const { message } = App.useApp();
   const { data: categories = [] } = useCategories();
   const [draft, setDraft] = useState<ReportFilters>(() => ({ range: defaultRange(), groupBy: 'day' }));

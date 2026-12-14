@@ -14,7 +14,7 @@ export function SalesTrendChart({ data, granularity }: { data: TrendPoint[]; gra
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
   const chartColor = isDark ? darkColors.primaryText : colors.primary;
-  const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
+  const labelColor = isDark ? darkColors.textSecondary : colors.textSecondary;
 
   const points = data.map((point) => ({
     label: formatWithMonthName(point.date, granularity === 'day' ? 'D MMM' : 'MMM YY'),

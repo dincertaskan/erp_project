@@ -33,19 +33,19 @@
   --c-primary: #e0a870;
   --c-primary-hover: #ecc291;
   --c-primary-active: #ecc291;
-  --c-primary-soft: #3b2a1f;
-  --c-primary-soft-border: #6b4a33;
-  --c-avatar-bg: #3b2a1f;
+  --c-primary-soft: #333940;
+  --c-primary-soft-border: #5a626c;
+  --c-avatar-bg: #3a414a;
   --c-brand: #e0a870;
-  --c-page-bg: #0f172a;
-  --c-surface: #1e293b;
-  --c-surface-hover: #334155;
-  --c-border: #334155;
-  --c-border-strong: #475569;
-  --c-text: #f1f5f9;
-  --c-text-strong: #e2e8f0;
-  --c-text-secondary: #cbd5e1;
-  --c-text-subtle: #94a3b8;
+  --c-page-bg: #1a1d21;
+  --c-surface: #23272c;
+  --c-surface-hover: #323840;
+  --c-border: #3b4148;
+  --c-border-strong: #7a838e;
+  --c-text: #e9ebee;
+  --c-text-strong: #dde1e5;
+  --c-text-secondary: #b4bac2;
+  --c-text-subtle: #a0a7b0;
   --c-danger: #fca5a5;
   --c-success: #6ee7b7;
   --c-warning: #fcd34d;
@@ -56,7 +56,7 @@
 }
 
 :root[data-theme='dark'] .shop-header.is-scrolled {
-  background: rgba(30, 41, 59, 0.95);
+  background: rgba(35, 39, 44, 0.95);
 }
 
 html,
