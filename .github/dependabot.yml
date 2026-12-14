@@ -28,6 +28,16 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@ant-design/icons"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 `baseUrl` seçeneğini kaldırdı; geçiş ayrı PR'da yapılacak.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /e2e
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
     directory: /
