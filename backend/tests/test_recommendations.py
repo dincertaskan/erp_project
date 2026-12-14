@@ -20,6 +20,8 @@ from app.models import (
     User,
 )
 from app.schemas.recommendation import RecommendationDecisionRequest
+from app.services import audit
+from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 from app.services.recommendation_service import RecommendationService
 from tests.conftest import auth_headers
 
@@ -360,3 +362,35 @@ def test_decision_is_audited(client, db, admin, make_product, payload, status, q
     assert log.new_value["order_quantity"] == quantity
     assert log.new_value["purchase_order_id"] == order_id
     assert (order_id is not None) == bool(drafts)
+
+
+@pytest.mark.parametrize(("action", "quantity"), [("approve", None), ("adjust", 20), ("reject", None)])
+def test_decision_status_draft_and_audit_commit_together(db, admin, make_product, monkeypatch, action, quantity):
+    rec = _pending_recommendation(db, make_product)
+    record = audit.record
+
+    def failing_record(session, event, **kwargs):
+        if event == AuditEvent.RECOMMENDATION_DECIDED:
+            raise RuntimeError("denetim kaydı yazılamadı")
+        return record(session, event, **kwargs)
+
+    monkeypatch.setattr(audit, "record", failing_record)
+
+    with pytest.raises(RuntimeError):
+        RecommendationService(db).decide(admin, rec.id, RecommendationDecisionRequest(action=action, quantity=quantity))
+    db.rollback()
+    db.expire_all()
+
+    stored = db.get(StockRecommendation, rec.id)
+    assert (stored.status, stored.decided_at, stored.adjusted_quantity) == ("pending", None, None)
+    assert _draft_count(db, rec.product_id) == 0
+    assert _audit_logs(db, AuditEvent.PURCHASE_ORDER_CREATED) == []
+
+
+def test_create_drafts_still_commits_by_default(db, admin, make_product):
+    rec = _pending_recommendation(db, make_product)
+
+    PurchaseOrderService(db).create_drafts(admin, [DraftItem(product_id=rec.product_id, quantity=3)])
+    db.rollback()
+
+    assert _draft_count(db, rec.product_id) == 1

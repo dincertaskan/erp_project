@@ -232,6 +232,8 @@ class RecommendationService:
         recommendation_id: int,
         payload: RecommendationDecisionRequest,
     ) -> RecommendationDecisionResponse:
+        """Öneriye karar verir. Durum değişikliği, onay/düzeltmede açılan taslak satın alma siparişi ve
+        recommendation_decided denetim kaydı tek işlemde commit edilir; biri başarısız olursa hiçbiri kalmaz."""
         # Satır kilitlenir: aynı öneriye eşzamanlı iki karar ikinci bir taslak sipariş üretemez.
         rec = self.db.scalar(
             select(StockRecommendation)
@@ -281,6 +283,7 @@ class RecommendationService:
                 actor,
                 [DraftItem(product_id=rec.product_id, quantity=order_qty)],
                 note=payload.note or f"Öneri #{rec.id} onayından oluşturuldu",
+                commit=False,
             )
             drafts_created = len(draft_res.orders)
             order_id = draft_res.orders[0].id if draft_res.orders else None
