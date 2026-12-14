@@ -103,7 +103,7 @@ docker compose exec -T db pg_restore -U erp -d erp --clean --if-exists < demo-ha
 docker compose start backend
 ```
 
-PR #124 birleşince bu el komutları yerine oradaki demo komutları tercih edilmeli: `scripts/demo-hazirla.sh` (Windows'ta `.ps1`) dökümü `demo/demo.dump` dosyasına alır; `scripts/demo-sifirla.sh --yes erp` arka ucu durdurur, veritabanını silip dökümden yeniden oluşturur ve arka ucu yeniden başlatır.
+Bu el komutları yerine depodaki demo komutları tercih edilmeli: `scripts/demo-hazirla.sh` (Windows'ta `.ps1`) dökümü `demo/demo.dump` dosyasına alır; `scripts/demo-sifirla.sh --yes erp` arka ucu durdurur, veritabanını silip dökümden yeniden oluşturur ve arka ucu yeniden başlatır.
 
 Geri yüklemeden sonra tarayıcılarda çıkış yapıp yeniden girin (token sürümleri dökümdeki haline döner) ve müşteri sepetinin boş olduğunu kontrol edin (sepet tarayıcıda tutulur).
 

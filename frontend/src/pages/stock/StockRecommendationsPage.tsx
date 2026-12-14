@@ -8,7 +8,7 @@ import {
   recommendationsApi,
   type StockRecommendationItem,
 } from '@/api/recommendations';
-import { formatNumber } from '@/utils/format';
+import { formatDate, formatDecimal, formatNumber } from '@/utils/format';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: 'Beklemede', color: 'gold' },
@@ -221,7 +221,7 @@ export function StockRecommendationsPage() {
             {band.map((pt) => (
               <div key={pt.forecast_week} style={{ flex: 1, textAlign: 'center' }}>
                 <div style={{ fontSize: 12 }}>
-                  {pt.q10} / <strong>{pt.q50}</strong> / {pt.q90}
+                  {formatDecimal(pt.q10)} / <strong>{formatDecimal(pt.q50)}</strong> / {formatDecimal(pt.q90)}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center', gap: 4, alignItems: 'flex-end', height: 80 }}>
                   <div
@@ -247,7 +247,7 @@ export function StockRecommendationsPage() {
                   />
                 </div>
                 <Text type="secondary" style={{ fontSize: 11 }}>
-                  {pt.forecast_week}
+                  {formatDate(pt.forecast_week)}
                 </Text>
               </div>
             ))}

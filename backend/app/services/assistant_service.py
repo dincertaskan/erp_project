@@ -271,19 +271,25 @@ class AssistantService:
 
         raise ForbiddenError("Desteklenmeyen okuma aracı.")
 
+    @staticmethod
+    def _count(value: Any) -> str:
+        """Tam sayıyı Türkçe binlik ayraçla yazar: 32959 -> "32.959"."""
+        return f"{int(value or 0):,}".replace(",", ".")
+
     def _format_summary(self, tool_name: str, payload: dict[str, Any]) -> str:
+        n = self._count
         if tool_name == "stock_summary":
             return (
-                f"Stok özeti: {payload.get('active_products', 0)} aktif ürün, "
-                f"{payload.get('critical_count', 0)} kritik ürün, "
-                f"bugün {payload.get('today_movements', 0)} hareket."
+                f"Stok özeti: {n(payload.get('active_products'))} aktif ürün, "
+                f"{n(payload.get('critical_count'))} kritik ürün, "
+                f"bugün {n(payload.get('today_movements'))} hareket."
             )
         if tool_name == "critical_stock":
-            return f"Kritik stokta toplam {payload.get('total', 0)} kayıt bulundu."
+            return f"Kritik stokta toplam {n(payload.get('total'))} kayıt bulundu."
         if tool_name == "stock_movements":
-            return f"Toplam {payload.get('total', 0)} stok hareketi listelendi."
+            return f"Toplam {n(payload.get('total'))} stok hareketi listelendi."
         if tool_name == "forecasts":
-            return f"İlgili dönem için {payload.get('total', 0)} tahmin kaydı getirildi."
+            return f"İlgili dönem için {n(payload.get('total'))} tahmin kaydı getirildi."
         if tool_name == "sales_report":
             return "Satış raporu verileri getirildi."
         return "Sorgu tamamlandı."

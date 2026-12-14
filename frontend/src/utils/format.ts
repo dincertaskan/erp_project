@@ -9,6 +9,7 @@ const tr = (value: string | Date) => dayjs(value).locale('tr');
 
 const numberFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const integerFormat = new Intl.NumberFormat('tr-TR');
+const decimalFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
 
 /** 1250 -> "1.250,00 ₺" */
 export function formatCurrency(value: number | string | null | undefined): string {
@@ -22,6 +23,12 @@ export function formatCurrency(value: number | string | null | undefined): strin
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined) return '–';
   return integerFormat.format(value);
+}
+
+/** 10.25 -> "10,25", 1250.5 -> "1.250,5" (en fazla iki ondalık) */
+export function formatDecimal(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '–';
+  return decimalFormat.format(value);
 }
 
 /** ISO tarih -> "12.11.2026 14:30" */

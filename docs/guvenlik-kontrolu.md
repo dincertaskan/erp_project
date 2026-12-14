@@ -92,12 +92,12 @@ Barkod okutma tarayıcının kendi `BarcodeDetector` arayüzüyle ve kamerayla y
 | Önyüz üretim bağımlılıkları | `npm audit --omit=dev` (npm 11.21.0, `npm ci` sonrası) | 0 zafiyet |
 | Önyüz tüm bağımlılıklar | `npm audit` | 0 zafiyet |
 
-Sürüm yükseltmesi yapılmadı; bağımlılık güncellemeleri ayrı PR'da (#120) ele alınıyor.
+Tarama sürüm yükseltmesinden önce yapıldı; güvenli bağımlılık güncellemeleri sonradan #120 ile alındı. Tarama teslimden önce yeniden çalıştırılmalı.
 
 ### Kalan kabul edilmiş riskler
 
 - **A07 – token `localStorage`'da:** Önyüz sayfası artık kendi `Content-Security-Policy` başlığını taşır (#124; politika aşağıda A05 ve A07 bölümlerinde). Token `localStorage`'da kalmaya devam eder; kalan risk A07 notunda.
-- Bulgu 6, 7, 8 ve 9 (yukarıda).
+- Bulgu 8 ve 9 (yukarıda).
 - İlk kontrolde kabul edilen sınırlamalar (A04 kayıt ucu, A07 sayaçlar, A09 merkezi izleme) geçerliliğini korur.
 
 ## Ayrıntılar (ilk kontrol, 22.11.2026)

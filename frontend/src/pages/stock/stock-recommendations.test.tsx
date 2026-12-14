@@ -29,7 +29,9 @@ describe('StockRecommendationsPage', () => {
           decision_note: null,
           decided_at: null,
           created_at: '2026-12-06T10:00:00Z',
-          forecast_band: [{ forecast_week: '2026-12-14', q10: 10, q50: 18, q90: 25, model_name: 'moving_average_4w' }],
+          forecast_band: [
+            { forecast_week: '2026-12-14', q10: 10.25, q50: 18, q90: 1250.5, model_name: 'moving_average_4w' },
+          ],
         },
       ],
       metrics: {
@@ -75,6 +77,8 @@ describe('StockRecommendationsPage', () => {
     render(<StockRecommendationsPage />);
     expect(await screen.findByText('Mouse')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Tahmin bandı grafiği' })).toBeInTheDocument();
+    expect(screen.getByText('14.12.2026')).toBeInTheDocument();
+    expect(screen.getByText(/10,25/)).toHaveTextContent('10,25 / 18 / 1.250,5');
     fireEvent.click(screen.getByRole('button', { name: 'Onayla' }));
     await waitFor(() =>
       expect(recommendationsApi.decide).toHaveBeenCalledWith(1, { action: 'approve', quantity: undefined }),
