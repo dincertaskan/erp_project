@@ -7,6 +7,9 @@
 - Aynı IP'den 15 dakikada 20 hatalı deneme (e-postalar farklı olsa da): o IP engellenir (çok hesaba yayılan
   kaba kuvvet).
 
+Şifre değiştirmede hatalı girilen mevcut şifre de aynı sayaca, kullanıcının e-postasıyla yazılır; çalınmış bir
+token'la şifre tahmini giriş ucundaki tahminle birlikte sınırlanır.
+
 Sayaçlar login_attempts tablosundadır; uygulama yeniden başlayınca korunur, tüm uvicorn süreçleri aynı sayacı görür.
 Kontrol ve yazma ayrı adımlar olduğundan eşzamanlı isteklerde sınır birkaç deneme aşılabilir; amaç tahmini
 pratikte imkânsız kılmaktır, tam sayım değil.
@@ -32,7 +35,7 @@ MAX_FAILURES_PER_IP = 20
 WINDOW = timedelta(minutes=15)
 
 # Saldırganın üretebildiği giriş kayıtları; saklama süresi dolunca silinir.
-LOGIN_AUDIT_EVENTS = (AuditEvent.LOGIN_FAILED, AuditEvent.LOGIN_THROTTLED)
+LOGIN_AUDIT_EVENTS = (AuditEvent.LOGIN_FAILED, AuditEvent.LOGIN_THROTTLED, AuditEvent.PASSWORD_CHANGE_FAILED)
 
 
 class LoginThrottle:
