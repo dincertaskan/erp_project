@@ -405,14 +405,18 @@ def test_generate_is_audited_with_counts(client, db, admin, make_product):
     assert first.actor_id == admin.id
     assert first.entity_type == "recommendation"
     counts = {"skipped_pending": 0, "skipped_open_order": 0, "skipped_recently_rejected": 0}
-    assert first.new_value == {"created": 1, "skipped": 0, **counts, "category_id": product.category_id}
-    assert second.new_value == {
-        "created": 0,
-        "skipped": 1,
-        **counts,
-        "skipped_pending": 1,
-        "category_id": product.category_id,
-    }
+    category = {"category_id": product.category_id, "category_name": product.category.name}
+    assert first.new_value == {"created": 1, "skipped": 0, **counts, **category}
+    assert second.new_value == {"created": 0, "skipped": 1, **counts, "skipped_pending": 1, **category}
+
+
+def test_generate_for_all_categories_audits_no_category(db, make_product):
+    make_product(stock=1, min_stock=10)
+
+    RecommendationService(db).generate()
+
+    (log,) = _audit_logs(db, AuditEvent.RECOMMENDATIONS_GENERATED)
+    assert (log.new_value["category_id"], log.new_value["category_name"]) == (None, None)
 
 
 @pytest.mark.parametrize(

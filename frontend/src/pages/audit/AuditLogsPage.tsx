@@ -84,11 +84,14 @@ const entityLinks: Partial<Record<AuditLog['entity_type'], string>> = {
 };
 
 // Kayıtta saklanan ama ekranda okunur karşılığı başka alanda gösterilen alanlar.
-const hiddenFields = new Set(['purchase_order_id']);
+const hiddenFields = new Set(['purchase_order_id', 'category_name']);
 
 function formatValue(row: AuditLog, key: string, value: unknown): string {
   if (key === 'category_id' && row.entity_type === 'recommendation') {
-    return value === null || value === undefined ? 'Tümü' : `#${String(value)}`;
+    if (value === null || value === undefined) return 'Tümü';
+    // Üretim kaydı kategori adını da saklar; eski kayıtlarda yalnızca kimlik vardır.
+    const name = row.new_value?.category_name;
+    return typeof name === 'string' && name ? name : `#${String(value)}`;
   }
   if (value === null || value === undefined) return '–';
   switch (key) {

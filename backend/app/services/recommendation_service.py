@@ -265,10 +265,16 @@ class RecommendationService:
                 "skipped": sum(skipped.values()),
                 **skipped,
                 "category_id": category_id,
+                # Denetim ekranı kategori adını ek sorgu yapmadan gösterir; kategori sonradan silinse de okunur.
+                "category_name": self._category_name(category_id),
             },
         )
         self.db.commit()
         return RecommendationGenerateResponse(created=len(new_recs), skipped=sum(skipped.values()), **skipped)
+
+    def _category_name(self, category_id: int | None) -> str | None:
+        category = self.db.get(Category, category_id) if category_id is not None else None
+        return category.name if category else None
 
     def _skip_reasons(self, product_ids: list[int]) -> dict[int, str]:
         """Atlanacak ürün -> sebep (yanıttaki sayaç adı). Bir ürün birden çok sebebe uyarsa ilk sebep kullanılır."""

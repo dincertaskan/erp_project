@@ -163,11 +163,29 @@ describe('AuditLogsPage', () => {
           category_id: null,
         },
       },
+      {
+        ...base,
+        id: 10,
+        created_at: '2026-12-14T10:30:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { created: 2, skipped: 0, category_id: 7, category_name: 'Elektronik' },
+      },
+      {
+        ...base,
+        id: 12,
+        created_at: '2026-12-14T10:40:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { created: 4, skipped: 0, category_id: 8 },
+      },
     ]);
     renderPage();
 
     expect(await screen.findByText('Öneri Kararı')).toBeInTheDocument();
-    expect(screen.getByText('Öneri Üretimi')).toBeInTheDocument();
+    expect(screen.getAllByText('Öneri Üretimi')).toHaveLength(3);
     expect(screen.getByText('Karar: Düzelt')).toBeInTheDocument();
     expect(screen.getByText('Durum: Beklemede → Düzeltildi')).toBeInTheDocument();
     expect(screen.getByText('Sipariş miktarı: 15 → 20')).toBeInTheDocument();
@@ -176,6 +194,9 @@ describe('AuditLogsPage', () => {
     expect(screen.getByText('Atlanan ürün: 3')).toBeInTheDocument();
     expect(screen.getByText('Açık satın alma siparişi olan: 2')).toBeInTheDocument();
     expect(screen.getByText('Kategori: Tümü')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: Elektronik')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: #8')).toBeInTheDocument();
+    expect(screen.queryByText(/category_name/)).not.toBeInTheDocument();
     expect(screen.queryByText(/purchase_order_id/)).not.toBeInTheDocument();
   });
 
