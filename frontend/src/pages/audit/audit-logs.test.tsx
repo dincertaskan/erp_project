@@ -171,6 +171,27 @@ describe('AuditLogsPage', () => {
     expect(screen.queryByText(/purchase_order_id/)).not.toBeInTheDocument();
   });
 
+  it('shows the stock recommendation cleanup counts', async () => {
+    mockGet([
+      {
+        ...base,
+        id: 11,
+        created_at: '2026-12-14T11:00:00Z',
+        actor: null,
+        event_type: 'recommendations_cleaned',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { ineligible: 33012, duplicates: 4, notifications: 66024 },
+      },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('Öneri Temizliği')).toBeInTheDocument();
+    expect(screen.getByText('Kurala uymayan öneri: 33.012')).toBeInTheDocument();
+    expect(screen.getByText('Mükerrer öneri: 4')).toBeInTheDocument();
+    expect(screen.getByText('Eski bildirim: 66.024')).toBeInTheDocument();
+  });
+
   it('shows purchase order receipts and sends with readable values', async () => {
     mockGet([
       {

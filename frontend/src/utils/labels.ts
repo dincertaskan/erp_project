@@ -21,6 +21,7 @@ export type AuditEvent =
   | 'purchase_order_cancelled'
   | 'recommendations_generated'
   | 'recommendation_decided'
+  | 'recommendations_cleaned'
   | 'login_failed'
   | 'login_throttled';
 
@@ -92,6 +93,7 @@ export const auditEventLabels: Record<AuditEvent, string> = {
   purchase_order_cancelled: 'Satın Alma İptali',
   recommendations_generated: 'Öneri Üretimi',
   recommendation_decided: 'Öneri Kararı',
+  recommendations_cleaned: 'Öneri Temizliği',
   login_failed: 'Başarısız Giriş',
   login_throttled: 'Engellenen Giriş',
 };

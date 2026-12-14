@@ -61,6 +61,9 @@ const fieldLabels: Record<string, string> = {
   action: 'Karar',
   order_quantity: 'Sipariş miktarı',
   purchase_order_code: 'Satın alma taslağı',
+  ineligible: 'Kurala uymayan öneri',
+  duplicates: 'Mükerrer öneri',
+  notifications: 'Eski bildirim',
 };
 
 const failureReasons: Record<string, string> = {
@@ -99,6 +102,9 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
     case 'created':
     case 'skipped':
     case 'order_quantity':
+    case 'ineligible':
+    case 'duplicates':
+    case 'notifications':
       return formatNumber(Number(value));
     case 'action':
       return recommendationActionLabels[String(value)] ?? String(value);
