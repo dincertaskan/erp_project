@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { vi } from 'vitest';
 import type { AuthContextValue } from '@/auth/context';
@@ -56,13 +56,13 @@ describe('full name limit', () => {
 
   it('accepts a 100-character name', async () => {
     renderRoutes([{ path: '/register', element: <RegisterPage /> }], '/register');
+    const input = await screen.findByLabelText('Ad Soyad');
 
-    fireEvent.change(await screen.findByLabelText('Ad Soyad'), {
-      target: { value: 'a'.repeat(FULL_NAME_MAX_LENGTH) },
-    });
-    fireEvent.blur(screen.getByLabelText('Ad Soyad'));
+    // Önce sınırı aşan ad hatayı gösterir; 100 karaktere inince doğrulama yeniden çalışır ve hata kalkar.
+    fireEvent.change(input, { target: { value: tooLong } });
+    const error = await screen.findByText(FULL_NAME_MAX_MESSAGE);
+    fireEvent.change(input, { target: { value: 'a'.repeat(FULL_NAME_MAX_LENGTH) } });
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByText(FULL_NAME_MAX_MESSAGE)).not.toBeInTheDocument();
+    await waitForElementToBeRemoved(error);
   });
 });

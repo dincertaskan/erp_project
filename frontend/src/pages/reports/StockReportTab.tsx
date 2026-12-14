@@ -75,6 +75,7 @@ export function StockReportTab() {
       <Card>
         <Space wrap size={12}>
           <DatePicker.RangePicker
+            aria-label="Tarih aralığı"
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -84,6 +85,7 @@ export function StockReportTab() {
           <Select
             allowClear
             placeholder="Tüm kategoriler"
+            aria-label="Kategori"
             style={{ width: 200 }}
             value={draft.categoryId}
             options={categories.map((c) => ({ value: c.id, label: c.name }))}

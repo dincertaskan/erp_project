@@ -36,6 +36,7 @@ describe('AssistantPage', () => {
   it('shows the validation suite button to admins', () => {
     authState.user = userWithRole('admin');
     render(<AssistantPage />);
+    expect(screen.getByRole('textbox', { name: 'Asistana sorunuz' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sistem Doğrulama' })).toBeInTheDocument();
   });
 

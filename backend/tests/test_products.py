@@ -193,6 +193,9 @@ def test_manual_sku_is_uppercased_and_must_be_unique(client, admin, make_categor
         ({"cost_price": "1.999"}, "cost_price"),
         ({"min_stock": -1}, "min_stock"),
         ({"initial_stock": -5}, "initial_stock"),
+        ({"min_stock": 1_000_001}, "min_stock"),
+        ({"initial_stock": 1_000_001}, "initial_stock"),
+        ({"initial_stock": 2**31}, "initial_stock"),
         ({"sku": "boşluk var"}, "sku"),
         ({"image_url": "javascript:alert(1)"}, "image_url"),
     ],
@@ -203,7 +206,36 @@ def test_create_validation(client, admin, make_category, overrides, field):
     response = client.post("/products", headers=auth_headers(admin), json=product_payload(category.id, **overrides))
 
     assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
     assert field in {d["field"] for d in response.json()["details"]}
+
+
+def test_stock_fields_accept_the_upper_limit(client, admin, make_category):
+    category = make_category()
+
+    response = client.post(
+        "/products",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, min_stock=1_000_000, initial_stock=1_000_000),
+    )
+
+    assert response.status_code == 201
+    assert (response.json()["min_stock"], response.json()["stock"]) == (1_000_000, 1_000_000)
+
+
+@pytest.mark.parametrize("min_stock", [1_000_001, 2**31])
+def test_update_rejects_min_stock_above_limit(client, admin, make_product, min_stock):
+    product = make_product()
+
+    response = client.put(
+        f"/products/{product.id}",
+        headers=auth_headers(admin),
+        json=product_payload(product.category_id, sku=product.sku, min_stock=min_stock),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+    assert "min_stock" in {d["field"] for d in response.json()["details"]}
 
 
 # --- Görsel adresi yalnızca https:// (CSP yalnızca https görsellere izin verir) ---

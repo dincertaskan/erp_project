@@ -6,13 +6,14 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
-import { MAX_COUNTED_QTY, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
+import type { StockCountDetail, StockCountLine } from '@/api/stockCounts';
 import type { Page, Product } from '@/api/types';
 import { StockCountStatusTag } from '@/components/StatusTag';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import { MAX_QUANTITY } from '@/utils/limits';
 import { DetailState } from '@/components/DetailState';
 import { queryKeys } from '@/api/queryKeys';
 
@@ -55,7 +56,7 @@ function CountedInput({ line, onSave }: { line: StockCountLine; onSave: (qty: nu
     <InputNumber
       size="small"
       min={0}
-      max={MAX_COUNTED_QTY}
+      max={MAX_QUANTITY}
       precision={0}
       value={value}
       onChange={setValue}
@@ -242,7 +243,7 @@ export function StockCountDetailPage() {
               />
               <InputNumber
                 min={0}
-                max={MAX_COUNTED_QTY}
+                max={MAX_QUANTITY}
                 precision={0}
                 placeholder="Sayılan"
                 value={quantity}

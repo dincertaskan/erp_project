@@ -25,6 +25,10 @@
   --c-danger-border: #fca5a5;
   --c-success-border: #a7f3d0;
   --shadow-lift: 0 18px 40px -24px rgba(15, 23, 42, 0.28);
+  --shadow-header: 0 8px 24px -20px rgba(15, 23, 42, 0.35);
+  --shadow-auth-card: 0 24px 48px -32px rgba(15, 23, 42, 0.25);
+  --c-header-scrolled-bg: rgba(255, 255, 255, 0.9);
+  --c-print-bg: #fff;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-height: 64px;
 }
@@ -53,10 +57,7 @@
   --c-danger-border: #b91c1c;
   --c-success-border: #047857;
   --shadow-lift: 0 18px 40px -24px rgba(0, 0, 0, 0.6);
-}
-
-:root[data-theme='dark'] .shop-header.is-scrolled {
-  background: rgba(35, 39, 44, 0.95);
+  --c-header-scrolled-bg: rgba(35, 39, 44, 0.95);
 }
 
 html,
@@ -208,9 +209,14 @@ body {
   gap: 8px;
 }
 
-/* Bildirim zili açılır penceresi (PBI-51) */
+/* Bildirim zili açılır penceresi (PBI-51). Sınır vw yerine görünür alana göre: kaydırma çubuğu varken taşmaz. */
+.ant-popover.notification-popover {
+  max-width: calc(100% - 32px);
+}
+
 .notification-panel {
-  width: min(360px, calc(100vw - 32px));
+  width: 360px;
+  max-width: 100%;
 }
 
 .notification-panel__header {
@@ -448,10 +454,10 @@ body {
 }
 
 .shop-header.is-scrolled {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--c-header-scrolled-bg);
   backdrop-filter: saturate(180%) blur(8px);
   -webkit-backdrop-filter: saturate(180%) blur(8px);
-  box-shadow: 0 8px 24px -20px rgba(15, 23, 42, 0.35);
+  box-shadow: var(--shadow-header);
 }
 
 .shop-nav {
@@ -624,7 +630,7 @@ body {
   border: 1px solid var(--c-border);
   border-radius: 16px;
   padding: 36px 32px 32px;
-  box-shadow: 0 24px 48px -32px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-auth-card);
 }
 
 .auth-card__head {
@@ -972,7 +978,7 @@ h5.ant-typography.pick-list__subtitle {
 
 @media print {
   body {
-    background: #fff;
+    background: var(--c-print-bg);
   }
 
   .no-print {

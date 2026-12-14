@@ -10,10 +10,11 @@ from app.core import invite_codes, security
 from app.core.config import Settings, settings
 from app.core.database import get_db
 from app.core.errors import AppError
-from app.core.rate_limit import register_throttle
+from app.core.rate_limit import MemoryRateLimiter, register_throttle
 from app.main import app, create_app
 from app.models import Customer, LoginAttempt, RecordSource, User, UserRole
 from app.schemas.user import RegisterRequest
+from app.services import auth_service
 from app.services.auth_service import AuthService
 from app.services.login_throttle import LoginThrottle
 from tests.conftest import TEST_PASSWORD, ConcurrentSession, auth_headers, concurrent_engine, join_threads, unique_email
@@ -265,6 +266,28 @@ def test_login_of_inactive_account_is_rejected(client, make_user):
     assert response.json()["code"] == "ACCOUNT_INACTIVE"
 
 
+def test_unknown_email_still_runs_password_verification(client, monkeypatch):
+    # Kullanıcı yoksa da bcrypt çalışır; yanıt süresinden e-postanın kayıtlı olup olmadığı anlaşılmaz.
+    calls = []
+
+    def record(password, password_hash):
+        calls.append((password, password_hash))
+        return False
+
+    monkeypatch.setattr("app.services.auth_service.verify_password", record)
+
+    response = client.post("/auth/login", json={"email": "yok@example.com", "password": "Yanlis1234"})
+
+    assert response.status_code == 401
+    assert calls == [("Yanlis1234", auth_service.DUMMY_PASSWORD_HASH)]
+
+
+def test_dummy_hash_is_a_real_bcrypt_hash():
+    # Geçersiz özet bcrypt'i hiç çalıştırmadan False döndürürdü.
+    assert auth_service.DUMMY_PASSWORD_HASH.startswith("$2b$")
+    assert security.verify_password("Yanlis1234", auth_service.DUMMY_PASSWORD_HASH) is False
+
+
 def test_login_is_blocked_after_repeated_failures(client, admin):
     for _ in range(5):
         client.post("/auth/login", json={"email": admin.email, "password": "Yanlis1234"})
@@ -429,6 +452,23 @@ def test_failed_registrations_count_towards_the_limit(client, low_register_limit
     assert register_as(client, 1).status_code == 429
 
 
+def test_rate_limiter_forgets_keys_whose_window_has_passed(monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr("app.core.rate_limit.time.monotonic", lambda: clock[0])
+    limiter = MemoryRateLimiter(max_attempts=2, window_seconds=60)
+    for n in range(100):
+        limiter.hit(f"198.51.100.{n}")
+    clock[0] += 30
+    limiter.hit("203.0.113.1")
+    assert len(limiter._attempts) == 101
+
+    clock[0] += 31
+    limiter.hit("203.0.113.2")
+
+    # Penceresi dolan 100 adres silinir; penceresi süren ve yeni gelen adres kalır.
+    assert set(limiter._attempts) == {"203.0.113.1", "203.0.113.2"}
+
+
 def test_register_limit_is_read_from_environment(monkeypatch):
     monkeypatch.setenv("REGISTER_RATE_LIMIT", "3")
     monkeypatch.setenv("REGISTER_RATE_WINDOW_MINUTES", "1")
@@ -495,6 +535,77 @@ def test_change_password_requires_current_password(client, customer):
     assert ok.status_code == 200
     login = client.post("/auth/login", json={"email": customer.email, "password": "Yeni12345"})
     assert login.status_code == 200
+
+
+def change_password(test_client, headers, current: str):
+    return test_client.post(
+        "/auth/me/password", headers=headers, json={"current_password": current, "new_password": "Yeni12345"}
+    )
+
+
+def test_change_password_is_blocked_after_repeated_wrong_current_passwords(client, db, customer):
+    headers = auth_headers(customer)
+    for _ in range(5):
+        assert change_password(client, headers, "Yanlis1234").status_code == 400
+
+    # Girişteki gibi sınır dolunca doğru şifre de 429 alır; şifre değişmez.
+    response = change_password(client, headers, TEST_PASSWORD)
+
+    assert response.status_code == 429
+    body = response.json()
+    assert body["code"] == "TOO_MANY_REQUESTS"
+    assert body["message"] == "Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin."
+    assert int(response.headers["retry-after"]) == body["details"]["retry_after"] > 0
+    db.refresh(customer)
+    assert security.verify_password(TEST_PASSWORD, customer.password_hash)
+
+
+def test_wrong_current_passwords_share_the_login_counter(client, customer):
+    # Çalınmış token'la şifre tahmini giriş ucundaki tahminle aynı sayaca yazılır; iki uç birlikte sınırlanır.
+    headers = auth_headers(customer)
+    for _ in range(3):
+        change_password(client, headers, "Yanlis1234")
+    for _ in range(2):
+        client.post("/auth/login", json={"email": customer.email, "password": "Yanlis1234"})
+
+    assert change_password(client, headers, TEST_PASSWORD).status_code == 429
+    assert client.post("/auth/login", json={"email": customer.email, "password": TEST_PASSWORD}).status_code == 429
+
+
+def test_password_change_from_another_ip_is_not_blocked(client, customer):
+    headers = auth_headers(customer)
+    for _ in range(5):
+        change_password(client, headers, "Yanlis1234")
+
+    with TestClient(app, client=("203.0.113.7", 50000)) as other_ip:
+        assert change_password(other_ip, headers, TEST_PASSWORD).status_code == 200
+
+
+def test_successful_password_change_resets_the_counter_of_that_ip(client, db, customer):
+    headers = auth_headers(customer)
+    for _ in range(4):
+        change_password(client, headers, "Yanlis1234")
+
+    assert change_password(client, headers, TEST_PASSWORD).status_code == 200
+
+    assert db.scalar(select(func.count()).select_from(LoginAttempt)) == 0
+
+
+def test_password_change_runs_bcrypt_without_an_open_transaction(client, db, customer, monkeypatch):
+    seen = []
+
+    def record(original):
+        def wrapper(*args):
+            seen.append(db.in_transaction())
+            return original(*args)
+
+        return wrapper
+
+    monkeypatch.setattr("app.services.auth_service.verify_password", record(security.verify_password))
+    monkeypatch.setattr("app.services.auth_service.hash_password", record(security.hash_password))
+
+    assert change_password(client, auth_headers(customer), TEST_PASSWORD).status_code == 200
+    assert seen == [False, False]
 
 
 # --- Token iptali ---

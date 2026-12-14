@@ -281,6 +281,7 @@ export function AssistantPage() {
           <Space.Compact style={{ width: '100%' }}>
             <Input
               placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
+              aria-label="Asistana sorunuz"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onPressEnter={() => void handleAsk()}

@@ -1,5 +1,5 @@
 import threading
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -80,13 +80,13 @@ def movements_of(db, product):
 # --- Taslak ---
 
 
-def test_admin_creates_a_draft_with_yearly_code(client, admin, make_supplier, make_product):
+def test_admin_creates_a_draft_with_yearly_code(client, admin, make_supplier, make_product, fixed_clock):
     supplier = make_supplier()
     mouse, cable = make_product(cost_price="42.50"), make_product()
 
     body = create_order(client, admin, supplier, [line(mouse, 10), line(cable, 3, "7.25")], note="  Acil  ")
 
-    year = clock.now().year
+    year = fixed_clock.year
     assert body["code"].startswith(f"SAT-{year}-")
     assert len(body["code"]) == len(f"SAT-{year}-000001")
     assert (body["status"], body["note"], body["order_date"], body["expected_date"]) == ("draft", "Acil", None, None)
@@ -136,7 +136,7 @@ def test_invalid_lines_are_rejected(client, admin, make_supplier, payload, statu
     assert response.status_code == status
 
 
-def test_draft_needs_an_active_supplier_and_products(client, admin, make_supplier, make_product):
+def test_draft_needs_an_active_supplier_and_products(client, admin, make_supplier, make_product, fixed_clock):
     active, passive = make_supplier(), make_supplier(is_active=False)
     product, inactive_product = make_product(), make_product(is_active=False)
 
@@ -151,16 +151,16 @@ def test_draft_needs_an_active_supplier_and_products(client, admin, make_supplie
     assert post(passive.id, [line(product, 1)])["code"] == "SUPPLIER_INACTIVE"
     assert post(active.id, [{"product_id": 999999, "quantity": 1}])["code"] == "NOT_FOUND"
     assert post(active.id, [line(inactive_product, 1)])["code"] == "PRODUCT_INACTIVE"
-    yesterday = (clock.now().date() - timedelta(days=1)).isoformat()
+    yesterday = (fixed_clock.date() - timedelta(days=1)).isoformat()
     assert post(active.id, [line(product, 1)], expected_date=yesterday)["code"] == "INVALID_EXPECTED_DATE"
 
 
-def test_draft_can_be_edited_in_place(client, admin, make_supplier, make_product):
+def test_draft_can_be_edited_in_place(client, admin, make_supplier, make_product, fixed_clock):
     supplier, other_supplier = make_supplier(), make_supplier()
     kept, dropped, added = make_product(), make_product(), make_product()
     order = create_order(client, admin, supplier, [line(kept, 1), line(dropped, 2)])
     kept_line_id = order["lines"][0]["id"]
-    expected = (clock.now().date() + timedelta(days=3)).isoformat()
+    expected = (fixed_clock.date() + timedelta(days=3)).isoformat()
 
     response = client.put(
         f"/purchase-orders/{order['id']}",
@@ -245,7 +245,9 @@ def test_drafts_reject_unknown_products(client, admin):
 # --- Gönderme ---
 
 
-def test_sending_sets_order_date_and_expected_date_from_lead_time(client, db, admin, make_supplier, make_product):
+def test_sending_sets_order_date_and_expected_date_from_lead_time(
+    client, db, admin, make_supplier, make_product, fixed_clock
+):
     supplier = make_supplier()
     quick, slow = make_product(), make_product()
     quick.lead_time_days, slow.lead_time_days = 2, 9
@@ -253,7 +255,7 @@ def test_sending_sets_order_date_and_expected_date_from_lead_time(client, db, ad
 
     body = sent_order(client, admin, supplier, [line(quick, 1), line(slow, 1)])
 
-    today = clock.now().date()
+    today = fixed_clock.date()
     assert body["status"] == "ordered"
     assert body["order_date"] == today.isoformat()
     assert body["expected_date"] == (today + timedelta(days=9)).isoformat()
@@ -263,15 +265,15 @@ def test_sending_sets_order_date_and_expected_date_from_lead_time(client, db, ad
     assert log.new_value["expected_date"] == body["expected_date"]
 
 
-def test_products_without_lead_time_use_the_default(client, admin, make_supplier, make_product):
+def test_products_without_lead_time_use_the_default(client, admin, make_supplier, make_product, fixed_clock):
     body = sent_order(client, admin, make_supplier(), [line(make_product(), 1)])
 
-    expected = clock.now().date() + timedelta(days=settings.REORDER_LEAD_TIME_DAYS)
+    expected = fixed_clock.date() + timedelta(days=settings.REORDER_LEAD_TIME_DAYS)
     assert body["expected_date"] == expected.isoformat()
 
 
-def test_explicit_expected_date_is_kept(client, admin, make_supplier, make_product):
-    expected = (clock.now().date() + timedelta(days=30)).isoformat()
+def test_explicit_expected_date_is_kept(client, admin, make_supplier, make_product, fixed_clock):
+    expected = (fixed_clock.date() + timedelta(days=30)).isoformat()
     order = create_order(client, admin, make_supplier(), [line(make_product(), 1)], expected_date=expected)
 
     assert act(client, admin, order["id"], "send").json()["expected_date"] == expected
@@ -435,8 +437,9 @@ def test_purchase_receipts_count_as_incoming_in_reports_and_history(client, db, 
         "/stock/movements", params={"type": "purchase_in", "product_id": product.id}, headers=auth_headers(admin)
     ).json()
     assert [m["movement_type"] for m in history["items"]] == ["purchase_in"]
-    today = clock.now().date()
-    report = StockReportService(db).build(today, today, product.category_id)
+    # Hareket zamanı veritabanında yazılır; rapor günü de ondan alınır, gece yarısı testi değiştirmez.
+    moved_on = datetime.fromisoformat(history["items"][0]["created_at"]).astimezone(clock.BUSINESS_TZ).date()
+    report = StockReportService(db).build(moved_on, moved_on, product.category_id)
     (row,) = [r for r in report.rows if r.product_id == product.id]
     assert (row.stock_in, row.stock_out, row.closing_stock) == (6, 0, 6)
 
@@ -471,12 +474,14 @@ def test_received_order_cannot_be_cancelled(client, admin, make_supplier, make_p
 # --- Liste ---
 
 
-def test_list_filters_by_status_supplier_code_and_lateness(client, db, admin, warehouse, make_supplier, make_product):
+def test_list_filters_by_status_supplier_code_and_lateness(
+    client, db, admin, warehouse, make_supplier, make_product, fixed_clock
+):
     first, second = make_supplier(), make_supplier()
     product = make_product()
     draft = create_order(client, admin, first, [line(product, 2, "1.50")])
     late = sent_order(client, admin, second, [line(product, 1)])
-    db.get(PurchaseOrder, late["id"]).expected_date = clock.now().date() - timedelta(days=1)
+    db.get(PurchaseOrder, late["id"]).expected_date = fixed_clock.date() - timedelta(days=1)
     db.flush()
 
     def get(**params):

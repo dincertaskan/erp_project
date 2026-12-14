@@ -2,12 +2,7 @@ import { Area } from '@ant-design/plots';
 import type { Granularity, TrendPoint } from '@/api/dashboard';
 import { useTheme } from '@/hooks/useTheme';
 import { colors, darkColors } from '@/theme';
-import { formatCurrency, formatWithMonthName } from '@/utils/format';
-
-const compactCurrency = new Intl.NumberFormat('tr-TR', {
-  notation: 'compact',
-  maximumFractionDigits: 1,
-});
+import { formatAxisCurrency, formatCurrency, formatWithMonthName } from '@/utils/format';
 
 /** Tek seri: lejant yok, başlık seriyi adlandırır. */
 export function SalesTrendChart({ data, granularity }: { data: TrendPoint[]; granularity: Granularity }) {
@@ -41,7 +36,7 @@ export function SalesTrendChart({ data, granularity }: { data: TrendPoint[]; gra
         },
         y: {
           labelFill: labelColor,
-          labelFormatter: (value: number) => `${compactCurrency.format(value)} ₺`,
+          labelFormatter: (value: number) => formatAxisCurrency(value),
           gridStrokeOpacity: 0.4,
         },
       }}
