@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Button,
@@ -64,17 +64,21 @@ export function StockRecommendationsPage() {
   const [adjustQty, setAdjustQty] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'info' | 'warning' | 'error'; text: string } | null>(null);
+  // Yalnızca en son başlatılan yüklemenin sonucu yazılır; filtre hızlı değişirse eski yanıt yok sayılır.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const id = ++loadSeq.current;
     setLoading(true);
     try {
       const res = await recommendationsApi.list({ status: statusFilter === 'all' ? undefined : statusFilter });
+      if (id !== loadSeq.current) return;
       setItems(res.items ?? []);
       setMetrics(res.metrics);
       setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
     } catch {
-      setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
+      if (id === loadSeq.current) setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
     } finally {
-      setLoading(false);
+      if (id === loadSeq.current) setLoading(false);
     }
   }, [statusFilter]);
   // Yükleme bir sonraki adımda başlatılır; etki içinde eşzamanlı state güncellemesi yapılmaz.
