@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 
@@ -134,11 +135,12 @@ class _ProductFields(RequestModel):
 
     @field_validator("image_url")
     @classmethod
-    def http_url(cls, value: str | None) -> str | None:
+    def https_url(cls, value: str | None) -> str | None:
         if not value:
             return None
-        if not value.startswith(("http://", "https://")):
-            raise ValueError("Görsel adresi http:// ya da https:// ile başlamalıdır.")
+        # Arayüzün CSP'si yalnızca https görsellere izin verir; http, protokolsüz (//), javascript:, data: reddedilir.
+        if not value.startswith("https://") or not urlsplit(value).netloc:
+            raise ValueError("Görsel adresi https:// ile başlamalıdır.")
         return value
 
     @field_validator("description")

@@ -206,6 +206,81 @@ def test_create_validation(client, admin, make_category, overrides, field):
     assert field in {d["field"] for d in response.json()["details"]}
 
 
+# --- Görsel adresi yalnızca https:// (CSP yalnızca https görsellere izin verir) ---
+
+HTTPS_ONLY_MESSAGE = "Görsel adresi https:// ile başlamalıdır."
+NON_HTTPS_IMAGE_URLS = [
+    "http://cdn.example.com/a.jpg",
+    "//cdn.example.com/a.jpg",
+    "javascript:alert(1)",
+    "data:image/png;base64,iVBORw0KGgo=",
+    "ftp://cdn.example.com/a.jpg",
+    "cdn.example.com/a.jpg",
+    "https://",
+]
+
+
+def _image_url_errors(response) -> list[str]:
+    return [d["message"] for d in response.json()["details"] if d["field"] == "image_url"]
+
+
+@pytest.mark.parametrize("image_url", NON_HTTPS_IMAGE_URLS)
+def test_create_rejects_non_https_image_url(client, admin, make_category, image_url):
+    category = make_category()
+
+    response = client.post(
+        "/products", headers=auth_headers(admin), json=product_payload(category.id, image_url=image_url)
+    )
+
+    assert response.status_code == 422
+    assert HTTPS_ONLY_MESSAGE in _image_url_errors(response)
+
+
+@pytest.mark.parametrize("image_url", NON_HTTPS_IMAGE_URLS)
+def test_update_rejects_non_https_image_url(client, admin, make_product, image_url):
+    product = make_product()
+
+    response = client.put(
+        f"/products/{product.id}",
+        headers=auth_headers(admin),
+        json=product_payload(product.category_id, sku=product.sku, image_url=image_url),
+    )
+
+    assert response.status_code == 422
+    assert HTTPS_ONLY_MESSAGE in _image_url_errors(response)
+
+
+def test_https_image_url_is_saved_on_create_and_update(client, admin, make_category):
+    category = make_category()
+    created = client.post(
+        "/products",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, image_url="https://cdn.example.com/a.jpg"),
+    )
+    assert created.status_code == 201
+    assert created.json()["image_url"] == "https://cdn.example.com/a.jpg"
+
+    updated = client.put(
+        f"/products/{created.json()['id']}",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, sku=created.json()["sku"], image_url="https://cdn.example.com/b.png"),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["image_url"] == "https://cdn.example.com/b.png"
+
+
+@pytest.mark.parametrize("image_url", [None, ""])
+def test_image_url_is_optional(client, admin, make_category, image_url):
+    category = make_category()
+
+    response = client.post(
+        "/products", headers=auth_headers(admin), json=product_payload(category.id, image_url=image_url)
+    )
+
+    assert response.status_code == 201
+    assert response.json()["image_url"] is None
+
+
 def test_cannot_add_product_to_inactive_category(client, admin, make_category):
     category = make_category(is_active=False)
 
