@@ -1,6 +1,6 @@
 # Kullanıcı Kılavuzu
 
-Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
+Bu kılavuz Amberp'in üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
 Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır. Satın alma, stok sayımı, stok önerisi ve bildirim ekranları için bu veriye örnek tedarikçi, satın alma siparişi ve sayım eklenmiş; talep tahminleri (`python -m app.forecasts`), birlikte alınan ürün kuralları (`python -m app.associations`) ve geciken satın alma bildirimleri (`python -m app.notifications`) üretilmiştir. Tutar ve adetler ortama göre farklı olabilir.
 
@@ -68,7 +68,7 @@ Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir 
 ### Profil ve şifre
 
 - Kullanıcı düğmesinden "Profilim" ile "Kişisel Bilgiler" (ad soyad; müşteride ayrıca telefon, firma, şehir ve teslimat adresi) güncellenir ve "Kaydet" ile saklanır.
-- "Şifre Değiştir" ekranında "Mevcut Şifre", "Yeni Şifre" ve "Yeni Şifre Tekrarı" girilip "Şifreyi Güncelle" butonuna basılır. Kullandığınız cihazda oturumunuz sürer; diğer cihazlardaki oturumlarınız kapatılır.
+- "Şifre Değiştir" ekranında "Mevcut Şifre", "Yeni Şifre" ve "Yeni Şifre Tekrarı" girilip "Şifreyi Güncelle" butonuna basılır. Kullandığınız cihazda oturumunuz sürer; diğer cihazlardaki oturumlarınız kapatılır. Aynı cihazdan (IP adresinden) aynı hesap için 5 hatalı deneme yapılırsa (girişte yanlış şifre ya da burada yanlış "Mevcut Şifre"; ikisi birlikte sayılır) hem giriş hem şifre değiştirme 15 dakika engellenir ve ekranda kaç dakika sonra tekrar denenebileceği gösterilir.
 
 ![Profil ekranı](images/42-profil.jpg)
 
@@ -395,7 +395,7 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 
 ### İşlem geçmişi
 
-"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması, stok önerileri ("Öneri Üretimi": oluşan ve atlanan öneri sayıları ile kategori, "Öneri Kararı": karar, durum, sipariş miktarı ve açılan satın alma taslağı, "Öneri Temizliği": temizlik komutunun sildiği kayıt sayıları) ve başarısız giriş denemeleri.
+"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması, stok önerileri ("Öneri Üretimi": oluşan ve atlanan öneri sayıları ile kategori, "Öneri Kararı": karar, durum, sipariş miktarı ve açılan satın alma taslağı, "Öneri Temizliği": temizlik komutunun sildiği kayıt sayıları), başarısız giriş denemeleri ve yanlış mevcut şifreyle yapılan şifre değiştirme denemeleri ("Hatalı Şifre Değiştirme").
 
 1. Sayfa son 7 günün kayıtlarıyla açılır, en yeni kayıt en üsttedir.
 2. "Tarih" aralığı, "Olay" (birden fazla seçilebilir) ve "Kullanıcı" (işlemi yapan kişi, ada ya da e-postaya göre aranır) ile süzüp "Filtrele" butonuna basın.

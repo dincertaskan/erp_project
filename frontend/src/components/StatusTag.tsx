@@ -55,7 +55,7 @@ const darkTones: Record<string, Tone> = {
   red: { color: '#FCA5A5', background: '#450A0A', border: '#991B1B' },
   darkRed: { color: '#FECACA', background: '#450A0A', border: '#B91C1C' },
   orange: { color: '#FDBA74', background: '#431407', border: '#9A3412' },
-  gray: { color: '#CBD5E1', background: '#334155', border: '#475569' },
+  gray: { color: '#D3D8DE', background: '#3B4148', border: '#5A626C' },
   navy: { color: '#BFDBFE', background: '#172554', border: '#1E40AF' },
   cyan: { color: '#67E8F9', background: '#083344', border: '#155E75' },
 };

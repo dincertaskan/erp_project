@@ -57,7 +57,7 @@ describe('CategoriesPage list', () => {
     expect(within(row).getByText('Aktif')).toBeInTheDocument();
     expect(within(row).getByText('01.11.2026')).toBeInTheDocument();
     expect(within(await rowOf('Bahçe')).getByText('Pasif')).toBeInTheDocument();
-    expect(document.title).toBe('Kategoriler · Akıllı ERP');
+    expect(document.title).toBe('Kategoriler · Amberp');
   });
 
   it('shows an empty state', async () => {

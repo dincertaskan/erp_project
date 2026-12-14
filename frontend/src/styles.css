@@ -2,13 +2,13 @@
 
 /* Renkler theme.ts ile aynı; CSS içinde değişken olarak kullanılır */
 :root {
-  --c-primary: #2563eb;
-  --c-primary-hover: #1d4ed8;
-  --c-primary-active: #1e40af;
-  --c-primary-soft: #eff6ff;
-  --c-primary-soft-border: #bfdbfe;
-  --c-avatar-bg: #dbeafe;
-  --c-brand: #1e3a8a;
+  --c-primary: #9a5628;
+  --c-primary-hover: #8c4a26;
+  --c-primary-active: #6e3a1c;
+  --c-primary-soft: #fbf3ec;
+  --c-primary-soft-border: #ebcfb5;
+  --c-avatar-bg: #f3e2d3;
+  --c-brand: #562b1a;
   --c-page-bg: #f1f5f9;
   --c-surface: #ffffff;
   --c-surface-hover: #f8fafc;
@@ -25,27 +25,31 @@
   --c-danger-border: #fca5a5;
   --c-success-border: #a7f3d0;
   --shadow-lift: 0 18px 40px -24px rgba(15, 23, 42, 0.28);
+  --shadow-header: 0 8px 24px -20px rgba(15, 23, 42, 0.35);
+  --shadow-auth-card: 0 24px 48px -32px rgba(15, 23, 42, 0.25);
+  --c-header-scrolled-bg: rgba(255, 255, 255, 0.9);
+  --c-print-bg: #fff;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-height: 64px;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --c-primary: #93c5fd;
-  --c-primary-hover: #bfdbfe;
-  --c-primary-active: #bfdbfe;
-  --c-primary-soft: #1e3a5f;
-  --c-primary-soft-border: #475569;
-  --c-avatar-bg: #1e3a5f;
-  --c-brand: #93c5fd;
-  --c-page-bg: #0f172a;
-  --c-surface: #1e293b;
-  --c-surface-hover: #334155;
-  --c-border: #334155;
-  --c-border-strong: #475569;
-  --c-text: #f1f5f9;
-  --c-text-strong: #e2e8f0;
-  --c-text-secondary: #cbd5e1;
-  --c-text-subtle: #94a3b8;
+  --c-primary: #e0a870;
+  --c-primary-hover: #ecc291;
+  --c-primary-active: #ecc291;
+  --c-primary-soft: #333940;
+  --c-primary-soft-border: #5a626c;
+  --c-avatar-bg: #3a414a;
+  --c-brand: #e0a870;
+  --c-page-bg: #1a1d21;
+  --c-surface: #23272c;
+  --c-surface-hover: #323840;
+  --c-border: #3b4148;
+  --c-border-strong: #7a838e;
+  --c-text: #e9ebee;
+  --c-text-strong: #dde1e5;
+  --c-text-secondary: #b4bac2;
+  --c-text-subtle: #a0a7b0;
   --c-danger: #fca5a5;
   --c-success: #6ee7b7;
   --c-warning: #fcd34d;
@@ -53,10 +57,7 @@
   --c-danger-border: #b91c1c;
   --c-success-border: #047857;
   --shadow-lift: 0 18px 40px -24px rgba(0, 0, 0, 0.6);
-}
-
-:root[data-theme='dark'] .shop-header.is-scrolled {
-  background: rgba(30, 41, 59, 0.95);
+  --c-header-scrolled-bg: rgba(35, 39, 44, 0.95);
 }
 
 html,
@@ -127,52 +128,9 @@ body {
   outline-offset: 4px;
 }
 
-.brand-wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.brand-wordmark__name {
-  font-size: 30px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  color: var(--c-brand);
-}
-
-.brand-wordmark__divider {
-  width: 1px;
-  height: 32px;
-  background: var(--c-border-strong);
-}
-
-.brand-wordmark__tagline {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--c-text-strong);
-}
-
-.brand-wordmark--compact {
-  gap: 10px;
-}
-
-.brand-wordmark--compact .brand-wordmark__name {
-  font-size: 24px;
-}
-
-.brand-wordmark--compact .brand-wordmark__divider {
-  height: 26px;
-}
-
-.brand-wordmark--compact .brand-wordmark__tagline {
-  font-size: 10px;
+.brand-logo {
+  display: block;
+  width: auto;
 }
 
 /* ---------- Kullanıcı düğmesi ---------- */
@@ -251,9 +209,14 @@ body {
   gap: 8px;
 }
 
-/* Bildirim zili açılır penceresi (PBI-51) */
+/* Bildirim zili açılır penceresi (PBI-51). Sınır vw yerine görünür alana göre: kaydırma çubuğu varken taşmaz. */
+.ant-popover.notification-popover {
+  max-width: calc(100% - 32px);
+}
+
 .notification-panel {
-  width: min(360px, calc(100vw - 32px));
+  width: 360px;
+  max-width: 100%;
 }
 
 .notification-panel__header {
@@ -491,10 +454,10 @@ body {
 }
 
 .shop-header.is-scrolled {
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--c-header-scrolled-bg);
   backdrop-filter: saturate(180%) blur(8px);
   -webkit-backdrop-filter: saturate(180%) blur(8px);
-  box-shadow: 0 8px 24px -20px rgba(15, 23, 42, 0.35);
+  box-shadow: var(--shadow-header);
 }
 
 .shop-nav {
@@ -667,12 +630,16 @@ body {
   border: 1px solid var(--c-border);
   border-radius: 16px;
   padding: 36px 32px 32px;
-  box-shadow: 0 24px 48px -32px rgba(15, 23, 42, 0.25);
+  box-shadow: var(--shadow-auth-card);
 }
 
 .auth-card__head {
   text-align: center;
   margin-bottom: 28px;
+}
+
+.auth-card__head .brand-logo {
+  margin: 0 auto;
 }
 
 .ant-typography.auth-card__title {
@@ -907,14 +874,9 @@ body {
     padding: 16px 12px;
   }
 
-  /* Logoda yalnızca "ERP" kalır */
-  .shop-header .brand-wordmark__divider,
-  .shop-header .brand-wordmark__tagline {
-    display: none;
-  }
-
-  .shop-header .brand-wordmark__name {
-    font-size: 26px;
+  /* Dar ekranda logo küçülür */
+  .shop-header .brand-logo {
+    height: 32px;
   }
 
   .ant-btn.user-button {
@@ -924,9 +886,8 @@ body {
 }
 
 @media (max-width: 380px) {
-  .app-topbar .brand-wordmark__divider,
-  .app-topbar .brand-wordmark__tagline {
-    display: none;
+  .app-topbar .brand-logo {
+    height: 32px;
   }
 }
 
@@ -1017,7 +978,7 @@ h5.ant-typography.pick-list__subtitle {
 
 @media print {
   body {
-    background: #fff;
+    background: var(--c-print-bg);
   }
 
   .no-print {

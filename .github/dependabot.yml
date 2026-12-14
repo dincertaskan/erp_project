@@ -39,6 +39,28 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
 
+  - package-ecosystem: docker
+    directory: /backend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Arka uç Python 3.12 üzerinde test ediliyor; sürüm geçişi ayrı PR'da yapılacak.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker
+    directory: /frontend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Çalışma zamanı Node 22 (CI ile aynı); major geçişi ayrı PR'da yapılacak.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

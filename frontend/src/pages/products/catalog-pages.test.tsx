@@ -261,6 +261,48 @@ describe('ProductFormModal', () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it('blocks a minimum stock above the server limit', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    const fieldError = await screen.findByText('En fazla 1.000.000 olabilir.');
+    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Minimum Stok');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('accepts a minimum stock at the server limit', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    const onSaved = renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('En fazla 1.000.000 olabilir.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ min_stock: 1_000_000 });
+  });
+
+  it('blocks an initial stock above the server limit when adding', async () => {
+    signIn('admin');
+    mockGet([]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: mouse });
+    renderModal(null);
+
+    fireEvent.change(await screen.findByLabelText('Başlangıç Stoğu'), { target: { value: '1000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    const fieldError = await screen.findByText('En fazla 1.000.000 olabilir.');
+    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Başlangıç Stoğu');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('asks for the initial stock only when adding', async () => {
     signIn('admin');
     mockGet([]);

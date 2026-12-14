@@ -6,7 +6,7 @@ Slaytlardaki her sayının yanında kaynak dosyası yazılıdır. Slayta yalnız
 
 ## Slaytlar
 
-### Slayt 1: Akıllı ERP
+### Slayt 1: Amberp
 
 - **Ana mesaj:** KOBİ ölçeğindeki e-ticaret işletmeleri için tutarlı stok ve sipariş yönetimi sağlayan web tabanlı ERP.
 - **Maddeler:**
@@ -124,7 +124,7 @@ Slaytlardaki her sayının yanında kaynak dosyası yazılıdır. Slayta yalnız
   - Uç nokta envanteri testi: yeni bir uç rol belirtilmeden eklenirse test kırılır
   - OWASP: davet kodu, giriş ve kayıt sınırları, token iptali, denetim günlüğü
 - **Kaynaklı sayılar:**
-  - 814 arka uç testi, 555 önyüz testi, 3 uçtan uca senaryo (14.12.2026, `dev` `2fe2959`; `pytest`, `npx vitest run`, `e2e/tests/order-flow.spec.ts`)
+  - 1127 arka uç testi, 574 önyüz testi, 5 uçtan uca senaryo (14.12.2026, `dev` `0169881`; `pytest --collect-only`, `npx vitest run`, `e2e/tests/*.spec.ts`)
   - Arka uç kapsam eşiği %93 (`.github/workflows/ci.yml`); 14.12.2026 ölçümü %96,8, önyüz satır kapsamı %85,6 (teslimden önce yeniden ölçülmeli)
   - OWASP özeti (`docs/guvenlik-kontrolu.md`)
 - **Konuşmacı:** ____

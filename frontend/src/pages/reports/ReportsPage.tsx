@@ -6,7 +6,7 @@ import { App, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statisti
 import { useState } from 'react';
 import { useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
-import { colors } from '@/theme';
+import { colors, darkColors } from '@/theme';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { OrderReportTab } from './OrderReportTab';
 import { ReportError } from './ReportError';
@@ -60,8 +60,8 @@ export function ReportsPage() {
   usePageTitle('Raporlar');
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const chartColor = isDark ? '#93C5FD' : colors.primary;
-  const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
+  const chartColor = isDark ? darkColors.primaryText : colors.primary;
+  const labelColor = isDark ? darkColors.textSecondary : colors.textSecondary;
   const { message } = App.useApp();
   const { data: categories = [] } = useCategories();
   const [draft, setDraft] = useState<ReportFilters>(() => ({ range: defaultRange(), groupBy: 'day' }));
@@ -94,6 +94,7 @@ export function ReportsPage() {
       <Card>
         <Space wrap size={12}>
           <DatePicker.RangePicker
+            aria-label="Tarih aralığı"
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -103,12 +104,14 @@ export function ReportsPage() {
           <Select
             allowClear
             placeholder="Tüm kategoriler"
+            aria-label="Kategori"
             style={{ width: 200 }}
             value={draft.categoryId}
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
           />
           <Select
+            aria-label="Gruplama"
             style={{ width: 150 }}
             value={draft.groupBy}
             options={groupOptions.map((o) => ({ ...o, label: `Gruplama: ${o.label}` }))}

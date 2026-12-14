@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any
@@ -11,9 +12,12 @@ from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
 from app.schemas.report import SalesGroupBy
+from app.schemas.stock import MovementFilters
 from app.services.forecast_service import ForecastService
 from app.services.report_service import ReportService
 from app.services.stock_service import StockService
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -29,17 +33,17 @@ READ_ONLY_TOOLS: dict[str, ToolSpec] = {
     "stock_summary": ToolSpec(
         name="stock_summary",
         is_write=False,
-        allowed_roles=frozenset({UserRole.ADMIN, UserRole.WAREHOUSE}),
+        allowed_roles=STAFF_ROLES,
     ),
     "critical_stock": ToolSpec(
         name="critical_stock",
         is_write=False,
-        allowed_roles=frozenset({UserRole.ADMIN, UserRole.WAREHOUSE}),
+        allowed_roles=STAFF_ROLES,
     ),
     "stock_movements": ToolSpec(
         name="stock_movements",
         is_write=False,
-        allowed_roles=frozenset({UserRole.ADMIN, UserRole.WAREHOUSE}),
+        allowed_roles=STAFF_ROLES,
     ),
     "forecasts": ToolSpec(
         name="forecasts",
@@ -53,11 +57,26 @@ READ_ONLY_TOOLS: dict[str, ToolSpec] = {
     ),
 }
 
+# Yazma / aksiyon niyetleri: sıra önemlidir, ilk eşleşen aksiyon seçilir.
 WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("generate_forecasts", ("tahmin uret", "tahmin üret", "tahmin calistir", "tahmin çalıştır", "forecast run")),
+    (
+        "generate_forecasts",
+        ("tahmin uret", "tahmin üret", "tahmin calistir", "tahmin çalıştır", "yeni tahmin", "forecast run"),
+    ),
     (
         "record_stock_movement",
-        ("stok girisi", "stok girişi", "stok cikisi", "stok çıkışı", "stok dus", "stok düş", "stok ekle"),
+        (
+            "stok girisi",
+            "stok girişi",
+            "stok cikisi",
+            "stok çıkışı",
+            "stok dus",
+            "stok düş",
+            "stok ekle",
+            "hareket gir",
+            "hareket ekle",
+            "stok kaydet",
+        ),
     ),
     (
         "create_purchase_draft",
@@ -66,8 +85,10 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "sipariş taslağı",
             "taslak olustur",
             "taslak oluştur",
+            "taslak hazirla",
             "satinalma taslagi",
             "satınalma taslağı",
+            "siparis olustur",
         ),
     ),
 )
@@ -105,35 +126,6 @@ def route_intent(query: str) -> tuple[str, bool, dict[str, Any]]:
     q = _normalize(query)
 
     # Yazma / aksiyon niyetleri (her zaman onay gerektirir)
-    if any(k in q for k in ("tahmin uret", "tahmin calistir", "yeni tahmin", "forecast run")):
-        return "generate_forecasts", True, {}
-
-    if any(
-        k in q
-        for k in (
-            "stok girisi",
-            "stok cikisi",
-            "stok dus",
-            "stok ekle",
-            "hareket gir",
-            "hareket ekle",
-            "stok kaydet",
-        )
-    ):
-        return "record_stock_movement", True, {}
-
-    if any(
-        k in q
-        for k in (
-            "siparis taslagi",
-            "taslak olustur",
-            "taslak hazirla",
-            "satinalma taslagi",
-            "siparis olustur",
-        )
-    ):
-        return "create_purchase_draft", True, {}
-
     for action_name, keywords in WRITE_ACTION_KEYWORDS:
         norm_kws = [_normalize(kw) for kw in keywords]
         if any(kw in q for kw in norm_kws):
@@ -241,16 +233,13 @@ class AssistantService:
         page = PageParams(page=int(params.get("page", 1)), page_size=int(params.get("page_size", 20)))
 
         if tool_name == "stock_summary":
-            summary = self.stock.summary()
-            return summary.model_dump() if hasattr(summary, "model_dump") else dict(summary)
+            return self.stock.summary().model_dump()
 
         if tool_name == "critical_stock":
-            res = self.stock.critical(page, category_ids=params.get("category_ids", []))
-            return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
+            return self.stock.critical(page, category_ids=params.get("category_ids", [])).model_dump()
 
         if tool_name == "stock_movements":
-            res = self.stock.movements(page)
-            return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
+            return self.stock.movements(MovementFilters(), page).model_dump()
 
         if tool_name == "forecasts":
             today = clock.now().date()
@@ -261,15 +250,15 @@ class AssistantService:
                 week_from=today,
                 week_to=today + timedelta(weeks=weeks),
             )
-            return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
+            return res.model_dump()
 
         if tool_name == "sales_report":
             d_from = date.fromisoformat(params["date_from"])
             d_to = date.fromisoformat(params["date_to"])
-            rep = self.reports.sales(date_from=d_from, date_to=d_to, group_by=SalesGroupBy.DAY)
-            return rep.model_dump() if hasattr(rep, "model_dump") else dict(rep)
+            return self.reports.sales(date_from=d_from, date_to=d_to, group_by=SalesGroupBy.DAY).model_dump()
 
-        raise ForbiddenError("Desteklenmeyen okuma aracı.")
+        # READ_ONLY_TOOLS ile bu fonksiyon uyumsuzsa programcı hatasıdır (500).
+        raise ValueError(f"Desteklenmeyen okuma aracı: {tool_name}")
 
     @staticmethod
     def _count(value: Any) -> str:
@@ -294,16 +283,11 @@ class AssistantService:
             return "Satış raporu verileri getirildi."
         return "Sorgu tamamlandı."
 
-    def confirm_action(self, user: Any, tool: str, query: str) -> dict[str, Any]:
-        role = getattr(user, "role", "")
-        if hasattr(role, "value"):
-            role = role.value
-        normalized_role = str(role).upper()
-        if normalized_role not in {"ADMIN", "WAREHOUSE"}:
+    def confirm_action(self, actor: User, tool: str, query: str) -> dict[str, Any]:
+        if actor.role not in STAFF_ROLES:
             raise ForbiddenError("Bu işlem için yetkiniz bulunmuyor.")
         if tool not in WRITE_ACTIONS:
             raise UnprocessableError([{"field": "tool", "message": "Bilinmeyen asistan işlemi."}])
-        actor_label = getattr(user, "email", None) or getattr(user, "username", None) or normalized_role
         return {
             "status": "confirmed",
             "requires_confirmation": False,
@@ -313,7 +297,12 @@ class AssistantService:
                 f"'{query}' isteği ({tool}) onaylandı ancak asistan tarafından çalıştırılmadı. "
                 "İşlemi ilgili ekrandan tamamlayın."
             ),
-            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool, "executed": False},
+            "data": {
+                "confirmed_by": actor.email,
+                "role": actor.role.value.upper(),
+                "action": tool,
+                "executed": False,
+            },
         }
 
     def run_validation_suite(self, actor: Any) -> dict[str, Any]:
@@ -322,17 +311,17 @@ class AssistantService:
 
         cases: list[tuple[str, str, bool]] = [
             ("Genel stok ozeti nedir?", "stock_summary", False),
-            ("Genel stok \u00f6zeti nedir?", "stock_summary", False),
+            ("Genel stok özeti nedir?", "stock_summary", False),
             ("Depodaki genel stok durumu nasil?", "stock_summary", False),
             ("Toplam kac aktif urun var?", "stock_summary", False),
-            ("Bug\u00fcn ka\u00e7 stok hareketi oldu?", "stock_summary", False),
+            ("Bugün kaç stok hareketi oldu?", "stock_summary", False),
             ("Ozet stok bilgisini getir", "stock_summary", False),
             ("Kritik stoktaki urunleri listele", "critical_stock", False),
             ("Kritik stok nedir?", "critical_stock", False),
             ("Azalan stoklari goster", "critical_stock", False),
             ("Eksik stok listesini ver", "critical_stock", False),
-            ("Kritik \u00fcr\u00fcn hangileri?", "critical_stock", False),
-            ("Sipari\u015f e\u015fi\u011finin alt\u0131ndaki \u00fcr\u00fcnler", "critical_stock", False),
+            ("Kritik ürün hangileri?", "critical_stock", False),
+            ("Sipariş eşiğinin altındaki ürünler", "critical_stock", False),
             ("Hangi kategoride gelecek ay stoksuz kalabiliriz?", "forecasts", False),
             ("Gelecek hafta talep tahmini nedir?", "forecasts", False),
             ("Tahminleri listele", "forecasts", False),
@@ -347,14 +336,14 @@ class AssistantService:
             ("Satis raporu getir", "sales_report", False),
             ("Bu ayki satis ve ciro durumu", "sales_report", False),
             (
-                "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur",
+                "Kritik ürünler için sipariş taslağı oluştur",
                 "create_purchase_draft",
                 True,
             ),
-            ("Sat\u0131nalma tasla\u011f\u0131 haz\u0131rla", "create_purchase_draft", True),
-            ("Stok giri\u015fi yap", "record_stock_movement", True),
-            ("Stok \u00e7\u0131k\u0131\u015f\u0131 kaydet", "record_stock_movement", True),
-            ("Yeni tahmin \u00fcret", "generate_forecasts", True),
+            ("Satınalma taslağı hazırla", "create_purchase_draft", True),
+            ("Stok girişi yap", "record_stock_movement", True),
+            ("Stok çıkışı kaydet", "record_stock_movement", True),
+            ("Yeni tahmin üret", "generate_forecasts", True),
         ]
 
         passed = 0
@@ -382,20 +371,25 @@ class AssistantService:
         customer_sim = SimpleNamespace(role=UserRole.CUSTOMER, email="musteri@erp.local")
 
         try:
-            w_out = self.ask(
-                admin_sim, "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
-            )
+            w_out = self.ask(admin_sim, "Kritik ürünler için sipariş taslağı oluştur")
             checks.append(
                 {
-                    "name": "Yazma \u0130\u015flemi Onay Korumas\u0131",
+                    "name": "Yazma İşlemi Onay Koruması",
                     "passed": bool(
                         w_out.get("requires_confirmation") and w_out.get("status") == "confirmation_required"
                     ),
-                    "detail": "Onay beklenmeden yazma aksiyonu \u00e7al\u0131\u015ft\u0131r\u0131lm\u0131yor.",
+                    "detail": "Onay beklenmeden yazma aksiyonu çalıştırılmıyor.",
                 }
             )
-        except Exception as exc:
-            checks.append({"name": "Yazma \u0130\u015flemi Onay Korumas\u0131", "passed": False, "detail": str(exc)})
+        except Exception:
+            logger.exception("Asistan doğrulama setinde yazma onayı kontrolü hata verdi")
+            checks.append(
+                {
+                    "name": "Yazma İşlemi Onay Koruması",
+                    "passed": False,
+                    "detail": "Kontrol çalıştırılırken beklenmeyen bir hata oluştu.",
+                }
+            )
 
         blocked_sales = False
         try:
@@ -404,12 +398,10 @@ class AssistantService:
             blocked_sales = True
         checks.append(
             {
-                "name": "Rol Yetkisi (WAREHOUSE -> Sat\u0131\u015f Raporu)",
+                "name": "Rol Yetkisi (WAREHOUSE -> Satış Raporu)",
                 "passed": blocked_sales,
                 "detail": (
-                    "Yetkisiz rol sat\u0131\u015f raporuna eri\u015femiyor."
-                    if blocked_sales
-                    else "Beklenen yetki engeli olu\u015fmad\u0131."
+                    "Yetkisiz rol satış raporuna erişemiyor." if blocked_sales else "Beklenen yetki engeli oluşmadı."
                 ),
             }
         )
@@ -421,19 +413,17 @@ class AssistantService:
             blocked_confirm = True
         checks.append(
             {
-                "name": "Onay Yetkisi (CUSTOMER Onay \u0130\u015flemi)",
+                "name": "Onay Yetkisi (CUSTOMER Onay İşlemi)",
                 "passed": blocked_confirm,
                 "detail": (
-                    "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
-                    if blocked_confirm
-                    else "Beklenen onay engeli olu\u015fmad\u0131."
+                    "Düşük yetkili rol aksiyon onaylayamıyor." if blocked_confirm else "Beklenen onay engeli oluşmadı."
                 ),
             }
         )
 
         total = len(cases)
         accuracy = round((passed / total) * 100.0, 1) if total else 0.0
-        actor_label = getattr(actor, "email", None) or getattr(actor, "username", None) or "kullan\u0131c\u0131"
+        actor_label = getattr(actor, "email", None) or getattr(actor, "username", None) or "kullanıcı"
         return {
             "total": total,
             "passed": passed,

@@ -2,7 +2,7 @@
 
 ## Davet mesajı
 
-> Merhaba, YM 491 dersinde geliştirdiğimiz Akıllı ERP web uygulamasının kullanılabilirliğini ölçüyoruz. 15–20 dakikalık bir oturumda uygulamada birkaç görev yapıp kısa bir anket (10 ifade) dolduracaksınız. Değerlendirilen siz değil, uygulama; adınız ya da kişisel bir bilginiz kaydedilmiyor, ses veya görüntü kaydı alınmıyor. 16 Aralık Çarşamba 14:00–16:00, 17 Aralık Perşembe 10:00–12:00 veya 18 Aralık Cuma 14:00–16:00 aralığında 30 dakikalık bir zaman ayırabilir misiniz? Uygun olduğunuz saati yazmanız yeterli.
+> Merhaba, YM 491 dersinde geliştirdiğimiz Amberp web uygulamasının kullanılabilirliğini ölçüyoruz. 15–20 dakikalık bir oturumda uygulamada birkaç görev yapıp kısa bir anket (10 ifade) dolduracaksınız. Değerlendirilen siz değil, uygulama; adınız ya da kişisel bir bilginiz kaydedilmiyor, ses veya görüntü kaydı alınmıyor. 16 Aralık Çarşamba 14:00–16:00, 17 Aralık Perşembe 10:00–12:00 veya 18 Aralık Cuma 14:00–16:00 aralığında 30 dakikalık bir zaman ayırabilir misiniz? Uygun olduğunuz saati yazmanız yeterli.
 
 ## Takvim
 

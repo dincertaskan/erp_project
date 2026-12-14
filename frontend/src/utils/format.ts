@@ -62,3 +62,16 @@ export function formatPercent(value: number | null | undefined): string {
   const sign = value < 0 ? '-' : '';
   return `${sign}%${percentFormat.format(Math.abs(value))}`;
 }
+
+const shortFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+
+/**
+ * Grafik ekseni için tutar: 1200 -> "1.200 ₺", 250000 -> "250 bin ₺", 1250000 -> "1,3 mn ₺".
+ * Kısa gösterim "B" (milyar ile karışıyor) yerine açık "bin" / "mn" ekleriyle yazılır.
+ */
+export function formatAxisCurrency(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${shortFormat.format(value / 1_000_000)} mn ₺`;
+  if (abs >= 100_000) return `${shortFormat.format(value / 1_000)} bin ₺`;
+  return `${integerFormat.format(value)} ₺`;
+}

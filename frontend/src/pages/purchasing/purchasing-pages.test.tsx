@@ -280,7 +280,7 @@ describe('PurchaseOrderDetailPage', () => {
     expect(screen.getByText(/Beklenen teslim tarihi \(08\.12\.2026\) geçti/)).toBeInTheDocument();
     expect(screen.getByText('Taslak')).toBeInTheDocument();
     expect(screen.getAllByText('Sipariş Verildi').length).toBeGreaterThan(1);
-    expect(document.title).toBe('SAT-2026-000012 · Akıllı ERP');
+    expect(document.title).toBe('SAT-2026-000012 · Amberp');
   });
 
   it('lets warehouse staff receive everything that is left', async () => {
@@ -320,6 +320,23 @@ describe('PurchaseOrderDetailPage', () => {
       expect(post).toHaveBeenCalledWith('/purchase-orders/12/receive', { lines: [{ line_id: 1, quantity: 6 }] }),
     );
     expect(await screen.findByText('Kısmi teslim stoğa işlendi.')).toBeInTheDocument();
+  });
+
+  it('keeps the receive dialog open and shows the server message when the receipt is rejected', async () => {
+    signIn('warehouse');
+    renderDetail(purchaseOrder());
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValue(new ApiError(409, 'PURCHASE_ORDER_ALREADY_RECEIVED', 'Bu sipariş zaten teslim alındı.'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Teslim Al' }));
+    const dialog = await screen.findByRole('dialog', { name: 'SAT-2026-000012 Teslim Al' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Teslim Al' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/purchase-orders/12/receive', {}));
+    expect(await screen.findByText('Bu sipariş zaten teslim alındı.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'SAT-2026-000012 Teslim Al' })).toBeInTheDocument();
+    expect(screen.queryByText('Sipariş teslim alındı; stok güncellendi.')).not.toBeInTheDocument();
   });
 
   it('lets admins send a draft after confirmation', async () => {

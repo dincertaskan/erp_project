@@ -170,6 +170,21 @@ def test_throttled_login_is_logged_once_per_window_without_password(client, db, 
     assert "Gizli1234" not in str(log.new_value)
 
 
+def test_wrong_current_password_on_password_change_is_logged(client, db, customer):
+    headers = auth_headers(customer)
+    for current in ("Yanlis1234", TEST_PASSWORD):
+        client.post(
+            "/auth/me/password", headers=headers, json={"current_password": current, "new_password": "Yeni12345"}
+        )
+
+    # Yalnızca hatalı deneme kaydedilir; girilen şifreler günlüğe yazılmaz.
+    log = only_log(db, AuditEvent.PASSWORD_CHANGE_FAILED)
+    assert describe(log) == (customer.id, "user", customer.id, customer.email, None, {"reason": "wrong_password"})
+    assert log.ip_address == "testclient"
+    assert "Yanlis1234" not in str(log.new_value)
+    assert logs(db, AuditEvent.LOGIN_FAILED) == []
+
+
 def test_ip_throttle_is_logged_once_per_ip_whatever_the_email(client, db):
     now = datetime.now(UTC)
     db.add_all(LoginAttempt(email=f"t{n}@example.com", ip_address="testclient", created_at=now) for n in range(20))

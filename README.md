@@ -1,4 +1,4 @@
-# Akıllı ERP Sistemi
+# Amberp
 
 Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimi sunan web tabanlı ERP sistemi. YM 491 Araştırma Projesi kapsamında geliştirilmektedir.
 
@@ -11,9 +11,10 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 
 ## Özellikler
 
-- **Müşteri:** kayıt olma, ürün kataloğunda arama ve filtreleme, sepet, sipariş verme, siparişleri izleme ve onay beklerken iptal etme.
-- **Depo Personeli:** stok girişi ve çıkışı, stok hareketleri, kritik stok listesi, hazırlanan siparişleri kargoya verme.
-- **Yönetici:** dashboard, ürün ve kategori yönetimi, sipariş onayı ve durum takibi, müşteri adına sipariş, müşteri yönetimi, satış/stok/sipariş raporları ve Excel'e aktarma, kullanıcı rolü atama, işlem geçmişi (denetim günlüğü).
+- **Müşteri:** kayıt olma, ürün kataloğunda arama ve filtreleme, sepet, sipariş verme, siparişleri izleme (kargo firması, takip numarası, tahmini teslim aralığı), onay beklerken iptal etme, stokta olmayan ürün için "Stoğa gelince haber ver" talebi, ürün sayfasında "Bunu alanlar bunları da aldı" önerileri.
+- **Depo Personeli:** stok girişi ve çıkışı (kamera ile barkod okuma dahil), stok hareketleri, kritik stok listesi, stok sayımı, satın alma siparişini teslim alma, siparişleri takip numarasıyla kargoya verme, yazdırılabilir toplama listesi ve toplu kargo.
+- **Yönetici:** dashboard, ürün ve kategori yönetimi, tedarikçiler ve satın alma siparişleri (kritik stoktan satın alma taslağı), sipariş onayı ve durum takibi, müşteri adına sipariş, müşteri yönetimi ve davet kodu, satış/stok/sipariş raporları ve Excel'e aktarma, kullanıcı rolü atama, işlem geçmişi (denetim günlüğü).
+- **Akıllı stok:** kategori bazlı haftalık talep tahmini, stok önerileri ekranı, dinamik yeniden sipariş noktası (varsayılan kapalı), stok hareketi anomali tespiti, uygulama içi bildirim merkezi (kritik stok, geciken satın alma, onay bekleyen öneri) ve personel için stok ve raporlarla ilgili Türkçe soruları yanıtlayan, veri değiştirmeyen ERP asistanı.
 
 ## Gereksinimler
 
@@ -25,8 +26,10 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 ```bash
 cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
 docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
-docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed
+docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed --with-orders
 ```
+
+`--with-orders` son 60 güne yayılmış örnek siparişleri ekler. Bu seçenek olmadan yalnızca hesaplar, kategoriler ve ürünler oluşur; dashboard ve raporlar boş açılır.
 
 `backend/.env.example` içindeki `SECRET_KEY` yalnızca örnektir; en az 32 karakterlik rastgele bir değerle değiştirin. Üretmek için:
 
@@ -62,7 +65,7 @@ uvicorn app.main:app --reload
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev          # http://localhost:5173
 ```
 
@@ -78,7 +81,7 @@ alembic revision --autogenerate -m "kısa açıklama"   # üretilen dosyayı gö
 alembic upgrade head
 ```
 
-Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alembic downgrade 0001`, geri almak için `alembic upgrade head`.
+Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alembic downgrade 0001` kullanmayın: bu komut `0002` ile birlikte sonraki bütün göçleri de geri alır ve şemayı ilk hâline döndürür. Deney 2 aracı indeksleri ayrı ölçüm veritabanında doğrudan kaldırıp geri ekler (`experiments/README.md`, Deney 2).
 
 ## Demo hesaplar
 
@@ -266,6 +269,8 @@ docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend pyth
 - [Güvenlik kontrolü](docs/guvenlik-kontrolu.md): OWASP Top 10 incelemesi ve sonuçları
 - [Üçüncü taraf lisansları](docs/lisanslar.md)
 - [Deneyler](experiments/README.md) ve [deney sonuçları](experiments/results/README.md)
+- [Uçtan uca testler](e2e/README.md): Playwright senaryoları ve yerelde çalıştırma
+- Teslim belgeleri (`docs/teslim/`): final raporu, sunum taslağı ve demo videosu senaryosu
 
 ## Proje yapısı
 
@@ -276,7 +281,10 @@ backend/tests/    pytest testleri
 frontend/         React + TypeScript önyüzü (Ant Design, TanStack Query)
 docker/           Docker Compose yardımcı dosyaları
 docs/             Proje dokümantasyonu
+docs/teslim/      Final raporu, sunum taslağı ve demo videosu senaryosu
+e2e/              Playwright uçtan uca testleri (çalıştırma: e2e/README.md)
 experiments/      Ölçüm deneyleri ve sonuçları
+scripts/          Demo hazırlama ve sıfırlama betikleri, ekran görüntüsü betiği
 ```
 
 ## Lisans

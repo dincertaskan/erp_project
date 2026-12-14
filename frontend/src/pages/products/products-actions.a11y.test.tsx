@@ -83,7 +83,7 @@ describe('ProductsPage actions', () => {
       button.focus();
       expect(button).toHaveFocus();
     }
-    expect(document.title).toBe('Ürünler · Akıllı ERP');
+    expect(document.title).toBe('Ürünler · Amberp');
   });
 
   it('deactivates after confirmation and refreshes the critical stock count', async () => {

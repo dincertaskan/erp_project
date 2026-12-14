@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import select
 
-from app.models import Order, OrderStatus, StockMovement
+from app.models import Order, OrderStatus, StockMovement, UserRole
 from tests.conftest import auth_headers
 
 
@@ -89,6 +89,35 @@ def test_product_detail_with_related_and_unavailable_product(client, customer, m
 
 def test_staff_do_not_use_the_shop(client, admin):
     assert client.get("/catalog/products", headers=auth_headers(admin)).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("post", "/me/orders"),
+        ("get", "/me/orders"),
+        ("post", "/catalog/products/{product_id}/demand"),
+        ("get", "/me/demand-requests"),
+    ],
+)
+def test_customer_user_without_customer_profile_is_refused(client, db, make_user, make_product, method, path):
+    user = make_user(UserRole.CUSTOMER)
+    db.delete(user.customer)
+    db.flush()
+    db.expire(user)
+    product = make_product(stock=0)
+    body = None
+    if (method, path) == ("post", "/me/orders"):
+        body = {
+            "items": [line(product)],
+            "payment_method": "credit_card",
+            "shipping_address": "Bağdat Cad. No: 5, İstanbul",
+        }
+
+    response = client.request(method.upper(), path.format(product_id=product.id), headers=auth_headers(user), json=body)
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "NO_CUSTOMER_PROFILE"
 
 
 # --- Sepet doğrulama ve sipariş ---

@@ -228,6 +228,29 @@ def test_duplicate_products_are_rejected(client, admin, customer, make_product):
     assert response.status_code == 422
 
 
+UNKNOWN_ID = 999_999_999
+
+
+@pytest.mark.parametrize(
+    ("unknown", "code", "details"),
+    [
+        ("customer", "CUSTOMER_NOT_FOUND", [{"field": "customer_id", "message": "Müşteri bulunamadı."}]),
+        ("product", "PRODUCT_NOT_FOUND", {"product_ids": [UNKNOWN_ID]}),
+    ],
+)
+def test_unknown_customer_or_product_is_rejected(client, admin, customer, make_product, unknown, code, details):
+    payload = {
+        "customer_id": UNKNOWN_ID if unknown == "customer" else customer.customer.id,
+        "items": [{"product_id": UNKNOWN_ID if unknown == "product" else make_product().id, "quantity": 1}],
+        "payment_method": "bank_transfer",
+    }
+
+    response = client.post("/orders", headers=auth_headers(admin), json=payload)
+
+    assert response.status_code == 400
+    assert (response.json()["code"], response.json()["details"]) == (code, details)
+
+
 def test_inactive_products_cannot_be_ordered(client, admin, customer, make_product):
     product = make_product(is_active=False)
 

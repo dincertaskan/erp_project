@@ -200,6 +200,7 @@ export function CriticalStockPage() {
                 mode="multiple"
                 allowClear
                 placeholder="Kategori"
+                aria-label="Kategori"
                 style={{ minWidth: 220 }}
                 maxTagCount="responsive"
                 options={categories.map((c) => ({ label: c.name, value: c.id }))}

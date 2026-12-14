@@ -1,6 +1,7 @@
 import os
 import threading
 import uuid
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
+from app.core import clock  # noqa: E402
 from app.core.database import engine, get_db  # noqa: E402
 from app.core.rate_limit import register_throttle  # noqa: E402
 from app.core.security import create_access_token, hash_password  # noqa: E402
@@ -140,6 +142,17 @@ def make_user(db):
 
 def auth_headers(user: User) -> dict[str, str]:
     return {"Authorization": f"Bearer {create_access_token(user.id, user.role.value, user.token_version)}"}
+
+
+# Ayın ve haftanın ortasında bir öğle saati (Çarşamba, İstanbul): gece yarısı, hafta ya da ay dönümü testi değiştirmez.
+FIXED_NOW = datetime(2026, 6, 17, 12, 0, tzinfo=clock.BUSINESS_TZ)
+
+
+@pytest.fixture
+def fixed_clock(monkeypatch) -> datetime:
+    """Uygulamanın saatini (clock.now) FIXED_NOW'a sabitler. Veritabanının now() değeri bundan etkilenmez."""
+    monkeypatch.setattr(clock, "now", lambda: FIXED_NOW)
+    return FIXED_NOW
 
 
 @pytest.fixture
