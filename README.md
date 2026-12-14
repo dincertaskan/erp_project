@@ -94,6 +94,28 @@ Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırk
 
 Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
 
+## Canlı demo
+
+Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki komut veritabanını birkaç saniyede sunum öncesindeki hâline döndürür; internet gerekmez, yalnızca çalışan `db` konteyneri ve yerel imajlar kullanılır.
+
+**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın.
+
+```bash
+scripts/demo-hazirla.sh              # PowerShell: .\scripts\demo-hazirla.ps1
+scripts/demo-hazirla.sh erp_baska    # varsayılan kaynak erp; başka bir veritabanı da verilebilir
+```
+
+**Sunum sırasında (gerektiğinde):** veritabanını dökümdeki hâline döndürün.
+
+```bash
+scripts/demo-sifirla.sh --yes        # PowerShell: .\scripts\demo-sifirla.ps1 --yes
+```
+
+Komut arka ucu durdurur, hedef veritabanına (varsayılan `erp`) açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes`).
+
+- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~3–4 sn, geri yükleme ~4–6 sn (arka uç yeniden başlatması hariç); dökümsüz seed yolu ~7–8 sn.
+- Güvenlik: `--yes` verilmezse komut yalnızca ne yapacağını yazar ve çıkar. `erp_deney*`, `erp_w*`, `erp_x*`, `erp_demo` ve `*_test` adlı deney, ölçüm ve test veritabanları her durumda reddedilir; veritabanı adı yalnızca küçük harf, rakam ve alt çizgi içerebilir.
+
 ## Olist verisi
 
 Gerçekçi hacimde demo ve ölçüm için Olist açık veri seti aktarılabilir.
