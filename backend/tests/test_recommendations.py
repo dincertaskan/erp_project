@@ -1,9 +1,10 @@
+import threading
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, func, select
+from sqlalchemy import delete, event, func, select
 
 from app.core import clock
 from app.core.errors import UnprocessableError
@@ -25,7 +26,7 @@ from app.schemas.recommendation import RecommendationDecisionRequest
 from app.services import audit
 from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 from app.services.recommendation_service import REJECTION_COOLDOWN_DAYS, RecommendationService
-from tests.conftest import auth_headers
+from tests.conftest import THREAD_JOIN_TIMEOUT, ConcurrentSession, auth_headers, join_threads, unique
 
 
 def test_recommendations_admin_only_and_workflow(client: TestClient, db, admin: User, warehouse: User):
@@ -255,21 +256,78 @@ def test_generate_skips_products_with_pending_recommendation(db, make_product):
     assert len(_pending_of(db, decided.id)) == 1
 
 
-def test_generate_serializes_concurrent_runs(db, make_product):
-    make_product(stock=1, min_stock=10)
-    statements: list[str] = []
-    connection = db.connection()
+@pytest.fixture
+def committed_critical_products():
+    """Gerçekten commit edilmiş, stoğu kritik eşiğin altındaki iki ürün (iş parçacıkları kendi oturumlarıyla görür)."""
+    with ConcurrentSession() as session:
+        category = Category(name=unique("Eşzamanlı Öneri"))
+        products = [
+            Product(
+                sku=unique("REC"),
+                name="Eşzamanlı Öneri Ürünü",
+                category=category,
+                stock=1,
+                min_stock=10,
+                sale_price=Decimal("1"),
+            )
+            for _ in range(2)
+        ]
+        session.add_all([category, *products])
+        session.commit()
+        last_audit_id = session.scalar(select(func.max(AuditLog.id))) or 0
+        ids = (category.id, [p.id for p in products])
+    yield ids
+    category_id, product_ids = ids
+    with ConcurrentSession() as session:
+        rec_ids = list(
+            session.scalars(select(StockRecommendation.id).where(StockRecommendation.product_id.in_(product_ids)))
+        )
+        session.execute(
+            delete(Notification).where(
+                Notification.entity_type == "recommendation_run", Notification.entity_id.in_(rec_ids)
+            )
+        )
+        session.execute(
+            delete(AuditLog).where(
+                AuditLog.event_type == AuditEvent.RECOMMENDATIONS_GENERATED, AuditLog.id > last_audit_id
+            )
+        )
+        session.execute(delete(StockRecommendation).where(StockRecommendation.id.in_(rec_ids)))
+        session.execute(delete(Product).where(Product.id.in_(product_ids)))
+        session.execute(delete(Category).where(Category.id == category_id))
+        session.commit()
 
-    def record(conn, cursor, statement, *args):
-        statements.append(statement)
 
-    event.listen(connection, "before_cursor_execute", record)
-    try:
-        RecommendationService(db).generate()
-    finally:
-        event.remove(connection, "before_cursor_execute", record)
+def test_generate_serializes_concurrent_runs(committed_critical_products):
+    category_id, product_ids = committed_critical_products
+    barrier = threading.Barrier(2, timeout=THREAD_JOIN_TIMEOUT)
+    results: list[tuple[int, int]] = []
+    errors: list[BaseException] = []
 
-    assert any("pg_advisory_xact_lock" in s for s in statements)
+    def generate():
+        with ConcurrentSession() as session:
+            barrier.wait()
+            try:
+                result = RecommendationService(session).generate(category_id=category_id)
+                results.append((result.created, result.skipped_pending))
+            except BaseException as exc:  # iş parçacığındaki hata testte görünsün
+                errors.append(exc)
+
+    threads = [threading.Thread(target=generate) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    join_threads(threads)
+
+    assert errors == []
+    # Biri iki öneriyi yazar; danışma kilidini bekleyen diğeri onları bekleyen öneri olarak görüp atlar.
+    assert sorted(results) == [(0, 2), (2, 0)]
+    with ConcurrentSession() as session:
+        per_product = session.execute(
+            select(StockRecommendation.product_id, func.count())
+            .where(StockRecommendation.product_id.in_(product_ids))
+            .group_by(StockRecommendation.product_id)
+        ).all()
+    assert sorted(per_product) == sorted((product_id, 1) for product_id in product_ids)
 
 
 def test_generate_sends_one_summary_notification_per_run(db, admin, warehouse, make_product):
