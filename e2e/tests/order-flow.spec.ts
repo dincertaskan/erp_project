@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ADMIN, Api, WAREHOUSE, anyActiveCategory, runId, signIn, type Account } from './support';
+import { ADMIN, Api, WAREHOUSE, anyActiveCategory, expectCells, runId, signIn, type Account } from './support';
 
 /**
  * PBI-20: sipariş akışı gerçek tarayıcıda, üç rolle uçtan uca.
@@ -118,7 +118,7 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   const shortage = admin.getByRole('dialog', { name: 'Stok yetersiz, sipariş onaylanamadı' });
   await expect(shortage).toBeVisible();
   const row = shortage.getByRole('row', { name: new RegExp(shortProduct.sku) });
-  await expect(row.getByRole('cell')).toContainText([shortProduct.sku, '5', '2', '3']);
+  await expectCells(row, [`${shortProduct.sku} ${shortProduct.name}`, '5', '2', '3']);
   await shortage.getByRole('button', { name: 'Kapat' }).click();
   await expect(statusTag(admin, 'Onay Bekliyor')).toBeVisible();
 

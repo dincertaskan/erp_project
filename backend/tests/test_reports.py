@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 
@@ -8,7 +8,7 @@ from openpyxl import load_workbook
 from app.core.clock import BUSINESS_TZ
 from app.models import Order, OrderItem, OrderStatus, PaymentMethod
 from app.schemas.report import SalesGroupBy
-from app.services.report_service import ReportService
+from app.services.report_service import MAX_RANGE_DAYS, ReportService
 from tests.conftest import auth_headers
 
 
@@ -104,6 +104,22 @@ def test_invalid_range(client, admin):
 
     assert response.status_code == 400
     assert response.json()["code"] == "INVALID_RANGE"
+
+
+@pytest.mark.parametrize(
+    ("days", "status", "code"), [(MAX_RANGE_DAYS, 200, None), (MAX_RANGE_DAYS + 1, 400, "INVALID_RANGE")]
+)
+def test_range_limit_boundaries(client, admin, days, status, code):
+    date_from = date(2024, 1, 1)
+    date_to = date_from + timedelta(days=days)
+
+    response = client.get(
+        "/reports/sales",
+        headers=auth_headers(admin),
+        params={"from": date_from.isoformat(), "to": date_to.isoformat(), "group_by": "month"},
+    )
+
+    assert (response.status_code, response.json().get("code")) == (status, code)
 
 
 def test_excel_export(client, admin, sales):

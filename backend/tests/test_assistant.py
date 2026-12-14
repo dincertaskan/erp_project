@@ -100,15 +100,16 @@ THIRTY_CASES: list[tuple[str, str, bool]] = [
 ]
 
 
-def test_thirty_question_routing_accuracy():
+def test_thirty_question_suite_size():
     assert len(THIRTY_CASES) == 30
-    correct = 0
-    for query, expected_target, expected_write in THIRTY_CASES:
-        target, is_write, _ = route_intent(query)
-        if target == expected_target and is_write == expected_write:
-            correct += 1
-    accuracy = (correct / len(THIRTY_CASES)) * 100
-    assert accuracy >= 95.0, f"Beklenen do\u011fruluk alt\u0131nda kald\u0131: {accuracy:.1f}%"
+
+
+# Yönlendirme kural tabanlı ve deterministiktir; her soru ayrı ayrı doğru yere gitmelidir.
+@pytest.mark.parametrize(("query", "expected_target", "expected_write"), THIRTY_CASES)
+def test_question_routes_to_expected_tool(query, expected_target, expected_write):
+    target, is_write, _ = route_intent(query)
+
+    assert (target, is_write) == (expected_target, expected_write)
 
 
 def test_role_enforcement_and_write_confirmation(monkeypatch):

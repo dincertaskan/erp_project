@@ -84,16 +84,26 @@ describe('OrderActions', () => {
   });
 
   it('does nothing when the confirmation is dismissed', async () => {
-    const post = vi.spyOn(api, 'post');
-    renderActions({ status: 'pending', allowed_actions: ['cancel'] });
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { ...baseOrder, status: 'cancelled' } });
+    const onDone = renderActions({ status: 'pending', allowed_actions: ['cancel'] });
+    const openButton = screen.getByRole('button', { name: 'İptal Et' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'İptal Et' }));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Vazgeç' }));
+    fireEvent.click(openButton);
+    const dismissed = await screen.findByRole('dialog');
+    fireEvent.click(within(dismissed).getByRole('button', { name: 'Vazgeç' }));
 
-    // Pencerenin kapanma animasyonu bitene kadar beklenir; onay verilmediği için istek gitmemelidir.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(post).not.toHaveBeenCalled();
+    // Sabit süre beklemek yerine aynı işlem bu kez onaylanır: Vazgeç istek göndermiş olsaydı iki istek görülürdü.
+    fireEvent.click(openButton);
+    let confirmed: HTMLElement | undefined;
+    await waitFor(() => {
+      [confirmed] = screen.getAllByRole('dialog').filter((dialog) => dialog !== dismissed);
+      expect(confirmed).toBeDefined();
+    });
+    fireEvent.click(within(confirmed!).getByRole('button', { name: 'İptal Et' }));
+
+    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post).toHaveBeenCalledWith('/orders/41/cancel');
   });
 
   it.each([

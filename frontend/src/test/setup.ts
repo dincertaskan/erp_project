@@ -5,6 +5,8 @@ expect.extend(matchers);
 // Testing Library, globals açık olduğunda her testten sonra DOM'u kendisi temizler.
 afterEach(() => {
   localStorage.clear();
+  // Sahte zamanlayıcı kullanan bir test yarıda kalsa bile sonraki testler gerçek zamanlayıcıyla başlar.
+  vi.useRealTimers();
 });
 
 // ProLayout menüsü daralma durumunu 400 ms'lik bir zamanlayıcıyla günceller. Dosya bitmeden bu
