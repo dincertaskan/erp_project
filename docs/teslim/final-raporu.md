@@ -108,7 +108,7 @@ Bu bölüm şimdilik bir kaynakça iskeletidir. Kaynaklar yalnızca onaylı belg
 
 ### 2.3 Kullanılabilirlik ölçümü
 
-- SUS ölçeği [5] ve 68 puanın ortalama kabul edilmesi [6]. Deney 3 bu iki kaynağa dayanır.
+- SUS ölçeği [5], 68 puanın ortalama kabul edilmesi [6] ve Türkçe uyarlaması SUS-TR [30]. Deney 3 bu kaynaklara dayanır.
 
 ### 2.4 Yazılım mühendisliği süreci, mimari ve güvenlik
 
@@ -128,7 +128,6 @@ Ekip kontrol etmeli:
 - Bu bölüm madde listesinden düz metne çevrilmeli; her kaynak için bir iki cümlelik değerlendirme yazılmalı.
 - Odoo ve ERPNext için kaynak gösterilecekse eklenmeli; gösterilmeyecekse cümle kaynaksız bırakılmamalı.
 - Raporda kullanılan ama onaylı belgelerde kaynağı olmayan yöntemler: Kruskal-Wallis, Dunn testi ve Holm düzeltmesi, Mann-Whitney U, Cliff's δ, bootstrap güven aralığı, conformal kalibrasyon (CQR), kritik kantil (newsvendor), Chronos-2 modeli, birliktelik kuralları (support/confidence/lift), Locust, Playwright. Bunlar için kaynak eklenmeli ya da metinden kaynak gerektiren iddialar çıkarılmalı.
-- SUS maddelerinin Türkçe çevirisi için yayımlanmış bir uyarlama kullanılacaksa kaynağı (bkz. `experiments/sus/README.md`, Notlar).
 
 ---
 
@@ -376,7 +375,7 @@ Holm düzeltmeli p değerleri: 8 uç noktada indeksli süre anlamlı biçimde k�
 **Yöntem.**
 - Katılımcı: en az 10 kişi; öneri 4 müşteri, 3 depo personeli, 3 yönetici rolü (kaynak: `experiments/sus/README.md`, Akış).
 - Görevler: müşteri M1–M6, depo personeli D1–D4, yönetici Y1–Y4 (`experiments/sus/gorevler.md`). Gözlemci her görev için tamamlandı mı, süre (saniye) ve notları kaydeder; ipucu verilmez; 5 dakikayı aşan görev tamamlanmadı sayılır.
-- Görevlerden sonra SUS formu doldurulur. Puan: tek numaralı maddelerde (yanıt − 1), çift numaralı maddelerde (5 − yanıt), toplam × 2,5.
+- Görevlerden sonra SUS formu doldurulur. Form, SUS'un yayımlanmış ve geçerlik-güvenirlik çalışması yapılmış Türkçe uyarlaması SUS-TR'dir [30]; maddeler makalenin ekindeki Tablo A2'den aynen alınır (`experiments/sus/sus-formu.md`). Puan: tek numaralı maddelerde (yanıt − 1), çift numaralı maddelerde (5 − yanıt), toplam × 2,5.
 - Analiz: ortalama SUS puanı ve %95 güven aralığı; 68 eşiğine karşı tek örneklem t-testi yalnızca ek bilgi olarak verilir, çünkü yaklaşık 10 katılımcıyla testin gücü sınırlıdır (kaynak: `experiments/results/README.md`, Deney 3).
 - Bağımlı değişkenler: SUS puanı, görev tamamlama oranı (Hedef 5: > %90), görev süresi.
 
@@ -523,7 +522,7 @@ Birliktelik analizi:
 - Ürün adları ve stoklar Olist aktarımında sentetik; kurallar sipariş tarihine bakmıyor; örneklem tek tohumla seçildi.
 
 Deney 3:
-- Henüz yapılmadı. Yaklaşık 10 katılımcıyla t-testinin gücü sınırlı; SUS maddelerinin Türkçe metni bir çalışma çevirisi (kaynak: `experiments/sus/README.md`).
+- Henüz yapılmadı. Yaklaşık 10 katılımcıyla t-testinin gücü sınırlı; SUS maddeleri yayımlanmış Türkçe uyarlama SUS-TR'den alınıyor [30].
 
 ### 8.4 Talep tahmini ön deneyinin (Deney 4) sınırlamaları
 
@@ -697,6 +696,8 @@ Kaynaklar Proje Öneri Formu (Ö) ve GAB 1.0 (G) kaynakçalarından alınmışt�
 [28] Akıllı ERP Sistemi – 1. Dönem Geliştirme Talimatı (YM491-INST-001), proje ekibi, Ekim 2026. (G23)
 
 [29] Akıllı ERP Sistemi – Gereksinim Analiz Belgesi (GAB) 1.0, proje ekibi, Ekim 2026.
+
+[30] Demirkol, D., Şeneler, Ç. (2018). A Turkish Translation of the System Usability Scale: The SUS-TR. Uşak Üniversitesi Sosyal Bilimler Dergisi, 11(3), 237–253. https://dergipark.org.tr/tr/pub/usaksosbil/article/480920
 
 Teknik dokümantasyon (React, TypeScript, Vite, Ant Design, TanStack Query, React Router, FastAPI, SQLAlchemy, Alembic, PostgreSQL, Docker Compose, GitHub Actions, pytest, Vitest) Talimat'ın 4. bölümündeki adreslerle verilebilir.
 
