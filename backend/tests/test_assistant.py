@@ -200,3 +200,44 @@ def test_validation_endpoint_runs_suite_for_admin(client, admin):
     assert body["passed"] == body["total"]
     assert body["evaluated_by"] == admin.email
     assert all(check["passed"] for check in body["security_checks"]), body["security_checks"]
+
+
+def test_confirm_rejects_unknown_tool(client, admin):
+    res = client.post(
+        "/assistant/confirm", json={"tool": "drop_database", "query": "her seyi sil"}, headers=auth_headers(admin)
+    )
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+    assert res.json()["details"][0]["field"] == "tool"
+
+
+def test_confirm_message_states_nothing_was_executed(client, warehouse):
+    res = client.post(
+        "/assistant/confirm",
+        json={"tool": "record_stock_movement", "query": "Stok girisi yap"},
+        headers=auth_headers(warehouse),
+    )
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["status"] == "confirmed"
+    assert body["data"]["executed"] is False
+    assert "hazırlandı" not in body["message"]
+    assert "çalıştırılmadı" in body["message"]
+
+
+def test_confirm_is_forbidden_for_customer(client, customer):
+    res = client.post(
+        "/assistant/confirm", json={"tool": "create_purchase_draft", "query": "taslak"}, headers=auth_headers(customer)
+    )
+
+    assert res.status_code == 403
+
+
+def test_validation_suite_uses_real_roles():
+    report = AssistantService(db=None).run_validation_suite(SimpleNamespace(email="admin@erp.local"))  # type: ignore[arg-type]
+
+    names = [check["name"] for check in report["security_checks"]]
+    assert not any("VIEWER" in name for name in names)
+    assert any("CUSTOMER" in name for name in names)

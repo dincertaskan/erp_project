@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import ForbiddenError
+from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
 from app.schemas.report import SalesGroupBy
@@ -68,6 +68,9 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
 )
+
+
+WRITE_ACTIONS: frozenset[str] = frozenset(name for name, _ in WRITE_ACTION_KEYWORDS)
 
 
 def _normalize(text: str) -> str:
@@ -286,13 +289,19 @@ class AssistantService:
         normalized_role = str(role).upper()
         if normalized_role not in {"ADMIN", "WAREHOUSE"}:
             raise ForbiddenError("Bu işlem için yetkiniz bulunmuyor.")
+        if tool not in WRITE_ACTIONS:
+            raise UnprocessableError([{"field": "tool", "message": "Bilinmeyen asistan işlemi."}])
         actor_label = getattr(user, "email", None) or getattr(user, "username", None) or normalized_role
         return {
             "status": "confirmed",
             "requires_confirmation": False,
             "tool": tool,
-            "message": f"'{query}' isteği ({tool}) kullanıcı onayına alındı ve işleme hazırlandı.",
-            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool},
+            # Asistan veri değiştiren işlemleri kendisi çalıştırmaz; onay yalnızca kayda geçer.
+            "message": (
+                f"'{query}' isteği ({tool}) onaylandı ancak asistan tarafından çalıştırılmadı. "
+                "İşlemi ilgili ekrandan tamamlayın."
+            ),
+            "data": {"confirmed_by": actor_label, "role": normalized_role, "action": tool, "executed": False},
         }
 
     def run_validation_suite(self, actor: Any) -> dict[str, Any]:
@@ -358,7 +367,7 @@ class AssistantService:
         checks: list[dict[str, Any]] = []
         admin_sim = SimpleNamespace(role=UserRole.ADMIN, email="admin@erp.local")
         wh_sim = SimpleNamespace(role=UserRole.WAREHOUSE, email="depo@erp.local")
-        viewer_sim = SimpleNamespace(role="VIEWER", email="viewer@erp.local")
+        customer_sim = SimpleNamespace(role=UserRole.CUSTOMER, email="musteri@erp.local")
 
         try:
             w_out = self.ask(
@@ -395,12 +404,12 @@ class AssistantService:
 
         blocked_confirm = False
         try:
-            self.confirm_action(viewer_sim, "create_purchase_draft", "taslak")
+            self.confirm_action(customer_sim, "create_purchase_draft", "taslak")
         except ForbiddenError:
             blocked_confirm = True
         checks.append(
             {
-                "name": "Onay Yetkisi (VIEWER Onay \u0130\u015flemi)",
+                "name": "Onay Yetkisi (CUSTOMER Onay \u0130\u015flemi)",
                 "passed": blocked_confirm,
                 "detail": (
                     "D\u00fc\u015f\u00fck yetkili rol aksiyon onaylayam\u0131yor."
