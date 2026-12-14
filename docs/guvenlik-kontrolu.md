@@ -63,6 +63,7 @@ Sonuç değerleri: **Uygun** (sorun bulunmadı), **Düzeltildi** (bu çalışmad
 - Düzeltme: CORS'ta `allow_credentials` kapatıldı. Kimlik doğrulama `Authorization` başlığıyla yapılır, çerez kullanılmaz. İzinli kaynaklar açık listedir (`localhost:5173` + `CORS_ORIGINS`); bilinmeyen kaynak reddedilir.
 - Beklenmeyen hatalarda ayrıntı istemciye dönmez, yalnızca sunucu loguna yazılır. İstek gövdelerinde tanımsız alanlar reddedilir.
 - Not: 500 yanıtları Starlette'in en dıştaki hata katmanında üretildiği için güvenlik başlıklarını taşımaz; gövde ayrıntı içermediği için risk düşüktür.
+- Düzeltme (önyüz): nginx önyüzün tüm yanıtlarına (`index.html`, `/assets/`, öteki statik dosyalar) `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin` ve `Permissions-Policy: camera=(self), microphone=(), geolocation=()` ekler (`frontend/nginx-security-headers.conf`). Politika: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`. `'unsafe-inline'` yalnızca stil içindir (Ant Design CSS-in-JS); betikte `'unsafe-inline'` ve `'unsafe-eval'` yoktur. Üretim imajında başsız Chrome ile üç rolün tüm ana ekranları (grafikler, dış adresli ürün görselleri, barkod kamerası dahil) açıldı; konsolda CSP ihlali görülmedi.
 - Sonuç: **Düzeltildi**.
 
 ### A06 – Zafiyetli bileşenler
@@ -98,7 +99,8 @@ Sürümler tam olarak sabitlenmiştir (`==` ve `package-lock.json`); değişikli
   - API yanıtları kısıtlayıcı bir `Content-Security-Policy` (`default-src 'none'`), `X-Content-Type-Options: nosniff` ve `X-Frame-Options: DENY` taşır; böylece bir API yanıtı tarayıcıda belge olarak açılsa bile betik çalıştıramaz.
   - Excel dışa aktarımında formül enjeksiyonu engellenir (A03).
   - Çalınan bir token'ın ömrü sınırlıdır: en fazla 60 dakika geçerlidir ve kullanıcı çıkış yaptığında ya da şifresini değiştirdiğinde hemen geçersizleşir (token sürümü).
-- **Kalan risk:** Önyüz sayfasının (nginx'in sunduğu `index.html`) kendi `Content-Security-Policy` başlığı yoktur; API'nin CSP'si sayfada çalışan betikleri kısıtlamaz. Önerilen politika: `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` (Ant Design satır içi stil kullandığından `style-src` için `'unsafe-inline'` gerekir). Gerçek tarayıcıda denenerek eklenmelidir.
+  - Önyüz sayfası da `Content-Security-Policy` taşır (A05): `script-src 'self'` satır içi ve dış kaynaklı betikleri, `connect-src 'self'` başka adreslere istek atılmasını engeller. Bir XSS açığı olsa bile enjekte edilen betik çalışmaz, token başka bir sunucuya `fetch` ile gönderilemez.
+- **Kalan risk (kabul edildi):** Token `localStorage`'da kalır; CSP riski hafifletir ama kaldırmaz (ör. uygulamanın kendi betiklerinde bir açık, ya da `img-src https:` üzerinden görsel adresine gömülerek sızdırma). HttpOnly çereze geçiş CSRF korumasıyla birlikte ileride değerlendirilebilir.
 
 ### A08 – Yazılım ve veri bütünlüğü
 
