@@ -97,11 +97,13 @@ Anomali skoru (PBI-50) yalnızca çıkışlara (`out`, `order_out`, `count_out`)
 
 Talep tahminlerinden üretilen sipariş önerileri (PBI-46). Durumlar: `pending` (Beklemede), `approved` (Onaylandı), `adjusted` (Düzeltildi), `rejected` (Reddedildi). Karar yalnızca bekleyen öneriye verilir; öneri satırı `SELECT … FOR UPDATE` ile kilitlenir, böylece aynı öneriye eşzamanlı ya da tekrarlanan onay ikinci bir taslak sipariş üretmez. Onay ve düzeltme `PurchaseOrderService.create_drafts` ile taslak satın alma siparişi oluşturur.
 
+Üretim yalnızca yeniden sipariş gereken ürünlere öneri yazar: aktif ve stoğu kritik eşiğin altında olan ürünler (stok < eşik; kritik stok sayfasıyla aynı kural, `DYNAMIC_REORDER_POINT` açıksa hesaplanmış `reorder_point`). Ürün başına en fazla bir bekleyen öneri olur: bekleyen önerisi olan ürün atlanır ve `skipped` içinde sayılır. Eşzamanlı üretimler işlem düzeyinde danışma kilidiyle (`pg_advisory_xact_lock`) sıraya girer. Yeni öneri oluşursa yöneticilere üretim başına tek özet bildirim gider.
+
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
 | GET | `/stock/recommendations` | Yönetici | Öneriler, en yeni önce (`status`, `category_id`) ve kabul oranı metrikleri | |
 | GET | `/stock/recommendations/metrics` | Yönetici | Kabul oranı metrikleri | |
-| POST | `/stock/recommendations/generate` | Yönetici | Aktif ürünler için öneri üretir (`category_id`, `horizon_weeks` 1–8, `holding_cost` ≥ 0, `shortage_cost` > 0) | `VALIDATION_ERROR` (422) |
+| POST | `/stock/recommendations/generate` | Yönetici | Stoğu kritik eşiğin altındaki aktif ürünler için öneri üretir (`category_id`, `horizon_weeks` 1–8, `holding_cost` ≥ 0, `shortage_cost` > 0); bekleyen önerisi olan ürün atlanır. Yanıt: `{created, skipped}` | `VALIDATION_ERROR` (422) |
 | POST | `/stock/recommendations/{recommendation_id}/decide` | Yönetici | Karar verir (`action`: `approve`, `adjust`, `reject`; `adjust` için `quantity` ≥ 1; `note`) | `NOT_FOUND` (404), `RECOMMENDATION_ALREADY_DECIDED` (409), `VALIDATION_ERROR` (422, `adjust` miktarsız) |
 
 ### Stok sayımı
@@ -153,7 +155,7 @@ Uygulama içi bildirimler (PBI-51, FR-25) alıcı kullanıcı başına satır ol
 
 - **critical_stock:** stok defteri (`apply_movement`) bir hareket ürünün stoğunu kritik eşiğin altına indirdiğinde (önceki stok ≥ eşik > yeni stok; eşik `critical_threshold`, 0 ise bildirim yok, pasif ürün hariç) aktif yönetici ve depo personeline, hareketle aynı işlemde yazar. Hareket başarısız olursa bildirim de yazılmaz. Stok yeniden eşiğe ulaşınca o ürünün okunmamış kritik stok bildirimleri okundu sayılır.
 - **purchase_order_late:** `python -m app.notifications [--date YYYY-MM-DD]` komutu (cron ile, ör. her sabah) teslim beklenen (`ordered`, `partially_received`) ve `expected_date`'i bugünden önce olan siparişleri aktif yönetici ve depo personeline bildirir. Her kullanıcıya sipariş başına bir kez bildirilir; komut tekrar çalıştırılabilir. Uygulama içinde zamanlayıcı yoktur.
-- **recommendation_pending:** stok önerisi ekranı (PBI-46) için hazırlanmıştır: `app.services.notifications.notify_recommendation_pending(db, recommendation_id=…, product=…, quantity=…, link="/stock/recommendations")` öneriyi yazan işlemde çağrılır (commit çağıranındır) ve aktif yöneticilere bildirir.
+- **recommendation_pending:** öneri üretimi (PBI-46) `app.services.notifications.notify_recommendation_pending(db, count=…, first_recommendation_id=…, link="/stock/recommendations")` işlevini önerileri yazdığı işlemde bir kez çağırır (commit çağıranındır). Aktif yöneticilere üretim başına tek özet bildirim gider ("N yeni stok önerisi onay bekliyor"; `entity_type` `recommendation_run`, `entity_id` üretimin ilk yeni önerisi). Yeni öneri yoksa bildirim yazılmaz.
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|

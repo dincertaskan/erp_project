@@ -10,6 +10,11 @@ class RecommendationGenerateRequest(BaseModel):
     shortage_cost: float = Field(default=5.0, gt=0)
 
 
+class RecommendationGenerateResponse(BaseModel):
+    created: int
+    skipped: int
+
+
 class RecommendationDecisionRequest(BaseModel):
     action: str = Field(pattern="^(approve|adjust|reject)$")
     quantity: int | None = Field(default=None, ge=1)

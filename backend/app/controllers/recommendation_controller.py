@@ -10,7 +10,7 @@ from app.schemas.recommendation import (
     RecommendationDecisionRequest,
     RecommendationDecisionResponse,
     RecommendationGenerateRequest,
-    RecommendationOut,
+    RecommendationGenerateResponse,
 )
 from app.services.recommendation_service import RecommendationService
 
@@ -41,7 +41,7 @@ def get_recommendation_metrics(
     return RecommendationService(db).metrics()
 
 
-@router.post("/generate", response_model=list[RecommendationOut], status_code=201)
+@router.post("/generate", response_model=RecommendationGenerateResponse, status_code=201)
 def generate_recommendations(
     payload: RecommendationGenerateRequest | None = None,
     _: User = Depends(admin_only),

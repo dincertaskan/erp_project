@@ -1,21 +1,27 @@
 import math
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.models import Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
+from app.repositories.stock_repository import critical_threshold as stock_critical_threshold
+from app.schemas.catalog import critical_threshold
 from app.schemas.recommendation import (
     AcceptanceMetricsOut,
     ForecastBandPoint,
     RecommendationDecisionRequest,
     RecommendationDecisionResponse,
+    RecommendationGenerateResponse,
     RecommendationOut,
 )
 from app.services.notifications import notify_recommendation_pending
 from app.services.purchase_order_service import DraftItem, PurchaseOrderService
+
+# Öneri üretimini seri hale getiren işlem düzeyi danışma kilidinin anahtarı (PBI-46).
+GENERATE_LOCK_KEY = 46_001
 
 
 def _critical_quantile(holding_cost: float, shortage_cost: float) -> float:
@@ -110,69 +116,95 @@ class RecommendationService:
         horizon_weeks: int = 2,
         holding_cost: float = 1.0,
         shortage_cost: float = 5.0,
-    ) -> list[RecommendationOut]:
+    ) -> RecommendationGenerateResponse:
+        """Yeniden sipariş gereken ürünler için bekleyen öneri yazar, yöneticilere tek özet bildirim gönderir.
+
+        Öneri yalnızca stoğu kritik eşiğin altındaki aktif ürünlere üretilir (stok < eşik; kritik stok
+        sayfasıyla aynı kural, eşik dinamik yeniden sipariş noktası ayarına uyar). Eşik tedarik süresindeki
+        talebi karşılayacak stoktur; stok altına inmişse yeni mal gelene kadar stoksuz kalma riski vardır.
+        Bekleyen önerisi olan ürün atlanır. Eşzamanlı iki üretim işlem düzeyinde danışma kilidiyle sıraya
+        girer; ikincisi ilkinin yazdığı bekleyen önerileri görür ve aynı ürüne ikinci öneri yazmaz.
+        """
         q_star = _critical_quantile(holding_cost, shortage_cost)
-        stmt = select(Product).where(Product.is_active.is_(True))
+        self.db.execute(select(func.pg_advisory_xact_lock(GENERATE_LOCK_KEY)))
+
+        stmt = (
+            select(Product)
+            .where(Product.is_active.is_(True), Product.stock < stock_critical_threshold())
+            .order_by(Product.id)
+        )
         if category_id is not None:
             stmt = stmt.where(Product.category_id == category_id)
         products = self.db.scalars(stmt).all()
+        pending = set(
+            self.db.scalars(
+                select(StockRecommendation.product_id).where(
+                    StockRecommendation.status == RecommendationStatus.PENDING.value
+                )
+            )
+        )
 
-        created: list[RecommendationOut] = []
         target_week = clock.now().date()
+        forecasts_by_category: dict[int, list[Forecast]] = {}
+        new_recs: list[StockRecommendation] = []
+        skipped = 0
 
         for prod in products:
-            forecasts = (
-                self.db.scalars(
-                    select(Forecast)
-                    .where(Forecast.category_id == prod.category_id)
-                    .order_by(Forecast.forecast_week.asc())
-                    .limit(horizon_weeks)
-                ).all()
-                if prod.category_id
-                else []
-            )
+            if prod.id in pending:
+                skipped += 1
+                continue
+            if prod.category_id not in forecasts_by_category:
+                forecasts_by_category[prod.category_id] = list(
+                    self.db.scalars(
+                        select(Forecast)
+                        .where(Forecast.category_id == prod.category_id)
+                        .order_by(Forecast.forecast_week.asc())
+                        .limit(horizon_weeks)
+                    )
+                )
+            forecasts = forecasts_by_category[prod.category_id]
 
+            reorder_pt = critical_threshold(prod)
             if forecasts:
                 q_vals = [f.q90 if q_star >= 0.75 else (f.q50 if q_star >= 0.4 else f.q10) for f in forecasts]
                 projected_demand = sum(q_vals)
                 week_ref = forecasts[0].forecast_week
             else:
-                projected_demand = float(max(prod.reorder_point or prod.min_stock or 10, 5))
+                projected_demand = float(max(reorder_pt or 10, 5))
                 week_ref = target_week
 
-            current_stock = int(getattr(prod, "stock_quantity", 0) or 0)
-            reorder_pt = int(getattr(prod, "reorder_point", None) or prod.min_stock or 0)
+            current_stock = prod.stock
             recommended_qty = max(1, math.ceil(projected_demand - current_stock + max(0, reorder_pt - current_stock)))
 
-            lead_days = getattr(prod, "lead_time_days", None) or 7
+            lead_days = prod.lead_time_days or 7
             reason = (
                 f"{horizon_weeks} haftalık tahminde {math.ceil(projected_demand)} adet talep ve "
                 f"{lead_days} gün tedarik süresiyle {recommended_qty} adet sipariş önerildi."
             )[:255]
 
-            rec = StockRecommendation(
-                product_id=prod.id,
-                category_id=prod.category_id,
-                forecast_week=week_ref,
-                recommended_quantity=recommended_qty,
-                adjusted_quantity=None,
-                reason=reason,
-                status=RecommendationStatus.PENDING.value,
+            new_recs.append(
+                StockRecommendation(
+                    product_id=prod.id,
+                    category_id=prod.category_id,
+                    forecast_week=week_ref,
+                    recommended_quantity=recommended_qty,
+                    adjusted_quantity=None,
+                    reason=reason,
+                    status=RecommendationStatus.PENDING.value,
+                )
             )
-            self.db.add(rec)
+
+        if new_recs:
+            self.db.add_all(new_recs)
             self.db.flush()
-
-            notify_recommendation_pending(
-                self.db,
-                recommendation_id=rec.id,
-                product=prod,
-                quantity=recommended_qty,
-                link="/stock/recommendations",
-            )
-            created.append(self._to_out(rec))
-
+        notify_recommendation_pending(
+            self.db,
+            count=len(new_recs),
+            first_recommendation_id=min((r.id for r in new_recs), default=None),
+            link="/stock/recommendations",
+        )
         self.db.commit()
-        return created
+        return RecommendationGenerateResponse(created=len(new_recs), skipped=skipped)
 
     def decide(
         self,

@@ -183,6 +183,101 @@ def test_generate_without_forecast_uses_business_date(db, make_product, monkeypa
     product = make_product(stock=1, min_stock=10)
     monkeypatch.setattr(clock, "now", lambda: datetime(2026, 12, 31, 22, 30, tzinfo=UTC).astimezone(clock.BUSINESS_TZ))
 
-    created = RecommendationService(db).generate(category_id=product.category_id)
+    RecommendationService(db).generate(category_id=product.category_id)
 
-    assert [rec.forecast_week for rec in created] == [date(2027, 1, 1)]
+    weeks = db.scalars(select(StockRecommendation.forecast_week).where(StockRecommendation.product_id == product.id))
+    assert weeks.all() == [date(2027, 1, 1)]
+
+
+def _pending_of(db, product_id: int) -> list[StockRecommendation]:
+    return db.scalars(
+        select(StockRecommendation).where(
+            StockRecommendation.product_id == product_id, StockRecommendation.status == "pending"
+        )
+    ).all()
+
+
+def test_generate_only_recommends_products_below_threshold(db, make_product):
+    low = make_product(stock=4, min_stock=10)
+    out = make_product(stock=0, min_stock=3)
+    enough = make_product(stock=10, min_stock=10)
+    never_sold = make_product(stock=0, min_stock=0)
+    inactive = make_product(stock=0, min_stock=10, is_active=False)
+
+    result = RecommendationService(db).generate()
+
+    assert (result.created, result.skipped) == (2, 0)
+    assert len(_pending_of(db, low.id)) == 1
+    assert len(_pending_of(db, out.id)) == 1
+    for product in (enough, never_sold, inactive):
+        assert _pending_of(db, product.id) == []
+
+
+def test_generate_uses_current_stock_in_quantity(db, make_product):
+    # Tahmin yokken talep eşik kadar sayılır: 10 - 4 stok + (10 - 4) eşik açığı = 12.
+    product = make_product(stock=4, min_stock=10)
+
+    RecommendationService(db).generate()
+
+    (rec,) = _pending_of(db, product.id)
+    assert rec.recommended_quantity == 12
+
+
+def test_generate_skips_products_with_pending_recommendation(db, make_product):
+    pending = make_product(stock=1, min_stock=10)
+    decided = make_product(stock=1, min_stock=10)
+    service = RecommendationService(db)
+    service.generate()
+    (old,) = _pending_of(db, decided.id)
+    old.status = "rejected"
+    db.commit()
+
+    result = service.generate()
+
+    assert (result.created, result.skipped) == (1, 1)
+    assert len(_pending_of(db, pending.id)) == 1
+    assert len(_pending_of(db, decided.id)) == 1
+
+
+def test_generate_serializes_concurrent_runs(db, make_product):
+    make_product(stock=1, min_stock=10)
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        RecommendationService(db).generate()
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert any("pg_advisory_xact_lock" in s for s in statements)
+
+
+def test_generate_sends_one_summary_notification_per_run(db, admin, warehouse, make_product):
+    for _ in range(3):
+        make_product(stock=1, min_stock=10)
+    service = RecommendationService(db)
+
+    service.generate()
+    service.generate()
+
+    (notification,) = db.scalars(select(Notification).where(Notification.user_id == admin.id)).all()
+    assert notification.title == "3 yeni stok önerisi onay bekliyor"
+    assert notification.link == "/stock/recommendations"
+    assert db.scalars(select(Notification).where(Notification.user_id == warehouse.id)).all() == []
+
+
+def test_generate_endpoint_reports_created_and_skipped(client, db, admin, make_product):
+    make_product(stock=1, min_stock=10)
+    make_product(stock=50, min_stock=10)
+    headers = auth_headers(admin)
+
+    first = client.post("/stock/recommendations/generate", headers=headers)
+    second = client.post("/stock/recommendations/generate", headers=headers)
+
+    assert first.status_code == 201
+    assert first.json() == {"created": 1, "skipped": 0}
+    assert second.json() == {"created": 0, "skipped": 1}
