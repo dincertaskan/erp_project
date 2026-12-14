@@ -37,9 +37,9 @@ Bildirim türleri:
 |---|---|---|
 | Kritik Stok | Bir stok hareketi ürünü kritik eşiğin altına indirdiğinde. Ürün yeniden eşiğe çıkınca bildirim kendiliğinden okundu sayılır. | Yönetici, Depo Personeli |
 | Geciken Satın Alma | Beklenen teslim tarihi geçen ve hâlâ teslim beklenen satın alma siparişi için, sipariş başına bir kez. Bu bildirimler anında değil, zamanlanmış görev olarak çalıştırılan `python -m app.notifications` komutu (ör. her sabah) çalıştığında üretilir. | Yönetici, Depo Personeli |
-| Onay Bekleyen Öneri | Yeni bir stok önerisi üretildiğinde | Yalnızca Yönetici |
+| Onay Bekleyen Öneri | "Öneri Üret" yeni öneri oluşturduğunda, her üretim için tek özet bildirim, ör. "7 yeni stok önerisi onay bekliyor". Yeni öneri oluşmazsa bildirim gelmez. | Yalnızca Yönetici |
 
-Aynı durum için okunmamış bir bildirim varken yenisi gelmez.
+Aynı ürün için okunmamış bir kritik stok bildirimi varken yenisi gelmez. Öneri bildirimi ise her yeni üretimde ayrıca gelir.
 
 ![Bildirimler penceresi](images/29-depo-bildirimler.jpg)
 
@@ -236,15 +236,15 @@ Depo Personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
 ### ERP Asistanı
 
-ERP Asistanı, stok bilgilerini menülerde gezinmeden Türkçe bir soruyla getirir. Asistan yalnızca bilgi okur; veriyi kendisi değiştirmez.
+ERP Asistanı, stok bilgilerini menülerde gezinmeden Türkçe bir soruyla getirir. Asistan yalnızca bilgi okur; veriyi kendisi değiştirmez. Asistanı Depo Personeli ve Yönetici kullanır; Müşteri hesabıyla asistan kullanılamaz.
 
-1. "GENEL" grubundan "ERP Asistanı" sayfasını açın. Sayfa sol menü olmadan tam ekran açılır; panele dönmek için tarayıcının geri düğmesini kullanın.
+1. "GENEL" grubundan "ERP Asistanı" sayfasını açın. Sayfa diğer sayfalar gibi sol menüyle birlikte açılır; başka bir sayfaya menüden geçebilirsiniz.
 2. Sorunuzu kutuya yazıp "Sor" butonuna ya da Enter'a basın. Hazır sorulardan birine ("Genel stok özeti nedir?", "Kritik stoktaki ürünleri listele" vb.) tıklayarak da sorabilirsiniz.
-3. "Yanıt" kartında kısa bir özet, sayısal değerler kartlarda, liste sonuçları tabloda (sayfa başına 8 satır) gösterilir. Kartın başlığındaki etiketler hangi sorgunun çalıştığını ve sonucun durumunu gösterir.
+3. "Yanıt" kartında kısa bir özet, sayısal değerler kartlarda, liste sonuçları tabloda (sayfa başına 8 satır) gösterilir. Sayılar ve tutarlar Türkçe biçimdedir (ör. 32.959 ya da 1.250,00 ₺); tabloda ürün ve kategori gibi kayıtlar adlarıyla, stok durumu ve hareket türü Türkçe karşılıklarıyla yazılır. Kartın başlığındaki etiketler hangi sorgunun çalıştığını ("Stok Özeti", "Kritik Stok", "Stok Hareketleri", "Talep Tahminleri", "Satış Raporu") ve sonucun durumunu ("Tamamlandı", "Onay Gerekli", "Onaylandı") gösterir.
 
 Depo Personelinin sorabileceği konular: genel stok özeti (aktif ürün, kritik ürün, bugünkü hareket sayısı), kritik stoktaki ürünler ve son stok hareketleri. Talep tahmini ve satış raporu soruları yalnızca yöneticiye açıktır; Depo Personeli sorarsa "Bu sorgu için gerekli rol yetkiniz bulunmuyor." kırmızı hata mesajı görünür.
 
-Veri değiştirecek bir istek yazarsanız (ör. "stok girişi yap", "sipariş taslağı oluştur", "tahmin üret") asistan bunu çalıştırmaz; "Bu aksiyon onay gerektirir" uyarısı çıkar. "İşlemi Onayla" butonu yalnızca bir onay yanıtı döndürür; hiçbir işlem çalıştırılmaz ve hiçbir şey kaydedilmez, stok ya da sipariş değişmez. Bu işlemleri ilgili sayfadan ("Stok İşlemleri", "Kritik Stok", "Satın Alma Siparişleri") yapın.
+Veri değiştirecek bir istek yazarsanız (ör. "stok girişi yap", "sipariş taslağı oluştur", "tahmin üret") asistan bunu çalıştırmaz; "Bu aksiyon onay gerektirir" uyarısı çıkar. "İşlemi Onayla" butonuna basınca "... onaylandı ancak asistan tarafından çalıştırılmadı. İşlemi ilgili ekrandan tamamlayın." yanıtı görünür; hiçbir işlem çalıştırılmaz, stok ya da sipariş değişmez. Bu işlemleri ilgili sayfadan ("Stok İşlemleri", "Kritik Stok", "Satın Alma Siparişleri") yapın.
 
 ![ERP Asistanı yanıtı](images/43-asistan.jpg)
 
@@ -301,20 +301,31 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Stok önerileri
 
-"STOK" grubundaki "Stok Önerileri" sayfası (yalnızca yönetici), talep tahminlerine göre hangi üründen ne kadar sipariş verilmesi gerektiğini önerir; yönetici her öneriyi onaylar, düzeltir ya da reddeder.
+"STOK" grubundaki "Stok Önerileri" sayfası (yalnızca yönetici), stoğu kritik eşiğin altına inmiş ürünler için talep tahminlerine göre ne kadar sipariş verilmesi gerektiğini önerir; yönetici her öneriyi onaylar, düzeltir ya da reddeder.
 
-1. "Öneri Üret" butonuna basın. Her aktif ürün için "Beklemede" durumunda bir öneri oluşur ve yöneticilere "Onay Bekleyen Öneri" bildirimi gider. Her basışta yeni öneriler eklenir; listeyi büyütmemek için önce bekleyenleri sonuçlandırın.
-2. Tabloda her satırda "Ürün" (SKU ve kategoriyle), "Önerilen Miktar", "Gerekçe" ve "Durum" görünür. Gerekçe hesabı özetler, ör. "2 haftalık tahminde 21 adet talep ve 10 gün tedarik süresiyle 24 adet sipariş önerildi."
-3. Bir satıra tıklayınca üstteki "Tahmin Bandı" kartı o ürünün kategorisine ait haftalık tahmini gösterir: her hafta için düşük / **orta** / yüksek tahmin, sütunlar ve hafta başlangıç tarihiyle.
-4. "Karar" sütununda:
-   - "Onayla": önerilen miktarla satın alma taslağı oluşturulur.
+1. "Öneri Üret" butonuna basın. Yalnızca stoğu kritik eşiğin altında olan aktif ürünler için "Beklemede" durumunda öneri oluşur (eşik "Kritik stok" sayfasındakiyle aynıdır). Şu ürünler atlanır:
+   - zaten bekleyen bir önerisi olanlar (bir üründe aynı anda tek bekleyen öneri olur),
+   - "Taslak", "Sipariş Verildi" ya da "Kısmen Teslim Alındı" durumundaki bir satın alma siparişinde satırı olanlar,
+   - önerisi son 7 gün içinde reddedilenler.
+
+   Üretimden sonra sonuç mesajı görünür, ör. "3 yeni öneri oluşturuldu; 2 ürün atlandı (bekleyen önerisi var: 1, açık satın alma siparişi var: 1)." Kritik eşiğin altında ürün yoksa "Yeni öneri oluşturulmadı: stoğu kritik eşiğin altında olan ürün yok." yazar. Butona tekrar basmak aynı ürünlere ikinci öneri açmaz.
+2. Yeni öneri oluştuysa yöneticilere üretim başına tek bir "Onay Bekleyen Öneri" bildirimi gider, ör. "7 yeni stok önerisi onay bekliyor".
+3. Tabloda her satırda "Ürün" (SKU ve kategoriyle), "Önerilen Miktar", "Gerekçe" ve "Durum" görünür. Gerekçe hesabı özetler, ör. "2 haftalık tahminde 90 adet talep ve 10 gün tedarik süresiyle 93 adet sipariş önerildi." Liste en yeni öneri üstte olacak şekilde sayfa başına 20 satır gösterir; diğer sayfalara tablonun altındaki sayfa numaralarıyla geçilir.
+4. Bir satıra tıklayınca üstteki "Tahmin Bandı" kartı o ürünün kategorisine ait önümüzdeki haftaların tahminini (en fazla 8 hafta) gösterir: her hafta için düşük / **orta** / yüksek tahmin, sütunlar ve hafta başlangıç tarihiyle. Kategori için tahmin yoksa "Tahmin bandı verisi yok." yazar; tahminler `python -m app.forecasts` komutuyla üretilir.
+5. "Karar" sütununda yalnızca "Beklemede" durumundaki önerilerin butonları vardır; karar verilmiş satırlarda "-" görünür:
+   - "Onayla": önerilen miktarla satın alma taslağı oluşturulur; durum "Onaylandı" olur.
    - Miktar kutusunu değiştirip "Düzelt": girdiğiniz miktarla taslak oluşturulur; durum "Düzeltildi" olur.
-   - "Reddet": taslak oluşturulmaz; durum "Reddedildi" olur.
-5. Karardan sonra "Karar kaydedildi (Taslak: 1, Atlanan: 0)" gibi bir mesaj görünür. Taslak, ürünün varsayılan tedarikçisine açılır ve "Satın Alma Siparişleri" sayfasında "Taslak" durumunda listelenir; gönderilmeden önce düzenlenebilir. Varsayılan tedarikçisi olmayan ürün için taslak açılmaz ve "Atlanan" sayısına eklenir.
+   - "Reddet": taslak oluşturulmaz; durum "Reddedildi" olur. Ürün 7 gün boyunca yeni öneri almaz.
+6. Onay ya da düzeltmeden sonra "Karar kaydedildi (Taslak: 1, Atlanan: 0)" gibi bir mesaj görünür. Taslak, ürünün varsayılan tedarikçisine açılır ve "Satın Alma Siparişleri" sayfasında "Taslak" durumunda listelenir; gönderilmeden önce düzenlenebilir. Ürünün aktif bir varsayılan tedarikçisi yoksa karar kaydedilmez, "Seçilen ürünlerin aktif bir varsayılan tedarikçisi yok; taslak oluşturulamadı. Ürün kartında tedarikçi seçin." hatası çıkar ve öneri "Beklemede" kalır. Ürün kartında tedarikçi seçip yeniden deneyin ya da öneriyi reddedin.
+7. Aynı öneriye başka bir oturumda (ör. başka bir yönetici tarafından) zaten karar verilmişse "Bu öneri için zaten karar verilmiş. Sayfayı yenileyip tekrar deneyin." hatası görünür ve liste kendiliğinden yenilenerek güncel durumu gösterir.
 
-Önerilen miktar şöyle hesaplanır: ürünün kategorisi için önümüzdeki 2 haftanın talep tahmini toplanır (stoksuz kalma riskini azaltmak için yüksek tahmin kullanılır), bundan mevcut stok çıkarılır ve stok kritik eşiğin altındaysa eksik kalan miktar eklenir; sonuç en az 1'dir. Kategori için tahmin yoksa talep olarak ürünün kritik eşiği ya da minimum stoğu (en az 5) alınır.
+![Stok önerileri: Otomotiv kategorisi için üretilmiş öneriler, biri onaylanmış biri reddedilmiş](images/45-yonetici-stok-onerileri.jpg)
+
+Önerilen miktar şöyle hesaplanır: ürünün kategorisi için bu haftadan başlayan 2 haftalık talep tahmini toplanır (stoksuz kalma riskini azaltmak için yüksek tahmin kullanılır), bundan mevcut stok çıkarılır ve stoğun kritik eşiğe göre eksiği eklenir; sonuç en az 1'dir. Kategori için tahmin yoksa talep olarak ürünün kritik eşiği (en az 5) alınır. Tahminler kategori düzeyinde olduğundan aynı kategorideki her kritik ürüne kategorinin tüm talebi uygulanır; aynı kategoride birden çok öneri varsa miktarlar yüksek çıkabilir, gerekirse "Düzelt" ile azaltın.
 
 Üstteki durum listesiyle ("Tümü", "Beklemede", "Onaylandı", "Düzeltildi", "Reddedildi") liste süzülür. "Kabul Oranı" kartı karar verilen öneriler içinde onaylanan ve düzeltilenlerin yüzdesidir; "Kabul Edilen" ve "Reddedilen" kartları sayıları gösterir.
+
+Eski sürümde "Öneri Üret" her basışta tüm aktif ürünlere öneri ve her öneri için ayrı bildirim yazıyordu. Sistem yöneticisi bu kayıtları sunucuda `python -m app.recommendations cleanup` komutuyla temizleyebilir: komut önce yalnızca sayar, `--apply` ile siler. Kurala artık uymayan ve mükerrer bekleyen öneriler ile bunlara ait okunmamış eski bildirimler silinir; karar verilmiş öneriler, satın alma siparişleri ve işlem geçmişi korunur.
 
 ### Sipariş onaylama
 
@@ -384,7 +395,7 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 
 ### İşlem geçmişi
 
-"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması ve başarısız giriş denemeleri.
+"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması, stok önerileri ("Öneri Üretimi": oluşan ve atlanan öneri sayıları ile kategori, "Öneri Kararı": karar, durum, sipariş miktarı ve açılan satın alma taslağı, "Öneri Temizliği": temizlik komutunun sildiği kayıt sayıları) ve başarısız giriş denemeleri.
 
 1. Sayfa son 7 günün kayıtlarıyla açılır, en yeni kayıt en üsttedir.
 2. "Tarih" aralığı, "Olay" (birden fazla seçilebilir) ve "Kullanıcı" (işlemi yapan kişi, ada ya da e-postaya göre aranır) ile süzüp "Filtrele" butonuna basın.
@@ -399,4 +410,4 @@ Yönetici, ERP Asistanı'nda Depo Personelinin sorabildiklerine ek olarak şunla
 - **Talep tahmini:** ör. "Hangi kategoride gelecek ay stoksuz kalabiliriz?" Önümüzdeki haftaların kategori bazlı tahmin kayıtları listelenir.
 - **Satış raporu:** ör. "Son 30 günün satış raporu nedir?" Soruda başka bir dönem yazılsa da her zaman son 30 günün günlük ciro, maliyet ve kâr değerleri getirilir; ayrıntılı rapor ve Excel çıktısı için "Raporlar" sayfasını kullanın.
 
-"Sistem Doğrulama" butonu yöneticiye yöneliktir; asistanın 30 örnek soruyu doğru sorguya yönlendirip yönlendirmediğini ve rol ile onay kurallarını sınar; sonuçta "Doğruluk Oranı", "Doğrulanan Senaryo" sayısı ve "Rol ve Onay Kontrolleri" görünür, hatalı yönlendirilen sorular tabloda listelenir.
+"Sistem Doğrulama" butonu yalnızca yöneticinin ekranında görünür (Depo Personeli bu butonu görmez); asistanın 30 örnek soruyu doğru sorguya yönlendirip yönlendirmediğini ve rol ile onay kurallarını sınar; sonuçta "Doğruluk Oranı", "Doğrulanan Senaryo" sayısı ve "Rol ve Onay Kontrolleri" görünür, hatalı yönlendirilen sorular tabloda listelenir.
