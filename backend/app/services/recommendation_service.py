@@ -1,9 +1,10 @@
 import math
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.errors import ConflictError, NotFoundError, UnprocessableError
 from app.models import Category, Forecast, Product, RecommendationStatus, StockRecommendation, User
 from app.schemas.recommendation import (
@@ -117,7 +118,7 @@ class RecommendationService:
         products = self.db.scalars(stmt).all()
 
         created: list[RecommendationOut] = []
-        target_week = date.today()
+        target_week = clock.now().date()
 
         for prod in products:
             forecasts = (

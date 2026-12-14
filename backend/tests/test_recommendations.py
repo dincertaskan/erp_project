@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import event, func, select
 
+from app.core import clock
 from app.core.errors import UnprocessableError
 from app.models import Category, Forecast, Notification, Product, PurchaseOrderLine, StockRecommendation, Supplier, User
 from app.schemas.recommendation import RecommendationDecisionRequest
@@ -176,3 +177,12 @@ def test_decide_locks_the_recommendation_row(db, admin, make_product):
         event.remove(connection, "before_cursor_execute", record)
 
     assert any("stock_recommendations" in s and "FOR UPDATE" in s for s in statements)
+
+
+def test_generate_without_forecast_uses_business_date(db, make_product, monkeypatch):
+    product = make_product(stock=1, min_stock=10)
+    monkeypatch.setattr(clock, "now", lambda: datetime(2026, 12, 31, 22, 30, tzinfo=UTC).astimezone(clock.BUSINESS_TZ))
+
+    created = RecommendationService(db).generate(category_id=product.category_id)
+
+    assert [rec.forecast_week for rec in created] == [date(2027, 1, 1)]

@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.errors import ForbiddenError, UnprocessableError
 from app.models import User, UserRole
 from app.schemas.common import PageParams
@@ -186,7 +187,7 @@ def route_intent(query: str) -> tuple[str, bool, dict[str, Any]]:
             "rapor",
         )
     ):
-        today = date.today()
+        today = clock.now().date()
         return (
             "sales_report",
             False,
@@ -247,7 +248,7 @@ class AssistantService:
             return res.model_dump() if hasattr(res, "model_dump") else {"items": res.items, "total": res.total}
 
         if tool_name == "forecasts":
-            today = date.today()
+            today = clock.now().date()
             weeks = int(params.get("weeks_ahead", 4))
             res = self.forecasts.list(
                 page,

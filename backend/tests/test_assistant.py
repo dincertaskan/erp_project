@@ -1,8 +1,9 @@
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
 
+from app.core import clock
 from app.core.errors import ForbiddenError
 from app.models import UserRole
 from app.schemas.report import SalesGroupBy
@@ -241,3 +242,34 @@ def test_validation_suite_uses_real_roles():
     names = [check["name"] for check in report["security_checks"]]
     assert not any("VIEWER" in name for name in names)
     assert any("CUSTOMER" in name for name in names)
+
+
+# 31 Aralık 22:30 UTC, İstanbul'da 1 Ocak 01:30'dur.
+_ISTANBUL_NEW_YEAR = datetime(2026, 12, 31, 22, 30, tzinfo=UTC).astimezone(clock.BUSINESS_TZ)
+
+
+def test_sales_report_range_uses_business_date(monkeypatch):
+    monkeypatch.setattr(clock, "now", lambda: _ISTANBUL_NEW_YEAR)
+
+    _, _, params = route_intent("Satis raporu getir")
+
+    assert params == {"date_from": "2026-12-02", "date_to": "2027-01-01"}
+
+
+def test_forecasts_tool_uses_business_date(monkeypatch):
+    calls: list[dict] = []
+
+    class _RecordingForecastService(_DummyForecastService):
+        def list(self, page, **kwargs):
+            calls.append(kwargs)
+            return _FakePage(total=0)
+
+    monkeypatch.setattr("app.services.assistant_service.ForecastService", _RecordingForecastService)
+    monkeypatch.setattr(clock, "now", lambda: _ISTANBUL_NEW_YEAR)
+    svc = AssistantService(db=object())
+
+    res = svc.ask(SimpleNamespace(id=1, role=UserRole.ADMIN), "Tahminleri listele")
+
+    assert res["tool"] == "forecasts"
+    assert calls[0]["week_from"] == date(2027, 1, 1)
+    assert calls[0]["week_to"] == date(2027, 1, 29)
