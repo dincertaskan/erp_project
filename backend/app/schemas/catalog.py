@@ -13,6 +13,9 @@ from app.schemas.common import ApiModel, RequestModel
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SKU_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,63}$")
 Money = Field(ge=0, max_digits=12, decimal_places=2)
+# Öteki miktar alanlarıyla (MAX_ORDER_QTY, MAX_COUNTED_QTY) aynı sınır. purchasing bu modülü içe aktardığı
+# için sabit oradan alınamıyor; sınır olmadan int4 sütununu aşan değer veritabanında 500'e düşer.
+MAX_STOCK_QTY = 1_000_000
 
 
 class StockStatus(StrEnum):
@@ -126,7 +129,7 @@ class _ProductFields(RequestModel):
     category_id: int
     sale_price: Decimal = Money
     cost_price: Decimal = Money
-    min_stock: int = Field(0, ge=0)
+    min_stock: int = Field(0, ge=0, le=MAX_STOCK_QTY)
     supplier_id: int | None = None
     lead_time_days: int | None = Field(None, ge=0, le=365)
     description: str | None = Field(None, max_length=2000)
@@ -163,7 +166,7 @@ def _normalize_sku(value: str) -> str:
 class ProductCreateRequest(_ProductFields):
     # Boş bırakılırsa kategoriye göre otomatik üretilir.
     sku: str | None = Field(None, max_length=64)
-    initial_stock: int = Field(0, ge=0)
+    initial_stock: int = Field(0, ge=0, le=MAX_STOCK_QTY)
 
     @field_validator("sku")
     @classmethod

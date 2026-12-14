@@ -382,6 +382,64 @@ def test_generate_endpoint_reports_created_and_skipped(client, db, admin, make_p
     }
 
 
+@pytest.mark.parametrize(
+    ("payload", "field"),
+    [
+        # JSON ayrıştırıcısı Infinity ve NaN değişmezlerini kabul eder; bu yüzden gövde ham metin olarak gönderilir.
+        ('{"holding_cost": Infinity}', "holding_cost"),
+        ('{"holding_cost": NaN}', "holding_cost"),
+        ('{"holding_cost": "inf"}', "holding_cost"),
+        ('{"holding_cost": 1000001}', "holding_cost"),
+        ('{"shortage_cost": Infinity}', "shortage_cost"),
+        ('{"shortage_cost": NaN}', "shortage_cost"),
+        ('{"shortage_cost": 1000001}', "shortage_cost"),
+        ('{"horizon_weeks": 2, "unknown": 1}', "unknown"),
+    ],
+)
+def test_generate_rejects_invalid_body(client, db, admin, make_product, payload, field):
+    product = make_product(stock=1, min_stock=10)
+    headers = {**auth_headers(admin), "Content-Type": "application/json"}
+
+    res = client.post("/stock/recommendations/generate", content=payload, headers=headers)
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+    assert field in {d["field"] for d in res.json()["details"]}
+    assert db.scalar(select(func.count()).where(StockRecommendation.product_id == product.id)) == 0
+
+
+def test_generate_accepts_costs_at_the_upper_limit(client, make_product, admin):
+    make_product(stock=1, min_stock=10)
+
+    res = client.post(
+        "/stock/recommendations/generate",
+        json={"holding_cost": 1_000_000, "shortage_cost": 1_000_000, "horizon_weeks": 2},
+        headers=auth_headers(admin),
+    )
+
+    assert res.status_code == 201
+    assert res.json()["created"] == 1
+
+
+def test_decide_rejects_unknown_fields_and_strips_note(client, db, admin, make_product):
+    rec = _pending_recommendation(db, make_product)
+    headers = auth_headers(admin)
+
+    unknown = client.post(
+        f"/stock/recommendations/{rec.id}/decide", json={"action": "reject", "extra": True}, headers=headers
+    )
+    assert unknown.status_code == 422
+    assert "extra" in {d["field"] for d in unknown.json()["details"]}
+
+    res = client.post(
+        f"/stock/recommendations/{rec.id}/decide",
+        json={"action": "reject", "note": "  stok yeterli  "},
+        headers=headers,
+    )
+    assert res.status_code == 200
+    assert res.json()["recommendation"]["decision_note"] == "stok yeterli"
+
+
 def test_list_reads_each_category_forecast_band_once(db, make_product, make_category):
     category = make_category()
     for _ in range(3):
@@ -401,6 +459,30 @@ def test_list_reads_each_category_forecast_band_once(db, make_product, make_cate
 
     assert len(result["items"]) == 3
     assert sum("FROM forecasts" in s for s in statements) == 1
+
+
+def test_list_loads_products_and_categories_in_one_query_each(db, make_product, make_category):
+    for _ in range(2):
+        category = make_category()
+        for _ in range(2):
+            make_product(category, stock=1, min_stock=10)
+    RecommendationService(db).generate()
+    db.expire_all()
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        result = RecommendationService(db).list_recommendations()
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+
+    assert len(result["items"]) == 4
+    assert sum("FROM products" in s for s in statements) == 1
+    assert sum("FROM categories" in s for s in statements) == 1
 
 
 def _audit_logs(db, event: AuditEvent) -> list[AuditLog]:

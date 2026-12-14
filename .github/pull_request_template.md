@@ -1,3 +1,5 @@
+<!-- PR başlığı Conventional Commits biçiminde: `tür(kapsam): kısa özet` (örn. `fix(stock): kritik stok sayısı`); PR squash ile birleştirilir. -->
+
 ## Ne değişti
 
 ## Nasıl test edilir

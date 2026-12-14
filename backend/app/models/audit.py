@@ -31,13 +31,15 @@ class AuditEvent(StrEnum):
     RECOMMENDATIONS_CLEANED = "recommendations_cleaned"
     LOGIN_FAILED = "login_failed"
     LOGIN_THROTTLED = "login_throttled"
+    PASSWORD_CHANGE_FAILED = "password_change_failed"
 
 
 class AuditLog(Base):
     """Yönetim işlemleri ve başarısız girişler için denetim günlüğü (OWASP A09).
 
     Kayıtlar değiştirilmez. Yönetim işlemlerinin kayıtları silinmez; saldırganın üretebildiği başarısız ve
-    engellenen giriş kayıtları AUDIT_LOGIN_FAILED_RETENTION_DAYS gün sonra silinir (app.services.login_throttle).
+    engellenen giriş kayıtları ile hatalı mevcut şifreyle yapılan şifre değiştirme denemeleri
+    AUDIT_LOGIN_FAILED_RETENTION_DAYS gün sonra silinir (app.services.login_throttle).
     entity_label, kaydın o anki okunur adıdır (e-posta, SKU, sipariş kodu); kayıt sonradan değişse de günlük okunur
     kalır. Başarısız ve engellenen girişlerde işlemi yapan bilinmez (actor_id boş); denenen e-posta entity_label'da,
     istemci adresi ip_address'te tutulur.

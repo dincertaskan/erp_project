@@ -122,6 +122,30 @@ def test_range_limit_boundaries(client, admin, days, status, code):
     assert (response.status_code, response.json().get("code")) == (status, code)
 
 
+@pytest.mark.parametrize(
+    ("path", "date_from", "date_to"),
+    [
+        ("/reports/sales", "9999-12-01", "9999-12-31"),
+        ("/reports/sales", "2100-12-31", "2101-01-01"),
+        ("/reports/stock", "9999-12-01", "9999-12-31"),
+        ("/reports/orders", "9999-12-01", "9999-12-31"),
+    ],
+)
+def test_far_future_range_is_rejected(client, admin, path, date_from, date_to):
+    response = client.get(path, headers=auth_headers(admin), params={"from": date_from, "to": date_to})
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "INVALID_RANGE"
+
+
+def test_range_up_to_last_allowed_year_is_accepted(client, admin):
+    response = client.get(
+        "/reports/sales", headers=auth_headers(admin), params={"from": "2100-12-01", "to": "2100-12-31"}
+    )
+
+    assert response.status_code == 200
+
+
 def test_excel_export(client, admin, sales):
     response = client.get(
         "/reports/sales",

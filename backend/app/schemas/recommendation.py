@@ -2,14 +2,18 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.common import RequestModel
 from app.schemas.purchasing import MAX_ORDER_QTY
 
+# Maliyetler yalnızca oranlanır (q* = eksik / (eksik + elde tutma)); sonsuz ya da NaN değer q*'ı bozar.
+MAX_COST = 1_000_000
 
-class RecommendationGenerateRequest(BaseModel):
+
+class RecommendationGenerateRequest(RequestModel):
     category_id: int | None = None
     horizon_weeks: int = Field(default=2, ge=1, le=8)
-    holding_cost: float = Field(default=1.0, ge=0)
-    shortage_cost: float = Field(default=5.0, gt=0)
+    holding_cost: float = Field(default=1.0, ge=0, le=MAX_COST, allow_inf_nan=False)
+    shortage_cost: float = Field(default=5.0, gt=0, le=MAX_COST, allow_inf_nan=False)
 
 
 class RecommendationGenerateResponse(BaseModel):
@@ -23,7 +27,7 @@ class RecommendationGenerateResponse(BaseModel):
     skipped_recently_rejected: int = 0
 
 
-class RecommendationDecisionRequest(BaseModel):
+class RecommendationDecisionRequest(RequestModel):
     action: str = Field(pattern="^(approve|adjust|reject)$")
     # Düzeltilen miktar satın alma taslağına yazılır; taslak satırının sınırını aşamaz.
     quantity: int | None = Field(default=None, ge=1, le=MAX_ORDER_QTY)
