@@ -331,4 +331,21 @@ describe('StockRecommendationsPage', () => {
     expect(await screen.findByText('Yeni Sonuç')).toBeInTheDocument();
     expect(screen.queryByText('Eski Sonuç')).not.toBeInTheDocument();
   });
+
+  it('shows a Turkish empty message when there are no recommendations', async () => {
+    vi.mocked(recommendationsApi.list).mockResolvedValue({
+      items: [],
+      metrics: {
+        total_decided: 0,
+        approved_count: 0,
+        adjusted_count: 0,
+        rejected_count: 0,
+        accepted_count: 0,
+        acceptance_rate: 0,
+      },
+    });
+    render(<StockRecommendationsPage />);
+    expect(await screen.findByText('Öneri yok. Yeni öneri için "Öneri Üret" düğmesini kullanın.')).toBeInTheDocument();
+    expect(screen.queryByText('No data')).not.toBeInTheDocument();
+  });
 });
