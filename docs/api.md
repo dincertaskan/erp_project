@@ -241,8 +241,8 @@ Doğal dil ERP asistanı (PBI-49). Sorgular mevcut okuma servislerine yönlendir
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
-| POST | `/assistant/query` | Giriş yapmış kullanıcı | Doğal dil sorgusunu (`query`) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, rol araca yetkili değilse) |
-| POST | `/assistant/confirm` | Giriş yapmış kullanıcı (Personel dışı roller 403 alır) | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
+| POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
+| POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
 | POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | |
 
 ## Mağaza

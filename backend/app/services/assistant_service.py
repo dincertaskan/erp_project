@@ -23,6 +23,8 @@ class ToolSpec:
     allowed_roles: frozenset[UserRole]
 
 
+STAFF_ROLES = frozenset({UserRole.ADMIN, UserRole.WAREHOUSE})
+
 READ_ONLY_TOOLS: dict[str, ToolSpec] = {
     "stock_summary": ToolSpec(
         name="stock_summary",
@@ -208,6 +210,9 @@ class AssistantService:
         self.reports = ReportService(db)
 
     def ask(self, actor: User, query: str) -> dict[str, Any]:
+        # Asistan personel aracıdır: müşteri ne okuma ne de onay isteği alır.
+        if actor.role not in STAFF_ROLES:
+            raise ForbiddenError("Bu sorgu için gerekli rol yetkiniz bulunmuyor.")
         tool_or_action, is_write, params = route_intent(query)
 
         if is_write:

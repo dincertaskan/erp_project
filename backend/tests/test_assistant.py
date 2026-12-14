@@ -309,3 +309,23 @@ def test_query_endpoint_forbids_customer_reads(client, customer):
     res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(customer))
 
     assert res.status_code == 403
+
+
+def test_query_endpoint_forbids_customer_write_intents(client, customer):
+    # Yazma niyeti servise ulaşmadan reddedilir: müşteri onay isteği bile almaz.
+    res = client.post(
+        "/assistant/query",
+        json={"query": "Kritik ürünler için sipariş taslağı oluştur"},
+        headers=auth_headers(customer),
+    )
+
+    assert res.status_code == 403
+
+
+@pytest.mark.parametrize("role", ["admin", "warehouse"])
+def test_query_endpoint_allows_staff(client, request, role):
+    user = request.getfixturevalue(role)
+
+    res = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=auth_headers(user))
+
+    assert res.status_code == 200
