@@ -1,4 +1,4 @@
-import { expect, request, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, request, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
 /** Kurulum çağrıları varsayılan olarak önyüz sunucusunun /api vekili üzerinden gider. */
@@ -113,3 +113,14 @@ export const headerTag = (page: Page, label: string) =>
 /** Aranabilir antd seçim kutusunda açık listeden seçenek. */
 export const selectOption = (page: Page, text: string) =>
   page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: text });
+
+/**
+ * Tablo satırındaki hücreleri sütun sırasıyla tam metne göre doğrular; `null` verilen sütun atlanır.
+ * Alt dize ya da dizi eşleşmesi kullanılmaz: '0' ya da '2' gibi kısa değerler başka hücrelerdeki rakamlarla eşleşmez.
+ */
+export async function expectCells(row: Locator, expected: readonly (string | null)[]) {
+  const cells = row.getByRole('cell');
+  for (const [index, text] of expected.entries()) {
+    if (text !== null) await expect(cells.nth(index), `${index}. hücre`).toHaveText(text);
+  }
+}

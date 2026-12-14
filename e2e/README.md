@@ -60,22 +60,22 @@ cd e2e && E2E_BASE_URL=http://localhost:15173 npm test
 
 İş bitince `docker compose -p erpe2e down -v` ile yığın ve verisi silinir.
 
-Compose ağının alt ağı sabittir (`172.30.57.0/24`); asıl yığın da ayaktaysa ikinci proje "Pool overlaps" hatasıyla açılmaz. Bu durumda takip edilmeyen bir ek dosyayla (ör. `compose.e2e.yml`) alt ağ, önyüz adresi ve `FORWARDED_ALLOW_IPS` birlikte değiştirilir ve her `docker compose` komutuna `-f docker-compose.yml -f compose.e2e.yml` eklenir:
+Compose ağının alt ağı sabittir (`172.30.57.0/24`; üretim compose'u `172.30.58.0/24` kullanır); asıl yığın da ayaktaysa ikinci proje "Pool overlaps" hatasıyla açılmaz. Bu durumda takip edilmeyen bir ek dosyayla (ör. `compose.e2e.yml`) alt ağ, önyüz adresi ve `FORWARDED_ALLOW_IPS` birlikte değiştirilir ve her `docker compose` komutuna `-f docker-compose.yml -f compose.e2e.yml` eklenir:
 
 ```yaml
 services:
   backend:
     environment:
-      FORWARDED_ALLOW_IPS: "172.30.58.10"
+      FORWARDED_ALLOW_IPS: "172.30.59.10"
   frontend:
     networks:
       default:
-        ipv4_address: 172.30.58.10
+        ipv4_address: 172.30.59.10
 networks:
   default:
     ipam:
       config: !override
-        - subnet: 172.30.58.0/24
+        - subnet: 172.30.59.0/24
 ```
 
 Kayıt ucu aynı IP'den 10 dakikada 5 kayda izin verir; her çalıştırma bir kayıt yaptığı için art arda çok sayıda çalıştırmada `backend/.env` içinde `REGISTER_RATE_LIMIT` artırılmalıdır (CI'da 1000 yapılır).

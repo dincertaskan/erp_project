@@ -5,6 +5,7 @@ import {
   WAREHOUSE,
   createProduct,
   currentStock,
+  expectCells,
   headerTag,
   movementRow,
   runId,
@@ -18,8 +19,12 @@ import {
  * Ürünler yeni oluşturulur; hazırlanan siparişleri olmadığı için beklenen miktar sistem stoğudur
  * ve sayım sonrası stok sayılan miktara eşitlenir.
  */
-let surplus: TestProduct & { system: number; counted: number };
-let shortage: TestProduct & { system: number; counted: number };
+type CountedProduct = TestProduct & { system: number; counted: number };
+
+let surplus: CountedProduct;
+let shortage: CountedProduct;
+/** Test sırasında açılan sayım; test tamamlamadan düşerse afterAll'da iptal edilir. */
+let countId: number | undefined;
 
 test.beforeAll(async () => {
   const admin = await Api.as(ADMIN);
@@ -33,6 +38,15 @@ test.beforeAll(async () => {
     system: 8,
     counted: 5,
   };
+  await admin.dispose();
+});
+
+test.afterAll(async () => {
+  // Test sayımı tamamlamadan düştüyse açık sayım API ile iptal edilir; yarıda kalan çalıştırmalar açık sayım biriktirmez.
+  if (countId === undefined) return;
+  const admin = await Api.as(ADMIN);
+  const count = await admin.get<{ status: string }>(`/stock/counts/${countId}`);
+  if (count.status === 'draft') await admin.post(`/stock/counts/${countId}/cancel`, {});
   await admin.dispose();
 });
 
@@ -52,8 +66,21 @@ async function addCountLine(page: Page, product: TestProduct, counted: number) {
 
 /** Sayım tablosunda ürünün satırı. */
 const countRow = (page: Page, product: TestProduct) => page.getByRole('row', { name: new RegExp(product.sku) });
-/** Fark sütunu (SKU, Ürün, Sistem Stoğu, Hazırlanan, Beklenen, Sayılan, Fark); açık sayımda sonda silme düğmesi de var. */
-const differenceCell = (page: Page, product: TestProduct) => countRow(page, product).getByRole('cell').nth(6);
+/**
+ * Sayım satırının hücreleri sütun sırasıyla (SKU, Ürün, Sistem Stoğu, Hazırlanan, Beklenen, Sayılan, Fark); açık
+ * sayımda sonda silme düğmesi de var. Hazırlanan sipariş yok: beklenen = sistem stoğu.
+ * Açık sayımda "Sayılan" hücresi giriş kutusudur (metni yok); değeri addCountLine doğrular.
+ */
+const expectCountRow = (page: Page, product: CountedProduct, diff: string, open: boolean) =>
+  expectCells(countRow(page, product), [
+    product.sku,
+    product.name,
+    String(product.system),
+    '0',
+    String(product.system),
+    open ? null : String(product.counted),
+    diff,
+  ]);
 
 test('depo stok sayımı yapar; farklar sayım hareketiyle stoğa işlenir', async ({ browser }) => {
   const note = `E2E sayım ${runId}`;
@@ -62,22 +89,21 @@ test('depo stok sayımı yapar; farklar sayım hareketiyle stoğa işlenir', asy
   await warehouse.getByRole('button', { name: 'Yeni Sayım' }).click();
   const start = warehouse.getByRole('dialog', { name: 'Yeni Sayım' });
   await start.getByLabel('Not').fill(note);
+  const created = warehouse.waitForResponse(
+    (res) => res.request().method() === 'POST' && /\/api\/stock\/counts$/.test(res.url()),
+  );
   await start.getByRole('button', { name: 'Sayımı Başlat' }).click();
-  await expect(warehouse).toHaveURL(/\/stock\/counts\/\d+$/);
-  const countId = Number(new URL(warehouse.url()).pathname.split('/').pop());
+  const createdRes = await created;
+  expect(createdRes.status()).toBe(201);
+  countId = ((await createdRes.json()) as { id: number }).id;
+  await expect(warehouse).toHaveURL(new RegExp(`/stock/counts/${countId}$`));
   await expect(headerTag(warehouse, 'Açık')).toBeVisible();
   await expect(warehouse.getByText(note)).toBeVisible();
 
   await addCountLine(warehouse, surplus, surplus.counted);
   await addCountLine(warehouse, shortage, shortage.counted);
-  await expect(countRow(warehouse, surplus).getByRole('cell')).toContainText([
-    surplus.sku,
-    String(surplus.system),
-    '0',
-    String(surplus.system),
-  ]);
-  await expect(differenceCell(warehouse, surplus)).toHaveText('+3');
-  await expect(differenceCell(warehouse, shortage)).toHaveText('−3');
+  await expectCountRow(warehouse, surplus, '+3', true);
+  await expectCountRow(warehouse, shortage, '−3', true);
 
   await warehouse.getByRole('button', { name: 'Sayımı Tamamla' }).click();
   const confirm = warehouse.getByRole('dialog', { name: `Sayım #${countId} tamamlansın mı?` });
@@ -87,27 +113,14 @@ test('depo stok sayımı yapar; farklar sayım hareketiyle stoğa işlenir', asy
   await expect(headerTag(warehouse, 'Tamamlandı')).toBeVisible();
   await expect(warehouse.getByText(`Sayım düzeltmesi #${countId}`)).toBeVisible();
   // Tamamlanan sayımda değerler kilitlenir; fark tamamlanma anındaki beklenen miktara göredir.
-  await expect(countRow(warehouse, surplus).getByRole('cell')).toContainText([
-    surplus.sku,
-    String(surplus.system),
-    '0',
-    String(surplus.system),
-    String(surplus.counted),
-    '+3',
-  ]);
-  await expect(countRow(warehouse, shortage).getByRole('cell')).toContainText([
-    shortage.sku,
-    String(shortage.system),
-    '0',
-    String(shortage.system),
-    String(shortage.counted),
-    '−3',
-  ]);
+  await expectCountRow(warehouse, surplus, '+3', false);
+  await expectCountRow(warehouse, shortage, '−3', false);
 
   // Sayımlar listesinde kapanmış sayım ve farklı ürün sayısı görünür.
   await warehouse.goto('/stock/counts');
   const listRow = warehouse.getByRole('row', { name: new RegExp(`Sayım #${countId}\\b`) });
-  await expect(listRow.getByRole('cell')).toContainText([`Sayım #${countId}`, 'Tamamlandı', note, '2', '2']);
+  // Sütunlar: Sayım, Durum, Not, Ürün, Farklı Ürün.
+  await expectCells(listRow, [`Sayım #${countId}`, 'Tamamlandı', note, '2', '2']);
 
   // Stok sayılan miktara eşitlenir (hazırlanan sipariş yok); hareketlerde fazla ve eksik görünür.
   for (const [product, type] of [

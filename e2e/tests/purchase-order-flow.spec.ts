@@ -5,6 +5,7 @@ import {
   WAREHOUSE,
   createProduct,
   currentStock,
+  expectCells,
   headerTag,
   movementRow,
   runId,
@@ -140,7 +141,8 @@ test('yönetici tedarikçiden satın alma siparişi verir; depo teslim alınca s
   await expect(warehouse.getByText('Sipariş teslim alındı; stok güncellendi.')).toBeVisible();
   await expect(headerTag(warehouse, 'Teslim Alındı')).toBeVisible();
   const line = warehouse.getByRole('row', { name: new RegExp(product.sku) });
-  await expect(line.getByRole('cell')).toContainText([product.sku, product.name, String(orderedQty)]);
+  // Sütunlar: SKU, Ürün, Miktar, Birim Maliyet, Tutar, Teslim Alınan, Kalan.
+  await expectCells(line, [product.sku, product.name, String(orderedQty), null, null, String(orderedQty), '0']);
 
   // Ürünün stoğu teslim alınan miktar kadar artar; hareket geçmişinde sipariş koduyla görünür.
   await warehouse.getByRole('link', { name: product.name }).click();
