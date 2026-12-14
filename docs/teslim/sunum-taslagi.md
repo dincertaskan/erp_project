@@ -243,8 +243,12 @@ Canlı demo bozulursa sunum durmadan 30 saniye içinde yedeğe geçilir: önce s
 1. Veritabanını hazır duruma döndür:
 
    ```bash
+   docker compose stop backend
    docker compose exec -T db pg_restore -U erp -d erp --clean --if-exists < demo-hazir.dump
+   docker compose start backend
    ```
+
+   PR #124 birleşince bunun yerine `scripts/demo-sifirla.sh --yes erp` (Windows'ta `scripts/demo-sifirla.ps1`) kullanılır; arka ucu kendisi durdurup yeniden başlatır.
 
 2. Üç tarayıcıda çıkış yapıp yeniden giriş yap; müşteri sepetini boşalt.
 3. Uygulama yanıt vermiyorsa: `docker compose restart backend frontend`, ardından `http://localhost:8000/health`.

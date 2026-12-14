@@ -6,7 +6,7 @@ Akış: müşteri sipariş verir → yönetici onaylamaya çalışır, stok yetm
 
 ## Demo verisi ve stok yetersizliğinin nasıl oluşacağı
 
-- Veri: seed betiği `--with-orders` ile (README, "Demo hesaplar"). Seed 8 ürün ve son 60 güne yayılmış örnek siparişler ekler; bunlardan biri "Onay bekleyen yeni sipariş" notlu, onay bekleyen bir siparişdir ve 1 adet "Kablosuz Mouse" (ELK-0001) içerir (`backend/app/seed.py`).
+- Veri: seed betiği `--with-orders` ile (README, "Demo hesaplar"). Seed 8 ürün ve son 60 güne yayılmış örnek siparişler ekler; bunlardan biri "Onay bekleyen yeni sipariş" notlu, onay bekleyen bir sipariştir ve 1 adet "Kablosuz Mouse" (ELK-0001) içerir (`backend/app/seed.py`).
 - Kablosuz Mouse'un seed sonrası stoğu, başlangıç stoğu 9'dan onaylı örnek siparişlerdeki 4 + 2 adet düşülünce 3 olmalıdır (`backend/app/seed.py`, `PRODUCTS` ve `SAMPLE_ORDERS`). Çekimden önce `/stock` sayfasında doğrulayın; aşağıda bu değer **S** olarak geçer.
 - Müşteri sepette en fazla mevcut stok kadar ürün alabilir (`docs/kullanici-kilavuzu.md`, "Ürün bulma"). Bu yüzden stok yetersizliği şöyle oluşur: müşteri S adet Kablosuz Mouse sipariş eder; yönetici önce seed'deki bekleyen siparişi onaylar (1 adet mouse düşer), sonra müşterinin siparişini onaylamaya çalışır. Stok S − 1 kaldığı için onay reddedilir. Bu, Deney 1'deki "aynı stoğu isteyen iki sipariş" durumunun arayüzdeki karşılığıdır.
 
@@ -97,9 +97,13 @@ Prova sonrası temiz duruma dönmek için hazır veritabanının dökümü alın
 ```bash
 # hazır durumun dökümü (seed --with-orders sonrası, prova öncesi)
 docker compose exec -T db pg_dump -U erp -Fc erp > demo-hazir.dump
-# geri yükleme
+# geri yükleme: arka uç durdurulur (açık bağlantılar geri yüklemeyi bozmasın), sonra yeniden başlatılır
+docker compose stop backend
 docker compose exec -T db pg_restore -U erp -d erp --clean --if-exists < demo-hazir.dump
+docker compose start backend
 ```
+
+PR #124 birleşince bu el komutları yerine oradaki demo komutları tercih edilmeli: `scripts/demo-hazirla.sh` (Windows'ta `.ps1`) dökümü `demo/demo.dump` dosyasına alır; `scripts/demo-sifirla.sh --yes erp` arka ucu durdurur, veritabanını silip dökümden yeniden oluşturur ve arka ucu yeniden başlatır.
 
 Geri yüklemeden sonra tarayıcılarda çıkış yapıp yeniden girin (token sürümleri dökümdeki haline döner) ve müşteri sepetinin boş olduğunu kontrol edin (sepet tarayıcıda tutulur).
 

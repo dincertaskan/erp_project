@@ -135,7 +135,7 @@ Ekip kontrol etmeli:
 
 Yazacak kişi: ____
 
-Gereksinimler GAB 1.0'da (Ekim 2026) tanımlanmıştır: 25 işlevsel gereksinim (FR-01 – FR-25), işlevsel olmayan gereksinimler (3.3) ve senaryolar, kullanım durumları, nesne ve dinamik modeller. Öncelikler: "Zorunlu" 1. dönem sonunda mutlaka çalışması gereken, "İstenen" zaman kalırsa yapılacak, "Bitirme Projesi" 2. döneme bırakılan gereksinimdir (GAB 3.2).
+Gereksinimler GAB 1.0'da (Ekim 2026) tanımlanmıştır: 25 işlevsel gereksinim (FR-01 – FR-25), işlevsel olmayan gereksinimler (3.3) ve senaryolar, kullanım durumları, nesne ve dinamik modeller. Öncelikler: "Zorunlu" 1. dönem sonunda mutlaka çalışması gereken, "İstenen" zaman kalırsa yapılacak, "Bitirme Projesi" 2. döneme bırakılan gereksinimdir (GAB 3.2). 1. dönemde eklenen özellikler GAB 1.1 değişiklik listesinde (`docs/teslim/gab-1.1-degisiklikler.md`, PR #123) FR-26 – FR-40 olarak eklenmektedir.
 
 ### 3.1 İşlevsel gereksinimler ve karşılanma durumu
 
@@ -213,7 +213,7 @@ Diyagram: `docs/mimari.md`, "Sipariş onayı" (sıralama diyagramı).
 
 ### 4.4 Veri modeli
 
-Ana tablolar: `users`, `customers`, `categories`, `products`, `stock_movements`, `orders`, `order_items`, `order_status_history`, `audit_logs`, `suppliers`, `purchase_orders`, `purchase_order_lines`, `notifications`, `forecasts`. Olist'ten aktarılan kayıtlar `source` sütunuyla ayrılır ve panelde salt okunurdur. Şema Alembic göçleriyle sürümlenir.
+Ana tablolar: `users`, `customers`, `categories`, `products`, `stock_movements`, `orders`, `order_items`, `order_status_history`, `audit_logs`, `suppliers`, `purchase_orders`, `purchase_order_lines`, `purchase_order_status_history`, `notifications`, `forecasts`, `stock_counts`, `stock_count_lines`, `stock_recommendations`, `demand_requests` ("Stoğa gelince haber ver" talepleri), `product_associations`, `category_associations` (birlikte alınan ürünler), `login_attempts`. Sipariş ve satın alma kodları için yıllık sayaç tabloları da vardır (`order_code_counters`, `purchase_order_code_counters`). Olist'ten aktarılan kayıtlar `source` sütunuyla ayrılır ve panelde salt okunurdur. Şema Alembic göçleriyle sürümlenir.
 
 Diyagram: `docs/mimari.md`, "Veri modeli" (ER diyagramı).
 
@@ -454,13 +454,15 @@ Kontrol 22.11.2026'da kod incelemesi, bağımlılık taraması ve otomatik testl
 
 Kalan riskler 8.2'de listelenmiştir.
 
+Kontrol 14.12.2026'da dönem sonu için yenilendi (`docs/guvenlik-kontrolu.md`, PR #126): 1. dönemde eklenen uçlar için rol matrisi, yeni bulgular ve bağımlılık taraması. O PR ve bulgularını düzelten PR'lar (#122, #128) henüz birleşmediği için yukarıdaki tablo 22.11.2026 kontrolünü gösterir.
+
 ### 7.3 Performans ve yük testi
 
 Deney 1, Deney 2 ve Locust yük testinin sonuçları 6. bölümdedir. GAB 3.3.3'teki hedefler (liste ekranlarında 2 sn, dashboard'da 3 sn, en az 20 eşzamanlı kullanıcı) 100 sanal kullanıcıda hatasız karşılandı; her uç noktanın p95'i hedefin yaklaşık 1/15'i (kaynak: `experiments/results/README.md`, Genel yük testi).
 
 Ekip kontrol etmeli:
 - Test sayıları ve kapsam değerleri teslimden hemen önce yeniden alınmalı (Dependabot ve diğer PR'lar birleşince değişir); kapsam değerleri CI çıktısından yazılmalı.
-- Güvenlik kontrolü 22.11.2026 tarihli; sonraki özellikler (satın alma, asistan, bildirimler, barkod) için kontrolün güncellenip güncellenmeyeceği. Özellikle asistan ucunun (PBI-49) salt okunur olduğu ve rol denetimi.
+- 7.2'deki tablo ve önlemler #122, #126 ve #128 birleşince 14.12.2026 kontrolüne göre güncellenmeli (özellikle A01, A04, A09 ve asistan uçlarının rol denetimi).
 - Bağımlılık taramasının teslim tarihine yakın yeniden çalıştırılması.
 
 ---
