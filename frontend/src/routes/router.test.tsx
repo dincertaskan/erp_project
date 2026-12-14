@@ -178,6 +178,17 @@ describe('route protection', () => {
   });
 });
 
+describe('assistant page', () => {
+  it.each(['admin', 'warehouse'] as const)('opens inside the staff layout for %s users', async (role) => {
+    signIn(role);
+
+    const router = await visit('/assistant');
+
+    expect(router.state.location.pathname).toBe('/assistant');
+    expect(await screen.findByRole('button', { name: 'Menüyü aç' })).toBeInTheDocument();
+  });
+});
+
 describe('home and public routes', () => {
   it.each([
     ['admin', '/dashboard'],

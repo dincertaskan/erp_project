@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 
@@ -132,19 +133,24 @@ class _ProductFields(RequestModel):
     image_url: str | None = Field(None, max_length=500)
     is_active: bool = True
 
+    # https kuralı burada değil: eklemede ProductCreateRequest, güncellemede (adres değiştiyse) servis uygular.
     @field_validator("image_url")
     @classmethod
-    def http_url(cls, value: str | None) -> str | None:
-        if not value:
-            return None
-        if not value.startswith(("http://", "https://")):
-            raise ValueError("Görsel adresi http:// ya da https:// ile başlamalıdır.")
-        return value
+    def empty_image_url_to_none(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("description")
     @classmethod
     def empty_to_none(cls, value: str | None) -> str | None:
         return value or None
+
+
+IMAGE_URL_HTTPS_MESSAGE = "Görsel adresi https:// ile başlamalıdır."
+
+
+def is_https_image_url(value: str) -> bool:
+    # Arayüzün CSP'si yalnızca https görsellere izin verir; http, protokolsüz (//), javascript:, data: reddedilir.
+    return value.startswith("https://") and bool(urlsplit(value).netloc)
 
 
 def _normalize_sku(value: str) -> str:
@@ -163,6 +169,13 @@ class ProductCreateRequest(_ProductFields):
     @classmethod
     def valid_sku(cls, value: str | None) -> str | None:
         return _normalize_sku(value) if value else None
+
+    @field_validator("image_url")
+    @classmethod
+    def https_image_url(cls, value: str | None) -> str | None:
+        if value and not is_https_image_url(value):
+            raise ValueError(IMAGE_URL_HTTPS_MESSAGE)
+        return value
 
 
 class ProductUpdateRequest(_ProductFields):
