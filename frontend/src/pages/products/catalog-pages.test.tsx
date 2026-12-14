@@ -180,6 +180,38 @@ describe('ProductFormModal', () => {
     expect(await screen.findByTitle('Eski Tedarikçi (pasif)')).toBeInTheDocument();
   });
 
+  it.each(['http://cdn.example.com/a.jpg', '//cdn.example.com/a.jpg'])(
+    'blocks saving a non-https image address (%s)',
+    async (imageUrl) => {
+      signIn('admin');
+      mockGet([]);
+      const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+      renderModal(mouse);
+
+      fireEvent.change(await screen.findByLabelText('Görsel Adresi'), { target: { value: imageUrl } });
+      fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+      expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+      expect(put).not.toHaveBeenCalled();
+    },
+  );
+
+  it('saves an https image address', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    const onSaved = renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'https://cdn.example.com/a.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Görsel adresi https:// ile başlamalıdır.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ image_url: 'https://cdn.example.com/a.jpg' });
+  });
+
   it('asks for the initial stock only when adding', async () => {
     signIn('admin');
     mockGet([]);

@@ -262,7 +262,10 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
             name="image_url"
             label="Görsel Adresi"
             placeholder="https://..."
+            validateFirst
             rules={[
+              // Arayüzün CSP'si yalnızca https görsellere izin verir; sunucu da aynı kuralı uygular.
+              { pattern: /^https:\/\//, message: 'Görsel adresi https:// ile başlamalıdır.' },
               { type: 'url', message: 'Geçerli bir adres girin.' },
               { max: 500, message: 'Adres en fazla 500 karakter olabilir.' },
             ]}
