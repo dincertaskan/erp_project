@@ -5,11 +5,13 @@ import { Link } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { AuditLog } from '@/api/audit';
 import type { Page, User } from '@/api/types';
-import { formatCurrency, formatDate, formatDateTime } from '@/utils/format';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
 import {
   auditEventLabels,
   orderStatusLabels,
   purchaseOrderStatusLabels,
+  recommendationActionLabels,
+  recommendationStatusLabels,
   roleLabels,
   type AuditEvent,
   type OrderStatus,
@@ -53,6 +55,19 @@ const fieldLabels: Record<string, string> = {
   expected_date: 'Beklenen teslim',
   lines: 'Teslim alınan',
   quantity: 'Toplam adet',
+  created: 'Yeni öneri',
+  skipped: 'Atlanan ürün',
+  skipped_pending: 'Bekleyen önerisi olan',
+  skipped_open_order: 'Açık satın alma siparişi olan',
+  skipped_recently_rejected: 'Son 7 günde reddedilen',
+  category_id: 'Kategori',
+  action: 'Karar',
+  order_quantity: 'Sipariş miktarı',
+  purchase_order_code: 'Satın alma taslağı',
+  ineligible: 'Kurala uymayan öneri',
+  duplicates: 'Mükerrer öneri',
+  notifications: 'Eski bildirim',
+  before: 'Şu tarihten önce oluşanlar',
 };
 
 const failureReasons: Record<string, string> = {
@@ -68,7 +83,16 @@ const entityLinks: Partial<Record<AuditLog['entity_type'], string>> = {
   purchase_order: '/purchase-orders',
 };
 
+// Kayıtta saklanan ama ekranda okunur karşılığı başka alanda gösterilen alanlar.
+const hiddenFields = new Set(['purchase_order_id', 'category_name']);
+
 function formatValue(row: AuditLog, key: string, value: unknown): string {
+  if (key === 'category_id' && row.entity_type === 'recommendation') {
+    if (value === null || value === undefined) return 'Tümü';
+    // Üretim kaydı kategori adını da saklar; eski kayıtlarda yalnızca kimlik vardır.
+    const name = row.new_value?.category_name;
+    return typeof name === 'string' && name ? name : `#${String(value)}`;
+  }
   if (value === null || value === undefined) return '–';
   switch (key) {
     case 'role':
@@ -81,8 +105,22 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
       return formatCurrency(value as string);
     case 'order_date':
     case 'expected_date':
+    case 'before':
       return formatDate(value as string);
+    case 'created':
+    case 'skipped':
+    case 'skipped_pending':
+    case 'skipped_open_order':
+    case 'skipped_recently_rejected':
+    case 'order_quantity':
+    case 'ineligible':
+    case 'duplicates':
+    case 'notifications':
+      return formatNumber(Number(value));
+    case 'action':
+      return recommendationActionLabels[String(value)] ?? String(value);
     case 'status':
+      if (row.entity_type === 'recommendation') return recommendationStatusLabels[String(value)] ?? String(value);
       return row.entity_type === 'purchase_order'
         ? (purchaseOrderStatusLabels[value as PurchaseOrderStatus] ?? String(value))
         : (orderStatusLabels[value as OrderStatus] ?? String(value));
@@ -99,7 +137,9 @@ function formatValue(row: AuditLog, key: string, value: unknown): string {
 
 /** Eski ve yeni değerleri alan alan gösterir: "Rol: Müşteri → Depo Personeli" */
 function Change({ row }: { row: AuditLog }) {
-  const keys = [...new Set([...Object.keys(row.old_value ?? {}), ...Object.keys(row.new_value ?? {})])];
+  const keys = [...new Set([...Object.keys(row.old_value ?? {}), ...Object.keys(row.new_value ?? {})])].filter(
+    (key) => !hiddenFields.has(key),
+  );
   if (keys.length === 0) return <>–</>;
   return (
     <Space direction="vertical" size={0}>

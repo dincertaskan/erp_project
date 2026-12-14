@@ -1,7 +1,8 @@
 // Kullanıcı kılavuzu ekran görüntüleri: yüklü Chrome'u başsız modda DevTools protokolüyle sürer (dış paket yok).
 // Kullanım (uygulama ve demo hesaplar çalışırken, Node 22+):
 //   ERP_PASSWORD=<demo şifresi> node scripts/ekran-goruntuleri.mjs docs/images
-// İsteğe bağlı: ERP_APP_URL, ERP_API_URL, CHROME_PATH.
+// İsteğe bağlı: ERP_APP_URL, ERP_API_URL, CHROME_PATH; ERP_SHOTS=adlar (virgülle) yalnızca bu görüntüleri yazar.
+// Yeni ekranların görüntüleri için veride tedarikçi, satın alma siparişi, stok sayımı ve stok önerisi bulunmalıdır.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +14,7 @@ const API = process.env.ERP_API_URL ?? 'http://localhost:8000';
 const OUT = process.argv[2] ?? 'docs/images';
 const PASSWORD = process.env.ERP_PASSWORD;
 if (!PASSWORD) throw new Error('ERP_PASSWORD ortam değişkeni gerekli.');
+const ONLY = process.env.ERP_SHOTS ? new Set(process.env.ERP_SHOTS.split(',').map((n) => n.trim())) : null;
 const PORT = 9333;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 mkdirSync(OUT, { recursive: true });
@@ -20,7 +22,9 @@ mkdirSync(OUT, { recursive: true });
 const profile = join(tmpdir(), `erp-shots-${Date.now()}`);
 const chrome = spawn(CHROME, [
   '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,
-  '--window-size=1440,900', '--hide-scrollbars', '--lang=tr-TR', 'about:blank',
+  '--window-size=1440,900', '--hide-scrollbars', '--lang=tr-TR',
+  // Barkod penceresi için sahte kamera: izin istemi atlanır, gerçek kamera gerekmez.
+  '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', 'about:blank',
 ]);
 
 async function json(url, init) {
@@ -65,10 +69,12 @@ async function go(path, wait = 2500) {
 }
 
 async function shot(name, { script, wait = 800, fullPage = false } = {}) {
+  if (ONLY && !ONLY.has(name)) { if (script) { await evaluate(script); await sleep(wait); } return; }
   if (script) { await evaluate(script); await sleep(wait); }
   let clip;
   if (fullPage) {
-    const h = await evaluate('Math.min(document.documentElement.scrollHeight, 2200)');
+    // Yönetim panelinde içerik kendi kabında kayar; en uzun kaydırılabilir öğe esas alınır.
+    const h = await evaluate('Math.min(Math.max(...[...document.querySelectorAll("*")].map((e) => e.scrollHeight)), 2200)');
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: h, deviceScaleFactor: 1, mobile: false });
     await sleep(600);
   }
@@ -81,9 +87,12 @@ async function shot(name, { script, wait = 800, fullPage = false } = {}) {
 async function as(email) {
   const session = await login(email);
   await go('/login', 1200);
-  await evaluate(`localStorage.clear(); localStorage.setItem('erp.token', ${JSON.stringify(session.access_token)}); true`);
+  await evaluate(`localStorage.clear(); localStorage.setItem('erp-theme', 'light'); localStorage.setItem('erp.token', ${JSON.stringify(session.access_token)}); true`);
   return session;
 }
+
+const authGet = async (token, path) =>
+  (await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } })).json();
 
 const clickText = (selector, text) =>
   `(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); if (el) el.click(); return !!el; })()`;
@@ -102,8 +111,16 @@ const products = await (await fetch(`${API}/catalog/products?page_size=50&in_sto
   headers: { Authorization: `Bearer ${customer.access_token}` },
 })).json();
 const pick = products.items.find((p) => p.sku.startsWith('OFS')) ?? products.items[0];
-await go(`/shop/products/${pick.id}`);
-await shot('11-musteri-urun-detayi');
+// "Bunu alanlar bunları da aldı": ERP_ALSO_PRODUCT_ID verilmezse ilk 50 üründen birlikte alınma kuralı olan seçilir
+// (kurallar `python -m app.associations` ile üretilmiş olmalı).
+let withAlso = process.env.ERP_ALSO_PRODUCT_ID ? { id: Number(process.env.ERP_ALSO_PRODUCT_ID) } : null;
+for (const p of withAlso ? [] : products.items) {
+  const also = await authGet(customer.access_token, `/catalog/products/${p.id}/also-bought`);
+  if (Array.isArray(also) && also.some((x) => x.reason === 'birlikte_alinan')) { withAlso = p; break; }
+}
+withAlso ??= pick;
+await go(`/shop/products/${withAlso.id}`, 3000);
+await shot('11-musteri-urun-detayi', { fullPage: true });
 const cart = [{ productId: pick.id, name: pick.name, sku: pick.sku, imageUrl: pick.image_url, price: pick.sale_price, availableQty: pick.available_qty, quantity: 2 }];
 await evaluate(`localStorage.setItem('erp.cart.${customer.user.id}', ${JSON.stringify(JSON.stringify(cart))}); true`);
 await go('/shop/cart', 3000);
@@ -111,18 +128,47 @@ await shot('12-musteri-sepet');
 await evaluate(`localStorage.removeItem('erp.cart.${customer.user.id}'); true`);
 await go('/shop/orders', 2500);
 await shot('13-musteri-siparislerim');
-const mine = await (await fetch(`${API}/me/orders?page_size=1`, { headers: { Authorization: `Bearer ${customer.access_token}` } })).json();
-if (mine.items[0]) { await go(`/shop/orders/${mine.items[0].id}`); await shot('14-musteri-siparis-detayi'); }
+const mine = await authGet(customer.access_token, '/me/orders?page_size=50');
+// Kargo kartı görünsün diye mümkünse kargolanmış sipariş
+const myOrder = mine.items.find((o) => o.status === 'shipped') ?? mine.items[0];
+if (myOrder) { await go(`/shop/orders/${myOrder.id}`); await shot('14-musteri-siparis-detayi'); }
+// Stokta olmayan ürün: "Stoğa gelince haber ver" (ERP_OUT_OF_STOCK_PRODUCT_ID verilmezse ilk 100 üründen biri)
+const outOfStock = process.env.ERP_OUT_OF_STOCK_PRODUCT_ID
+  ? { id: Number(process.env.ERP_OUT_OF_STOCK_PRODUCT_ID) }
+  : (await authGet(customer.access_token, '/catalog/products?page_size=100&sort=price_asc')).items.find((p) => p.available_qty === 0);
+if (outOfStock) { await go(`/shop/products/${outOfStock.id}`, 3000); await shot('15-musteri-stoga-gelince-haber-ver'); }
 
 // --- Depo personeli
 await as('depo@example.com');
 await go('/stock', 3000);
 await shot('20-depo-stok-islemleri');
 await shot('21-depo-stok-giris-cikis', { script: clickText('.ant-table-tbody button', 'Giriş'), wait: 1200 });
+await go('/stock', 3000);
+await shot('24-depo-barkod-tara', { script: clickText('button', 'Barkod Tara'), wait: 2500 });
 await go('/stock/movements', 3000);
 await shot('22-depo-stok-hareketleri');
 await go('/stock/critical', 3000);
 await shot('23-depo-kritik-stok');
+await go('/stock/counts', 3000);
+await shot('25-depo-stok-sayimi');
+const depoSession = await login('depo@example.com');
+const counts = await authGet(depoSession.access_token, '/stock/counts?page_size=20');
+const openCount = counts.items.find((c) => c.status === 'draft') ?? counts.items[0];
+if (openCount) { await go(`/stock/counts/${openCount.id}`, 3000); await shot('26-depo-stok-sayimi-detayi'); }
+await go('/purchase-orders', 3000);
+await shot('27-depo-satin-alma-siparisleri');
+const pos = await authGet(depoSession.access_token, '/purchase-orders?page_size=20');
+const toReceive = pos.items.find((o) => o.status === 'ordered') ?? pos.items.find((o) => o.status === 'partially_received');
+if (toReceive) {
+  await go(`/purchase-orders/${toReceive.id}`, 3000);
+  await shot('28-depo-satin-alma-teslim-al', { script: clickText('button', 'Teslim Al'), wait: 1200 });
+}
+await go('/stock', 3000);
+await shot('29-depo-bildirimler', { script: `(() => { const b = document.querySelector('button[aria-label^="Bildirimler"]'); if (b) b.click(); return !!b; })()`, wait: 1500 });
+await go('/assistant', 3000);
+await shot('43-asistan', { script: clickText('button', 'Genel stok özeti nedir?'), wait: 2500 });
+await go('/assistant', 3000);
+await shot('48-asistan-onay', { script: clickText('button', 'Kritik ürünler için sipariş taslağı oluştur'), wait: 2500 });
 
 // --- Yönetici
 const admin = await as('yonetici@example.com');
@@ -144,6 +190,12 @@ for (const o of pendingOrders.items) {
   if (d.shortages?.length) withShortage.push(d.id);
 }
 if (withShortage[0]) { await go(`/orders/${withShortage[0]}`, 3000); await shot('36-yonetici-siparis-detayi-eksik-stok'); }
+const partial = pos.items.find((o) => o.status === 'partially_received');
+if (partial) { await go(`/purchase-orders/${partial.id}`, 3000); await shot('47-yonetici-satin-alma-detayi', { fullPage: true }); }
+await go('/suppliers', 3000);
+await shot('44-yonetici-tedarikciler');
+await go('/stock/recommendations', 3500);
+await shot('45-yonetici-stok-onerileri', { fullPage: true });
 await go('/orders/new', 2500);
 await shot('37-yonetici-yeni-siparis');
 await go('/customers', 3000);
@@ -156,6 +208,11 @@ await go('/users', 3000);
 await shot('41-yonetici-kullanicilar');
 await go('/profile', 2500);
 await shot('42-profil');
+// Koyu tema: kullanıcı menüsündeki "Görünüm" tercihi tarayıcıda saklanır.
+await evaluate(`localStorage.setItem('erp-theme', 'dark'); true`);
+await go('/dashboard', 4500);
+await shot('46-koyu-tema');
+await evaluate(`localStorage.setItem('erp-theme', 'light'); true`);
 
 ws.close();
 chrome.kill();
