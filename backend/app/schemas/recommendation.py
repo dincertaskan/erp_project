@@ -2,6 +2,8 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.purchasing import MAX_ORDER_QTY
+
 
 class RecommendationGenerateRequest(BaseModel):
     category_id: int | None = None
@@ -23,7 +25,8 @@ class RecommendationGenerateResponse(BaseModel):
 
 class RecommendationDecisionRequest(BaseModel):
     action: str = Field(pattern="^(approve|adjust|reject)$")
-    quantity: int | None = Field(default=None, ge=1)
+    # Düzeltilen miktar satın alma taslağına yazılır; taslak satırının sınırını aşamaz.
+    quantity: int | None = Field(default=None, ge=1, le=MAX_ORDER_QTY)
     note: str | None = Field(default=None, max_length=500)
 
 

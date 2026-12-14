@@ -3,13 +3,14 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError, ConflictError, NotFoundError
+from app.core.errors import AppError, ConflictError, NotFoundError, UnprocessableError
 from app.models import AuditEvent, Category, Product, StockMovementType, Supplier, User, UserRole
 from app.repositories.catalog_repository import CategoryRepository, ProductRepository
 from app.repositories.demand_repository import DemandRepository
 from app.repositories.purchasing_repository import SupplierRepository
 from app.repositories.stock_repository import StockRepository
 from app.schemas.catalog import (
+    IMAGE_URL_HTTPS_MESSAGE,
     MovementOut,
     ProductAdminDetailOut,
     ProductAdminOut,
@@ -21,6 +22,7 @@ from app.schemas.catalog import (
     ProductUpdateRequest,
     StockStatus,
     critical_threshold,
+    is_https_image_url,
     stock_status,
 )
 from app.schemas.common import Page, PageParams
@@ -193,6 +195,7 @@ class ProductService:
 
     def update(self, actor: User, product_id: int, data: ProductUpdateRequest) -> ProductOut:
         product = self._get(product_id)
+        self._ensure_image_url_allowed(data.image_url, product)
         category = self._category_for(data.category_id, product)
         supplier = self._supplier_for(data.supplier_id, product)
         self._ensure_sku_free(data.sku, product.id)
@@ -227,6 +230,13 @@ class ProductService:
         self.db.commit()
         self.db.refresh(product)
         return product_out(product, actor)
+
+    @staticmethod
+    def _ensure_image_url_allowed(image_url: str | None, product: Product) -> None:
+        # https kuralı yalnızca adres değiştiğinde uygulanır: kural öncesi kaydedilmiş http:// adresi
+        # olan ürün, formun tam PUT isteği bu adresi aynen geri gönderdiğinde düzenlenebilir kalır.
+        if image_url and image_url != product.image_url and not is_https_image_url(image_url):
+            raise UnprocessableError([{"field": "image_url", "message": IMAGE_URL_HTTPS_MESSAGE}])
 
     def set_status(self, actor: User, product_id: int, is_active: bool) -> ProductOut:
         product = self._get(product_id)
