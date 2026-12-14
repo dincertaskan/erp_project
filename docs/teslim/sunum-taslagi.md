@@ -124,8 +124,8 @@ Slaytlardaki her sayının yanında kaynak dosyası yazılıdır. Slayta yalnız
   - Uç nokta envanteri testi: yeni bir uç rol belirtilmeden eklenirse test kırılır
   - OWASP: davet kodu, giriş ve kayıt sınırları, token iptali, denetim günlüğü
 - **Kaynaklı sayılar:**
-  - 1127 arka uç testi, 574 önyüz testi, 5 uçtan uca senaryo (14.12.2026, `dev` `0169881`; `pytest --collect-only`, `npx vitest run`, `e2e/tests/*.spec.ts`)
-  - Arka uç kapsam eşiği %93 (`.github/workflows/ci.yml`); 14.12.2026 ölçümü %96,8, önyüz satır kapsamı %85,6 (teslimden önce yeniden ölçülmeli)
+  - 1206 arka uç testi, 620 önyüz testi, 8 uçtan uca senaryo (15.12.2026, `dev` `ed6a8b2`; `pytest`, `npx vitest run`, CI E2E)
+  - Arka uç kapsam eşiği %93 (`.github/workflows/ci.yml`); 15.12.2026 ölçümü (`ed6a8b2`) %98,9, önyüz satır kapsamı %89,0
   - OWASP özeti (`docs/guvenlik-kontrolu.md`)
 - **Konuşmacı:** ____
 - **Süre:** 50 sn

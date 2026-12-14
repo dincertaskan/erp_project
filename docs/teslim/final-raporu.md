@@ -411,18 +411,18 @@ Yazacak kişi: ____
 
 ### 7.1 Otomatik testler
 
-Test sayıları 14.12.2026'da `dev` dalının `0169881` commit'inde alınmıştır; kapsam değerlerinin commit'i kendi satırında yazılıdır.
+Test sayıları ve kapsam değerleri 15.12.2026'da `dev` dalının `ed6a8b2` commit'inde alınmıştır.
 
 | Test grubu | Araç | Sayı | Nasıl sayıldı |
 |---|---|---:|---|
-| Arka uç birim, API ve senaryo testleri | pytest | 1127 | `pytest --collect-only -q` (backend, `0169881`, 14.12.2026) |
-| Önyüz bileşen ve sayfa testleri | Vitest | 574 (71 dosya) | `npx vitest run` (frontend, `0169881`, 14.12.2026) |
-| Uçtan uca testler (gerçek tarayıcı, üç rol) | Playwright | 5 senaryo (3 dosya) | `e2e/tests/*.spec.ts` içindeki `test(...)` sayısı (`0169881`, 14.12.2026) |
+| Arka uç birim, API ve senaryo testleri | pytest | 1206 | `pytest` (backend, Python 3.12 test imajı, `ed6a8b2`, 15.12.2026; 1206 geçti) |
+| Önyüz bileşen ve sayfa testleri | Vitest | 620 (72 dosya) | `npx vitest run` (frontend, `ed6a8b2`, 15.12.2026; 620 geçti) |
+| Uçtan uca testler (gerçek tarayıcı, üç rol) | Playwright | 8 senaryo (4 dosya) | `e2e/tests/*.spec.ts` içindeki `test(...)` sayısı; CI E2E iş akışında 8 geçti (`ed6a8b2`, 15.12.2026) |
 
 | Kapsam | Eşik (CI) | Güncel değer |
 |---|---|---|
-| Arka uç satır kapsamı | %93 (`.github/workflows/ci.yml`, `--cov-fail-under=93`) | %96,8 (`pytest --cov=app`, `dev` `2fe2959`, 14.12.2026; teslimden önce yeniden ölçülmeli) |
-| Önyüz kapsamı | satır %70, ifade %70, dal %63, fonksiyon %57 (`frontend/vite.config.ts`) | satır %85,6, ifade %84,3 (`npx vitest run --coverage`, `dev` `2fe2959`, 14.12.2026; teslimden önce yeniden ölçülmeli) |
+| Arka uç satır kapsamı | %93 (`.github/workflows/ci.yml`, `--cov-fail-under=93`) | %98,9 (`pytest --cov=app`, `dev` `ed6a8b2`, 15.12.2026) |
+| Önyüz kapsamı | satır %70, ifade %70, dal %63, fonksiyon %57 (`frontend/vite.config.ts`) | satır %89,0, ifade %87,5, dal %83,4, fonksiyon %84,1 (`npx vitest run --coverage`, `dev` `ed6a8b2`, 15.12.2026) |
 
 - `backend/tests/test_scenarios.py` bir kullanıcının işini baştan sona HTTP çağrılarıyla yürüten API düzeyinde senaryo testleridir (README).
 - Uçtan uca testler sipariş akışını üç rolle sınar: müşteri kayıt olup sipariş verir; yönetici stoktan fazla adetli siparişi onaylayamaz, depo stok girişi yapar, yönetici onaylar; depo siparişi takip numarasıyla kargoya verir, müşteri numarayı ve tahmini teslimi görür (kaynak: `e2e/README.md`).
@@ -562,7 +562,7 @@ Yazacak kişi: ____
 | 3 – Performans | Karşılandı: ölçülen en uzun indeksli HTTP p50 202,5 ms (ürün bazında rapor); Locust 100 kullanıcıda p95 100 ms | `experiments/results/README.md`, Deney 2 tekrarı ve Genel yük testi |
 | 4 – Güvenlik | Karşılandı: uç nokta envanteri testi ve OWASP Top 10 kontrolü; kalan riskler 8.2'de | `docs/guvenlik-kontrolu.md` |
 | 5 – Kullanılabilirlik | ____ (Deney 3 sonuçlarına bağlı) | `experiments/results/sus.csv` |
-| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 1127 arka uç, 574 önyüz testi, 5 uçtan uca senaryo; Docker Compose kurulumu | 7.1; README |
+| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 1206 arka uç, 620 önyüz testi, 8 uçtan uca senaryo (`ed6a8b2`); Docker Compose kurulumu | 7.1; README |
 | 7 – Bitirme projesine hazırlık | Karşılandı: Olist aktarımı (98.666 sipariş), haftalık kategori serisi | `experiments/results/README.md`, Deney 2; `experiments/forecast/README.md` |
 
 ### 9.2 Sonuç
