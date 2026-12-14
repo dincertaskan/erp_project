@@ -13,4 +13,6 @@ Bu çalışma, YM 491 dersi kapsamında geliştirilen "Akıllı ERP" web uygulam
 
 Yukarıdaki bilgileri okudum ve çalışmaya katılmayı kabul ediyorum.
 
+18 yaşını doldurmuş olduğumu beyan ederim.
+
 Katılımcı kodu: ______ Tarih: ______ Onay: ☐ Evet

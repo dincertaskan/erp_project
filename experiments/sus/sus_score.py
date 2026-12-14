@@ -4,7 +4,7 @@ Girdi CSV sütunları: participant, role, q1 … q10 (1-5). Görev sütunları v
 task_M1_seconds) görev başarı oranı ve ortalama süre de raporlanır. Ortalama SUS için %95 güven aralığı
 verilir; yaklaşık 10 katılımcıyla 68'e karşı t-testinin gücü sınırlıdır, birincil çıktı güven aralığıdır.
 
-Kullanım: python sus_score.py yanitlar.csv
+Kullanım: python experiments/sus/sus_score.py experiments/results/sus.csv
 """
 
 import sys

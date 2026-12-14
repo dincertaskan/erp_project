@@ -19,8 +19,20 @@ Bu klasör kullanılabilirlik oturumlarının materyallerini içerir:
 5. Yanıtlar CSV'ye aktarılıp puanlanır:
 
 ```bash
-python sus_score.py yanitlar.csv
+python experiments/sus/sus_score.py experiments/results/sus.csv
 ```
+
+Yanıtlar tek dosyada, `experiments/results/sus.csv` içinde toplanır (başlıklar `yanitlar-sablon.csv` ile aynı).
+
+## Başarı ölçütleri (H3)
+
+H3: Sistemin SUS puanı, ortalama kabul edilen 68 puanın üzerindedir. Değerlendirme ölçütleri:
+
+- Ortalama SUS puanı 68'in üzerinde; ortalama %95 güven aralığıyla birlikte raporlanır (68'e karşı t-testi yalnızca ek bilgidir).
+- En az 10 katılımcı (n ≥ 10), SUS formunu eksiksiz dolduran katılımcılar sayılır.
+- Görev tamamlama oranı %90'ın üzerinde.
+
+Görev tamamlama oranı = tamamlanan görev sayısı / denenen görev sayısı. Her rol için (yalnızca o rolün görevleri) ve tüm katılımcılar için ayrı hesaplanır. 5 dakikayı aşıp durdurulan görev denenmiş ama tamamlanmamış sayılır; katılımcının hiç başlamadığı görev (ör. oturumdan ayrılırsa) paydaya girmez. `sus_score.py` görev başına oranı verir; rol ve genel oran `task_<no>_done` sütunlarındaki "evet" sayısının dolu hücre sayısına bölünmesiyle bulunur.
 
 ## Notlar
 
