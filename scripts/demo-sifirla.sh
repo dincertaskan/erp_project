@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Canlı demo sırasında: demo veritabanını demo/demo.dump dökümüne geri döndürür.
 # Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders'ı çalıştırır (SEED_PASSWORD gerekir).
+# Ardından eski öneri üretiminin bıraktığı kayıtları temizler (python -m app.recommendations cleanup --apply);
+# arka uç imajında bu komut yoksa kısa bir not yazıp devam eder.
 # Kullanım (depo kökünden, docker compose ile db çalışırken):
 #   scripts/demo-sifirla.sh --yes              # varsayılan hedef: erp
 #   scripts/demo-sifirla.sh --yes <veritabanı>
@@ -58,7 +60,8 @@ echo "Hedef veritabanı: $TARGET_DB"
 echo "  1. Arka uç çalışıyorsa durdurulur, '$TARGET_DB' veritabanına açık bağlantılar kapatılır."
 echo "  2. '$TARGET_DB' silinir ve boş olarak yeniden oluşturulur (içindeki TÜM veri gider)."
 echo "  3. $PLAN."
-echo "  4. Arka uç durdurulduysa yeniden başlatılır."
+echo "  4. Eski stok önerisi kayıtları temizlenir (python -m app.recommendations cleanup --apply; komut yoksa atlanır)."
+echo "  5. Arka uç durdurulduysa yeniden başlatılır."
 if [[ "$CONFIRM" != 1 ]]; then
   echo "Hiçbir şey yapılmadı. Onaylamak için --yes ekleyin." >&2
   exit 1
@@ -92,6 +95,17 @@ else
   docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c \
     "export DATABASE_URL=\"\${DATABASE_URL%/*}/$TARGET_DB\" && alembic upgrade head && python -m app.seed --with-orders"
 fi
+
+echo "Eski stok önerisi kayıtları temizleniyor..."
+# Komut yalnızca imajda varsa çalışır (modül aranır, içe aktarılmaz): yoksa not yazılıp devam edilir; varsa ve
+# başarısız olursa betik de başarısız olur.
+CLEANUP='if python -c "import importlib.util as u, sys; sys.exit(u.find_spec(sys.argv[1]) is None)" app.recommendations; then
+  python -m app.recommendations cleanup --apply
+else
+  echo "Not: arka uç imajında python -m app.recommendations yok; öneri temizliği atlandı."
+fi'
+docker compose run --rm --no-deps backend sh -c \
+  "export DATABASE_URL=\"\${DATABASE_URL%/*}/$TARGET_DB\" && $CLEANUP"
 
 if [[ "$backend_running" == 1 ]]; then
   echo "Arka uç başlatılıyor..."

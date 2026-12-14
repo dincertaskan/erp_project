@@ -111,9 +111,9 @@ scripts/demo-hazirla.sh erp_baska    # varsayılan kaynak erp; başka bir verita
 scripts/demo-sifirla.sh --yes        # PowerShell: .\scripts\demo-sifirla.ps1 --yes
 ```
 
-Komut arka ucu durdurur, hedef veritabanına (varsayılan `erp`) açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes`).
+Komut arka ucu durdurur, hedef veritabanına (varsayılan `erp`) açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes`). Geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
 
-- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~3–4 sn, geri yükleme ~4–6 sn (arka uç yeniden başlatması hariç); dökümsüz seed yolu ~7–8 sn.
+- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~3–4 sn, geri yükleme ~4–6 sn (arka uç yeniden başlatması hariç); dökümsüz seed yolu ~7–8 sn. Öneri temizliği arka uç konteynerini bir kez daha açar: temiz dökümde ~2–5 sn ekler; eski hatayla alınmış ~33 bin ürünlük dökümde (~131 bin kayıt silinir) ~10 sn.
 - Güvenlik: `--yes` verilmezse komut yalnızca ne yapacağını yazar ve çıkar. `erp_deney*`, `erp_w*`, `erp_x*`, `erp_demo` ve `*_test` adlı deney, ölçüm ve test veritabanları her durumda reddedilir; veritabanı adı yalnızca küçük harf, rakam ve alt çizgi içerebilir.
 
 ## Olist verisi
