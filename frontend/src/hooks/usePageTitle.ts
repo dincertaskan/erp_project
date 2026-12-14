@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-export const APP_NAME = 'Akıllı ERP';
+export const APP_NAME = 'Amberp';
 
-/** Sekme başlığını sayfaya göre ayarlar: "Ürünler · Akıllı ERP". Sayfadan çıkınca önceki başlık geri gelir. */
+/** Sekme başlığını sayfaya göre ayarlar: "Ürünler · Amberp". Sayfadan çıkınca önceki başlık geri gelir. */
 export function usePageTitle(title: string) {
   useEffect(() => {
     const previous = document.title;

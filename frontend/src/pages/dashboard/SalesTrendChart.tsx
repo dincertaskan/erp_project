@@ -1,7 +1,7 @@
 import { Area } from '@ant-design/plots';
 import type { Granularity, TrendPoint } from '@/api/dashboard';
 import { useTheme } from '@/hooks/useTheme';
-import { colors } from '@/theme';
+import { colors, darkColors } from '@/theme';
 import { formatCurrency, formatWithMonthName } from '@/utils/format';
 
 const compactCurrency = new Intl.NumberFormat('tr-TR', {
@@ -13,7 +13,7 @@ const compactCurrency = new Intl.NumberFormat('tr-TR', {
 export function SalesTrendChart({ data, granularity }: { data: TrendPoint[]; granularity: Granularity }) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const chartColor = isDark ? '#93C5FD' : colors.primary;
+  const chartColor = isDark ? darkColors.primaryText : colors.primary;
   const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
 
   const points = data.map((point) => ({

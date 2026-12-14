@@ -100,7 +100,7 @@ describe('AuditLogsPage', () => {
     expect(screen.getByRole('link', { name: 'ELK-0001' })).toHaveAttribute('href', '/products/7');
     expect(screen.getByRole('link', { name: 'deniz@firma.com' })).toHaveAttribute('href', '/customers/9');
     expect(screen.getAllByText('Elif Yılmaz').length).toBe(4);
-    expect(document.title).toBe('İşlem Geçmişi · Akıllı ERP');
+    expect(document.title).toBe('İşlem Geçmişi · Amberp');
   });
 
   it('shows failed logins with the tried e-mail, reason and IP but no user', async () => {

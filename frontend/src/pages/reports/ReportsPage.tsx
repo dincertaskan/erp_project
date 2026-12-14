@@ -6,7 +6,7 @@ import { App, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statisti
 import { useState } from 'react';
 import { useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
-import { colors } from '@/theme';
+import { colors, darkColors } from '@/theme';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { OrderReportTab } from './OrderReportTab';
 import { ReportError } from './ReportError';
@@ -60,7 +60,7 @@ export function ReportsPage() {
   usePageTitle('Raporlar');
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
-  const chartColor = isDark ? '#93C5FD' : colors.primary;
+  const chartColor = isDark ? darkColors.primaryText : colors.primary;
   const labelColor = isDark ? '#CBD5E1' : colors.textSecondary;
   const { message } = App.useApp();
   const { data: categories = [] } = useCategories();

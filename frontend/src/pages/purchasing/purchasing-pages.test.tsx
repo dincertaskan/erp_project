@@ -280,7 +280,7 @@ describe('PurchaseOrderDetailPage', () => {
     expect(screen.getByText(/Beklenen teslim tarihi \(08\.12\.2026\) geçti/)).toBeInTheDocument();
     expect(screen.getByText('Taslak')).toBeInTheDocument();
     expect(screen.getAllByText('Sipariş Verildi').length).toBeGreaterThan(1);
-    expect(document.title).toBe('SAT-2026-000012 · Akıllı ERP');
+    expect(document.title).toBe('SAT-2026-000012 · Amberp');
   });
 
   it('lets warehouse staff receive everything that is left', async () => {

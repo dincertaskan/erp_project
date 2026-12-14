@@ -1,4 +1,4 @@
-# Akıllı ERP Sistemi
+# Amberp
 
 Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimi sunan web tabanlı ERP sistemi. YM 491 Araştırma Projesi kapsamında geliştirilmektedir.
 

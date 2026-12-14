@@ -18,12 +18,12 @@ export function AuthLayout({ title, subtitle, children, notice }: AuthLayoutProp
     <div className="auth-shell">
       {screens.lg ? (
         <aside className="auth-aside">
-          <span className="auth-aside__eyebrow">Akıllı ERP</span>
+          <span className="auth-aside__eyebrow">Amberp</span>
           <div style={{ maxWidth: 420 }}>
             <h2 className="auth-aside__title">Sipariş, stok ve müşteri yönetimi tek yerde</h2>
             <p className="auth-aside__text">Ürünleri, stok hareketlerini ve siparişleri tek panelden takip edin.</p>
           </div>
-          <span className="auth-aside__footer">© 2026 Akıllı ERP</span>
+          <span className="auth-aside__footer">© 2026 Amberp</span>
         </aside>
       ) : null}
 

@@ -79,7 +79,7 @@ describe('CustomerDetailPage', () => {
     expect(screen.getByText('Var')).toBeInTheDocument();
     expect(screen.getAllByText('1.500,00 ₺').length).toBeGreaterThan(0);
     expect(screen.getByText('750,00 ₺')).toBeInTheDocument();
-    expect(document.title).toBe('Can Demir · Akıllı ERP');
+    expect(document.title).toBe('Can Demir · Amberp');
 
     const orderLink = await screen.findByRole('link', { name: 'SIP-2026-0012' });
     expect(orderLink).toHaveAttribute('href', '/orders/12');

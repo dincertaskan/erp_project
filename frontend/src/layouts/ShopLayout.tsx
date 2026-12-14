@@ -41,7 +41,7 @@ export function ShopLayout() {
       {/* İç boşluk ve aralıklar styles.css'te: sm altında daralır */}
       <header className={scrolled ? 'shop-header is-scrolled' : 'shop-header'}>
         <Link to="/shop" className="brand-link">
-          <Logo variant="shop" />
+          <Logo />
         </Link>
         <nav aria-label="Mağaza menüsü" className="shop-nav">
           {navItems.map((item) => (
@@ -69,7 +69,7 @@ export function ShopLayout() {
           <Outlet />
         </div>
       </main>
-      <footer className="shop-footer">Akıllı ERP · Demo mağaza · Veriler Olist açık veri setinden alınmıştır</footer>
+      <footer className="shop-footer">Amberp · Demo mağaza · Veriler Olist açık veri setinden alınmıştır</footer>
     </div>
   );
 }

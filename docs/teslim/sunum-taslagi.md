@@ -6,7 +6,7 @@ Slaytlardaki her sayının yanında kaynak dosyası yazılıdır. Slayta yalnız
 
 ## Slaytlar
 
-### Slayt 1: Akıllı ERP
+### Slayt 1: Amberp
 
 - **Ana mesaj:** KOBİ ölçeğindeki e-ticaret işletmeleri için tutarlı stok ve sipariş yönetimi sağlayan web tabanlı ERP.
 - **Maddeler:**

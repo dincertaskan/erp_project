@@ -1,6 +1,6 @@
 # Katılımcı bilgilendirme ve onam metni (taslak)
 
-Bu çalışma, YM 491 dersi kapsamında geliştirilen "Akıllı ERP" web uygulamasının kullanılabilirliğini değerlendirmek amacıyla yapılmaktadır.
+Bu çalışma, YM 491 dersi kapsamında geliştirilen "Amberp" web uygulamasının kullanılabilirliğini değerlendirmek amacıyla yapılmaktadır.
 
 - Oturum yaklaşık 15–20 dakika sürer. Sizden uygulamada birkaç görevi yapmanız, ardından 10 maddelik kısa bir anketi doldurmanız istenir.
 - Değerlendirilen sizin beceriniz değil, uygulamanın kendisidir. Zorlandığınız yerler bizim için değerli bilgidir.
