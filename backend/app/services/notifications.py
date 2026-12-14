@@ -7,8 +7,8 @@ Bildirimler alıcı başına satır olarak yazılır; okundu işareti kişiseldi
   yeniden eşiğe ulaşınca o ürünün okunmamış kritik stok bildirimleri okundu sayılır (durum çözüldü).
 - purchase_order_late: beklenen teslim tarihi geçmiş, teslim beklenen satın alma siparişleri için
   python -m app.notifications komutuyla (cron) üretilir. Her kullanıcıya sipariş başına bir kez bildirilir.
-- recommendation_pending: onay bekleyen stok önerisi; öneri ekranı (PBI-46) notify_recommendation_pending'i
-  öneri oluşturduğu işlemde çağırır.
+- recommendation_pending: onay bekleyen stok önerileri; öneri üretimi (PBI-46) notify_recommendation_pending'i
+  önerileri oluşturduğu işlemde bir kez çağırır (üretim başına tek özet bildirim).
 
 Aynı kayıt için kullanıcı başına tek okunmamış bildirim olur; durum sürdükçe yeni bildirim üretilmez.
 """
@@ -61,22 +61,25 @@ def on_stock_change(db: Session, product: Product, previous_stock: int, new_stoc
 def notify_recommendation_pending(
     db: Session,
     *,
-    recommendation_id: int,
-    product: Product,
-    quantity: int,
+    count: int,
+    first_recommendation_id: int | None,
     link: str = RECOMMENDATION_ROUTE,
 ) -> int:
-    """Onay bekleyen stok önerisini yöneticilere bildirir (PBI-46 bu işlevi öneriyi yazdığı işlemde çağırır).
+    """Bir öneri üretiminde oluşan yeni önerileri yöneticilere tek özet bildirimle duyurur.
 
-    Commit çağıranın işidir. Aynı öneri okunmadan tekrar bildirilmez. Eklenen bildirim sayısını döner.
+    Öneri başına değil, üretim başına bir bildirim yazılır; kayıt üretimin ilk yeni önerisidir
+    (entity_type "recommendation_run"), böylece aynı üretim iki kez bildirilmez. Yeni öneri yoksa bildirim
+    yazılmaz. Commit çağıranın işidir. Eklenen bildirim sayısını döner.
     """
+    if count <= 0 or first_recommendation_id is None:
+        return 0
     return NotificationRepository(db).add_for_roles(
         (UserRole.ADMIN,),
         type=NotificationType.RECOMMENDATION_PENDING,
-        entity_type="recommendation",
-        entity_id=recommendation_id,
-        title=f"Onay bekleyen öneri: {product.name} ({product.sku})",
-        body=f"Önerilen sipariş miktarı {quantity} adet.",
+        entity_type="recommendation_run",
+        entity_id=first_recommendation_id,
+        title=f"{count} yeni stok önerisi onay bekliyor",
+        body="Öneriler Stok Önerileri ekranında kararınızı bekliyor.",
         link=link,
     )
 

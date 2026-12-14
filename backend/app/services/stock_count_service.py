@@ -129,6 +129,15 @@ class StockCountService:
         count.status = StockCountStatus.CANCELLED
         count.cancelled_at = datetime.now(UTC)
         count.closed_by_id = actor.id
+        audit.record(
+            self.db,
+            AuditEvent.STOCK_COUNT_CANCELLED,
+            actor=actor,
+            entity_type="stock_count",
+            entity_id=count.id,
+            entity_label=f"Sayım #{count.id}",
+            new={"line_count": len(count.lines)},
+        )
         self.db.commit()
         return self.detail(count_id)
 

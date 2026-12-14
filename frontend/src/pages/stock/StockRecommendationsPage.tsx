@@ -1,14 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Col, InputNumber, Row, Select, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { type AcceptanceMetrics, recommendationsApi, type StockRecommendationItem } from '@/api/recommendations';
+import { ApiError } from '@/api/client';
+import {
+  type AcceptanceMetrics,
+  type GenerateResponse,
+  recommendationsApi,
+  type StockRecommendationItem,
+} from '@/api/recommendations';
+import { formatNumber } from '@/utils/format';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: 'Beklemede', color: 'gold' },
-  approved: { label: 'Onayland?', color: 'green' },
-  adjusted: { label: 'D?zeltildi', color: 'blue' },
+  approved: { label: 'Onaylandı', color: 'green' },
+  adjusted: { label: 'Düzeltildi', color: 'blue' },
   rejected: { label: 'Reddedildi', color: 'red' },
 };
+const SKIP_REASONS: [keyof GenerateResponse, string][] = [
+  ['skipped_pending', 'bekleyen önerisi var'],
+  ['skipped_open_order', 'açık satın alma siparişi var'],
+  ['skipped_recently_rejected', 'önerisi son 7 günde reddedildi'],
+];
+function generateMessage(result: GenerateResponse): string {
+  const { created, skipped } = result;
+  const head = created > 0 ? `${formatNumber(created)} yeni öneri oluşturuldu` : 'Yeni öneri oluşturulmadı';
+  if (skipped > 0) {
+    const reasons = SKIP_REASONS.filter(([key]) => result[key] > 0)
+      .map(([key, label]) => `${label}: ${formatNumber(result[key])}`)
+      .join(', ');
+    return `${head}; ${formatNumber(skipped)} ürün atlandı (${reasons}).`;
+  }
+  return created > 0 ? `${head}.` : `${head}: stoğu kritik eşiğin altında olan ürün yok.`;
+}
 export function StockRecommendationsPage() {
   const [items, setItems] = useState<StockRecommendationItem[]>([]);
   const [metrics, setMetrics] = useState<AcceptanceMetrics>({
@@ -23,7 +46,7 @@ export function StockRecommendationsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [adjustQty, setAdjustQty] = useState<Record<number, number>>({});
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'success' | 'warning' | 'error'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ type: 'success' | 'info' | 'warning' | 'error'; text: string } | null>(null);
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -32,7 +55,7 @@ export function StockRecommendationsPage() {
       setMetrics(res.metrics);
       setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
     } catch {
-      setMsg({ type: 'error', text: '?neriler y?klenemedi.' });
+      setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
     } finally {
       setLoading(false);
     }
@@ -49,7 +72,7 @@ export function StockRecommendationsPage() {
         setMetrics(res.metrics);
         setSelectedId((p) => p ?? res.items?.[0]?.id ?? null);
       } catch {
-        if (!cancelled) setMsg({ type: 'error', text: '?neriler y?klenemedi.' });
+        if (!cancelled) setMsg({ type: 'error', text: 'Öneriler yüklenemedi.' });
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -61,11 +84,11 @@ export function StockRecommendationsPage() {
   const onGenerate = async () => {
     setLoading(true);
     try {
-      await recommendationsApi.generate();
+      const res = await recommendationsApi.generate();
       await load();
-      setMsg({ type: 'success', text: '?neriler ?retildi.' });
+      setMsg({ type: res.created > 0 ? 'success' : 'info', text: generateMessage(res) });
     } catch {
-      setMsg({ type: 'error', text: '?retim ba?ar?s?z.' });
+      setMsg({ type: 'error', text: 'Üretim başarısız.' });
     } finally {
       setLoading(false);
     }
@@ -82,8 +105,10 @@ export function StockRecommendationsPage() {
         type: res.skipped?.length ? 'warning' : 'success',
         text: `Karar kaydedildi (Taslak: ${res.drafts_created}, Atlanan: ${res.skipped?.length ?? 0}).`,
       });
-    } catch {
-      setMsg({ type: 'error', text: 'Karar kaydedilemedi.' });
+    } catch (err) {
+      setMsg({ type: 'error', text: err instanceof ApiError ? err.message : 'Karar kaydedilemedi.' });
+      // Öneriye başka bir oturumda karar verilmişse listedeki güncel durum gösterilir.
+      if (err instanceof ApiError && err.code === 'RECOMMENDATION_ALREADY_DECIDED') await load();
     }
   };
   const active = useMemo(() => items.find((i) => i.id === selectedId) ?? items[0] ?? null, [items, selectedId]);
@@ -91,21 +116,21 @@ export function StockRecommendationsPage() {
   const maxVal = Math.max(1, ...band.flatMap((p) => [p.q10, p.q50, p.q90]));
   const cols: ColumnsType<StockRecommendationItem> = [
     {
-      title: '?r?n',
+      title: 'Ürün',
       key: 'p',
       render: (_, r) => (
         <div>
           <Text strong>{r.product_name}</Text>
           <div>
             <Text type="secondary">
-              {r.product_sku} {r.category_name ? `? ${r.category_name}` : ''}
+              {r.product_sku} {r.category_name ? `· ${r.category_name}` : ''}
             </Text>
           </div>
         </div>
       ),
     },
-    { title: '?nerilen Miktar', dataIndex: 'recommended_quantity', key: 'q' },
-    { title: 'Gerek?e', dataIndex: 'reason', key: 'r' },
+    { title: 'Önerilen Miktar', dataIndex: 'recommended_quantity', key: 'q' },
+    { title: 'Gerekçe', dataIndex: 'reason', key: 'r' },
     {
       title: 'Durum',
       dataIndex: 'status',
@@ -115,25 +140,28 @@ export function StockRecommendationsPage() {
     {
       title: 'Karar',
       key: 'a',
-      render: (_, r) => (
-        <Space wrap>
-          <Button type="primary" size="small" onClick={() => void onDecide(r, 'approve')}>
-            Onayla
-          </Button>
-          <InputNumber
-            size="small"
-            min={1}
-            value={adjustQty[r.id] ?? r.recommended_quantity}
-            onChange={(v) => typeof v === 'number' && setAdjustQty((p) => ({ ...p, [r.id]: v }))}
-          />
-          <Button size="small" onClick={() => void onDecide(r, 'adjust')}>
-            D?zelt
-          </Button>
-          <Button danger size="small" onClick={() => void onDecide(r, 'reject')}>
-            Reddet
-          </Button>
-        </Space>
-      ),
+      render: (_, r) =>
+        r.status !== 'pending' ? (
+          <Text type="secondary">-</Text>
+        ) : (
+          <Space wrap>
+            <Button type="primary" size="small" onClick={() => void onDecide(r, 'approve')}>
+              Onayla
+            </Button>
+            <InputNumber
+              size="small"
+              min={1}
+              value={adjustQty[r.id] ?? r.recommended_quantity}
+              onChange={(v) => typeof v === 'number' && setAdjustQty((p) => ({ ...p, [r.id]: v }))}
+            />
+            <Button size="small" onClick={() => void onDecide(r, 'adjust')}>
+              Düzelt
+            </Button>
+            <Button danger size="small" onClick={() => void onDecide(r, 'reject')}>
+              Reddet
+            </Button>
+          </Space>
+        ),
     },
   ];
   return (
@@ -150,15 +178,15 @@ export function StockRecommendationsPage() {
               value={statusFilter}
               onChange={setStatusFilter}
               options={[
-                { value: 'all', label: 'T?m?' },
+                { value: 'all', label: 'Tümü' },
                 { value: 'pending', label: 'Beklemede' },
-                { value: 'approved', label: 'Onayland?' },
-                { value: 'adjusted', label: 'D?zeltildi' },
+                { value: 'approved', label: 'Onaylandı' },
+                { value: 'adjusted', label: 'Düzeltildi' },
                 { value: 'rejected', label: 'Reddedildi' },
               ]}
             />
             <Button type="primary" loading={loading} onClick={() => void onGenerate()}>
-              ?neri ?ret
+              Öneri Üret
             </Button>
           </Space>
         </Col>
@@ -167,7 +195,7 @@ export function StockRecommendationsPage() {
       <Row gutter={16}>
         <Col span={8}>
           <Card>
-            <Statistic title="Kabul Oran?" value={metrics.acceptance_rate} suffix="%" />
+            <Statistic title="Kabul Oranı" value={metrics.acceptance_rate} suffix="%" />
           </Card>
         </Col>
         <Col span={8}>
@@ -181,13 +209,13 @@ export function StockRecommendationsPage() {
           </Card>
         </Col>
       </Row>
-      <Card title={active ? `Tahmin Band? ? ${active.category_name ?? active.product_name}` : 'Tahmin Band?'}>
+      <Card title={active ? `Tahmin Bandı · ${active.category_name ?? active.product_name}` : 'Tahmin Bandı'}>
         {band.length === 0 ? (
-          <Text type="secondary">Tahmin band? verisi yok.</Text>
+          <Text type="secondary">Tahmin bandı verisi yok.</Text>
         ) : (
           <div
             role="img"
-            aria-label="Tahmin band? grafi?i"
+            aria-label="Tahmin bandı grafiği"
             style={{ display: 'flex', gap: 16, alignItems: 'flex-end', minHeight: 110 }}
           >
             {band.map((pt) => (
@@ -232,7 +260,7 @@ export function StockRecommendationsPage() {
           loading={loading}
           columns={cols}
           dataSource={items}
-          pagination={false}
+          pagination={{ pageSize: 20, showSizeChanger: false }}
           onRow={(rec) => ({ onClick: () => setSelectedId(rec.id) })}
         />
       </Card>

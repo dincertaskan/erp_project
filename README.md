@@ -94,6 +94,31 @@ Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırk
 
 Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
 
+## Canlı demo
+
+Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki komut veritabanını birkaç saniyede sunum öncesindeki hâline döndürür; internet gerekmez, yalnızca çalışan `db` konteyneri ve yerel imajlar kullanılır.
+
+**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın.
+
+```bash
+scripts/demo-hazirla.sh erp          # PowerShell: .\scripts\demo-hazirla.ps1 erp
+```
+
+**Sunum sırasında (gerektiğinde):** veritabanını dökümdeki hâline döndürün.
+
+```bash
+scripts/demo-sifirla.sh --yes erp    # PowerShell: .\scripts\demo-sifirla.ps1 --yes erp
+```
+
+Kaynak ve hedef veritabanı adı her iki komutta da zorunludur (varsayılan yoktur); ad verilmezse komut kullanım bilgisini yazar ve 2 koduyla çıkar.
+
+Komut arka ucu durdurur, hedef veritabanına açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler, göçleri (`alembic upgrade head`) uygular ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Göçler geri yüklemeden sonra her durumda çalışır; döküm daha eski bir şemayla alınmış olsa ve arka uç açılışta göç çalıştırmasa da (`RUN_MIGRATIONS`, üretim) şema günceldir. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes erp`). Göçlerle aynı konteynerde, geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
+
+- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~2–4 sn; geri yükleme, göçler ve öneri temizliği birlikte ~7–9 sn (arka uç yeniden başlatması hariç; ölçüm 0010'dan 0019'a dokuz göç uygulanan bir dökümle); dökümsüz seed yolu ~7–8 sn ve temizlik süresi. Eski hatayla alınmış ~33 bin ürünlük dökümde öneri temizliği (~131 bin kayıt silinir) ~10 sn sürer.
+- Hata durumu: arka uç durdurulduktan sonra bir adım başarısız olursa (bozuk döküm, göç hatası, Ctrl+C) arka uç yine de yeniden başlatılır, `db` konteynerindeki geçici döküm silinir ve komut sıfırdan farklı bir kodla çıkar; ekrana veritabanının yarım kalmış olabileceği ve komutun yeniden nasıl çalıştırılacağı yazılır. Arka uç 60 sn içinde sağlıklı duruma geçmezse komut "Tamamlandı" yazmaz, `docker compose logs` önerir ve 4 koduyla çıkar.
+- Üretim compose'u: komutlar `docker compose`'un `COMPOSE_FILE` değişkenine uyar; ör. `COMPOSE_FILE=docker-compose.prod.yml scripts/demo-sifirla.sh --yes erp` (PowerShell: `$env:COMPOSE_FILE = 'docker-compose.prod.yml'; .\scripts\demo-sifirla.ps1 --yes erp`). Göç, seed ve temizlik `docker compose run --rm --no-deps backend` ile çalışır; üretim tanımında `DATABASE_URL` ve `SECRET_KEY` backend servisinde tanımlı olduğundan aynı komut çalışır, ancak üretim yığını için gereken `POSTGRES_PASSWORD` ve `SECRET_KEY` (kökteki `.env` ya da ortam) bu sırada da tanımlı olmalıdır. Tek seferlik `migrate` servisi çalıştırılmaz; göçleri betik kendisi uygular.
+- Güvenlik: `--yes` verilmezse komut yalnızca ne yapacağını yazar ve çıkar. `erp_deney*`, `erp_w*`, `erp_x*`, `erp_demo` ve `*_test` adlı deney, ölçüm ve test veritabanları her durumda reddedilir; veritabanı adı yalnızca küçük harf, rakam ve alt çizgi içerebilir.
+
 ## Olist verisi
 
 Gerçekçi hacimde demo ve ölçüm için Olist açık veri seti aktarılabilir.
@@ -138,6 +163,18 @@ Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Bekle
 ```bash
 docker compose exec backend python -m app.notifications
 ```
+
+## Stok önerisi temizliği
+
+Düzeltilmeden önceki "Öneri Üret" her basışta her aktif ürüne bekleyen öneri ve her öneri için yöneticilere ayrı bildirim yazıyordu. Bu sürümden önce öneri üretilmiş veritabanlarında kalan kayıtlar komutla temizlenir. Komut varsayılan olarak yalnızca neyin silineceğini sayar; `--apply` ile tek işlemde siler ve denetim günlüğüne `recommendations_cleaned` olarak yazar:
+
+```bash
+docker compose exec backend python -m app.recommendations cleanup            # deneme: sayıları gösterir
+docker compose exec backend python -m app.recommendations cleanup --apply    # siler
+docker compose exec backend python -m app.recommendations cleanup --apply --before 2026-12-01   # yalnızca eski kayıtlar
+```
+
+Silinenler: ürünü bugünkü kurala uymayan (pasif ya da stoğu kritik eşiğin altında olmayan) bekleyen öneriler — **ne zaman oluşturulduklarına bakılmaz**; eski koddan kalanlar kadar, dün üretilip bugün stoğu yükselen ürünün bekleyen önerisi de silinir —, aynı ürünün en yenisi dışındaki bekleyen önerileri ve eski öneri başına bildirimlerden okunmamış olup önerisi artık olmayanlar. Karar verilmiş öneriler, satın alma siparişleri, denetim kayıtları ve yeni özet bildirimler silinmez. Ayrıntılar `docs/api.md` "Stok önerileri" bölümündedir. Yalnızca eski kayıtları temizlemek için `--before YYYY-MM-DD` verin: o zaman yalnızca `created_at`'i bu tarihten (İstanbul saatiyle günün başı) önce olan öneri ve bildirimler sayılır ve silinir. Komut tekrar çalıştırılabilir.
 
 ## Birlikte alınan ürünler
 

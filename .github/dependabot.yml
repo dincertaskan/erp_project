@@ -13,6 +13,31 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Çalışma zamanı Node 22 (CI ve node:22-alpine); tipler çalışma zamanının major sürümünü izlemeli.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # antd 5 React 19'u ve icons 6'yı desteklemiyor; antd 6 geçişiyle birlikte güncellenecek.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@ant-design/icons"
+        update-types: ["version-update:semver-major"]
+      # TypeScript 7 `baseUrl` seçeneğini kaldırdı; geçiş ayrı PR'da yapılacak.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /e2e
+    target-branch: dev
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
     directory: /
