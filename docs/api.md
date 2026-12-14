@@ -233,6 +233,15 @@ Tahminler haftada bir `python -m app.forecasts` komutuyla üretilir (`--weeks-ah
 | GET | `/forecasts` | Yönetici | Tahminler, en yeni hafta önce (sayfalı; `category_id`, `from`, `to`: tahmin edilen haftanın tarihi, iki uç dahil) | |
 | POST | `/forecasts/run` | Yönetici | Tahminleri hemen üretir (`weeks_ahead` 1–12, varsayılan 4); hafta, kategori ve satır sayısını döner | |
 
+## Asistan
+
+Doğal dil ERP asistanı (PBI-49). Sorgular mevcut okuma servislerine yönlendirilir; araçların rol kısıtı servis içinde denetlenir (stok özeti, kritik stok ve hareketler Personel; tahminler ve satış raporu Yönetici). Veri değiştiren niyetler (`generate_forecasts`, `record_stock_movement`, `create_purchase_draft`) çalıştırılmaz, `confirmation_required` ile onay ister.
+
+| Yöntem | Yol | Rol | Amaç | Önemli hatalar |
+|---|---|---|---|---|
+| POST | `/assistant/query` | Giriş yapmış kullanıcı | Doğal dil sorgusunu (`query`) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, rol araca yetkili değilse) |
+| POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | |
+
 ## Mağaza
 
 Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş anında sepeti yeniden doğrular.

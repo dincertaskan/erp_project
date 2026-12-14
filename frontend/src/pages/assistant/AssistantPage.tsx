@@ -10,6 +10,7 @@ import {
   type AssistantValidationReport,
 } from '@/api/assistant';
 import { ApiError } from '@/api/client';
+import { useAuth } from '@/auth/useAuth';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 const SAMPLE_QUERIES = [
@@ -125,6 +126,8 @@ function buildDynamicColumns(rows: Array<Record<string, unknown>>): ColumnsType<
 
 export function AssistantPage() {
   usePageTitle('ERP Asistanı');
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const [query, setQuery] = useState('');
   const [lastQuery, setLastQuery] = useState('');
@@ -208,9 +211,11 @@ export function AssistantPage() {
               Doğal Dil ERP Asistanı
             </Typography.Title>
             <Tag color="blue">Salt Okunur Sorgu + Onay Koruması</Tag>
-            <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>
-              Sistem Doğrulama
-            </Button>
+            {isAdmin && (
+              <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>
+                Sistem Doğrulama
+              </Button>
+            )}
           </Space>
 
           <Typography.Text type="secondary">

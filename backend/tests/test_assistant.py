@@ -7,6 +7,7 @@ from app.core.errors import ForbiddenError
 from app.models import UserRole
 from app.schemas.report import SalesGroupBy
 from app.services.assistant_service import AssistantService, route_intent
+from tests.conftest import auth_headers
 
 
 class _FakePage:
@@ -180,3 +181,22 @@ def test_validation_suite_docstring_has_turkish_characters():
 
     assert "?" not in doc
     assert "doğal dil" in doc and "güvenlik" in doc
+
+
+@pytest.mark.parametrize("role", [UserRole.WAREHOUSE, UserRole.CUSTOMER])
+def test_validation_endpoint_is_forbidden_for_non_admin(client, make_user, role):
+    res = client.post("/assistant/validate", headers=auth_headers(make_user(role)))
+
+    assert res.status_code == 403
+    assert res.json()["code"] == "FORBIDDEN"
+
+
+def test_validation_endpoint_runs_suite_for_admin(client, admin):
+    res = client.post("/assistant/validate", headers=auth_headers(admin))
+
+    assert res.status_code == 200
+    body = res.json()
+    assert body["total"] == 30
+    assert body["passed"] == body["total"]
+    assert body["evaluated_by"] == admin.email
+    assert all(check["passed"] for check in body["security_checks"]), body["security_checks"]
