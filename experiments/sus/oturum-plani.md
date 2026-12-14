@@ -29,7 +29,7 @@ Durum değerleri: Planlandı / Tamamlandı / Gelmedi / Yarıda kaldı.
 
 1. Demo verisini temiz hale getirin (depo kökünden, `docker compose` çalışırken):
    - **Tercih edilen (PR #124 birleştiyse):** `scripts/demo-sifirla.sh --yes erp` (Windows'ta `scripts/demo-sifirla.ps1`). Veritabanı adını açıkça yazın. Komut arka ucu durdurur, veritabanını silip `demo/demo.dump` dökümünden yeniden oluşturur ve arka ucu yeniden başlatır. Döküm yoksa göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır (`SEED_PASSWORD` ortamda tanımlı olmalı). Döküm, oturumlardan önce temiz seed verisiyle `scripts/demo-hazirla.sh erp` ile bir kez alınır.
-   - **PR #124 birleşmediyse:** Seed betiği var olan kayıtları atlar, önceki oturumun değişikliklerini geri almaz; bu yüzden önce veritabanı silinip yeniden oluşturulur, sonra README'deki seed komutu `--with-orders` ile çalıştırılır:
+   - **PR #124 birleşmediyse:** ⚠️ Bu adımlar `erp` veritabanındaki **her şeyi siler**. Saklamak istediğiniz veri varsa (ör. deney verisi), oturumları ayrı bir bilgisayarda ya da önce `docker compose exec -T db pg_dump -U erp -Fc erp > yedek.dump` ile döküm alarak yapın. Seed betiği var olan kayıtları atlar, önceki oturumun değişikliklerini geri almaz; bu yüzden önce veritabanı silinip yeniden oluşturulur, sonra README'deki seed komutu `--with-orders` ile çalıştırılır:
 
      ```bash
      docker compose stop backend
@@ -37,7 +37,7 @@ Durum değerleri: Planlandı / Tamamlandı / Gelmedi / Yarıda kaldı.
      docker compose exec -T db createdb -U erp erp
      docker compose start backend          # açılırken göçleri uygular (RUN_MIGRATIONS=1)
      # http://localhost:8000/health yanıt verince:
-     docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed --with-orders
+     docker compose exec -e SEED_PASSWORD=<demo şifresi> backend python -m app.seed --with-orders
      ```
 
      Boş veritabanında `--cleanup-pilot` gerekmez; yalnızca sıfırlanmamış, Deney 1 pilotu çalıştırılmış bir veritabanında seed'e eklenir.
