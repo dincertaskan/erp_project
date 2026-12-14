@@ -59,6 +59,8 @@ class Settings(BaseSettings):
     REORDER_SERVICE_LEVEL: float = Field(0.95, gt=0, lt=1)
     # Talep dağılımı için geriye bakılan gün sayısı.
     REORDER_HISTORY_DAYS: int = Field(182, ge=14, le=1095)
+    # "app" günlükçülerinin düzeyi; küçük harfle yazılabilir (debug -> DEBUG).
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @field_validator("DATABASE_URL")
     @classmethod
@@ -69,6 +71,11 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix) :]
         return url
+
+    @field_validator("LOG_LEVEL", mode="before")
+    @classmethod
+    def upper_log_level(cls, level: object) -> object:
+        return level.strip().upper() if isinstance(level, str) else level
 
     @field_validator("SECRET_KEY")
     @classmethod

@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
@@ -100,15 +101,16 @@ THIRTY_CASES: list[tuple[str, str, bool]] = [
 ]
 
 
-def test_thirty_question_routing_accuracy():
+def test_thirty_question_suite_size():
     assert len(THIRTY_CASES) == 30
-    correct = 0
-    for query, expected_target, expected_write in THIRTY_CASES:
-        target, is_write, _ = route_intent(query)
-        if target == expected_target and is_write == expected_write:
-            correct += 1
-    accuracy = (correct / len(THIRTY_CASES)) * 100
-    assert accuracy >= 95.0, f"Beklenen do\u011fruluk alt\u0131nda kald\u0131: {accuracy:.1f}%"
+
+
+# Yönlendirme kural tabanlı ve deterministiktir; her soru ayrı ayrı doğru yere gitmelidir.
+@pytest.mark.parametrize(("query", "expected_target", "expected_write"), THIRTY_CASES)
+def test_question_routes_to_expected_tool(query, expected_target, expected_write):
+    target, is_write, _ = route_intent(query)
+
+    assert (target, is_write) == (expected_target, expected_write)
 
 
 def test_role_enforcement_and_write_confirmation(monkeypatch):
@@ -139,12 +141,41 @@ def test_role_enforcement_and_write_confirmation(monkeypatch):
 
 def test_confirm_action_endpoint_logic() -> None:
     svc = AssistantService(db=None)  # type: ignore[arg-type]
-    admin = SimpleNamespace(role="ADMIN", email="admin@erp.local")
+    admin = SimpleNamespace(role=UserRole.ADMIN, email="admin@erp.local")
     res = svc.confirm_action(
         admin, "create_purchase_draft", "Kritik \u00fcr\u00fcnler i\u00e7in sipari\u015f tasla\u011f\u0131 olu\u015ftur"
     )
     assert res["status"] == "confirmed"
     assert res["requires_confirmation"] is False
+    assert res["data"]["confirmed_by"] == "admin@erp.local"
+    assert res["data"]["role"] == "ADMIN"
+
+
+def test_unknown_read_tool_is_programmer_error() -> None:
+    svc = AssistantService(db=object())  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError):
+        svc._execute_read_tool("drop_database", {})
+
+
+def test_validation_suite_hides_internal_error_text(monkeypatch, caplog) -> None:
+    original_ask = AssistantService.ask
+
+    def _failing_ask(self, actor, query):
+        if actor.role == UserRole.ADMIN:
+            raise RuntimeError("gizli iç ayrıntı")
+        return original_ask(self, actor, query)
+
+    monkeypatch.setattr(AssistantService, "ask", _failing_ask)
+
+    with caplog.at_level(logging.ERROR, logger="app.services.assistant_service"):
+        report = AssistantService(db=None).run_validation_suite(SimpleNamespace(email="admin@erp.local"))  # type: ignore[arg-type]
+
+    write_check = report["security_checks"][0]
+    assert write_check["passed"] is False
+    assert "gizli iç ayrıntı" not in write_check["detail"]
+    assert write_check["detail"] == "Kontrol çalıştırılırken beklenmeyen bir hata oluştu."
+    assert any("gizli iç ayrıntı" in (r.exc_text or "") for r in caplog.records)
 
 
 def test_sales_report_tool_passes_group_by_enum(monkeypatch):
@@ -303,6 +334,28 @@ def test_query_endpoint_runs_read_tool_for_warehouse(client, warehouse):
     assert res.status_code == 200
     assert res.json()["tool"] == "stock_summary"
     assert res.json()["requires_confirmation"] is False
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/assistant/query", {"query": "Genel stok özeti nedir?", "role": "admin"}),
+        ("/assistant/confirm", {"tool": "record_stock_movement", "query": "Stok girisi yap", "execute": True}),
+    ],
+)
+def test_assistant_endpoints_reject_unknown_fields(client, warehouse, path, payload):
+    res = client.post(path, json=payload, headers=auth_headers(warehouse))
+
+    assert res.status_code == 422
+    assert res.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_query_endpoint_rejects_blank_query(client, warehouse):
+    # Boşluklar silinince sorgu boş kalır.
+    res = client.post("/assistant/query", json={"query": "   "}, headers=auth_headers(warehouse))
+
+    assert res.status_code == 422
+    assert res.json()["details"][0]["field"] == "query"
 
 
 def test_query_endpoint_forbids_customer_reads(client, customer):
