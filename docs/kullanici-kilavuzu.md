@@ -36,7 +36,7 @@ Bildirim türleri:
 | Tür | Ne zaman gelir | Kime |
 |---|---|---|
 | Kritik Stok | Bir stok hareketi ürünü kritik eşiğin altına indirdiğinde. Ürün yeniden eşiğe çıkınca bildirim kendiliğinden okundu sayılır. | Yönetici, Depo Personeli |
-| Geciken Satın Alma | Beklenen teslim tarihi geçen ve hâlâ teslim beklenen satın alma siparişi için, sipariş başına bir kez | Yönetici, Depo Personeli |
+| Geciken Satın Alma | Beklenen teslim tarihi geçen ve hâlâ teslim beklenen satın alma siparişi için, sipariş başına bir kez. Bu bildirimler anında değil, zamanlanmış görev olarak çalıştırılan `python -m app.notifications` komutu (ör. her sabah) çalıştığında üretilir. | Yönetici, Depo Personeli |
 | Onay Bekleyen Öneri | Yeni bir stok önerisi üretildiğinde | Yalnızca Yönetici |
 
 Aynı durum için okunmamış bir bildirim varken yenisi gelmez.
@@ -108,7 +108,7 @@ Stokta olmayan bir ürünü bekliyorsanız ürün geldiğinde haberdar olmak iç
 2. "Stoğa gelince haber ver" butonuna basın. "Talebiniz alındı. Ürün stoğa girince size haber vereceğiz." mesajı görünür; buton "Talebiniz alındı" olur ve kaç adet için haber verileceği yazar.
 3. Vazgeçerseniz "Talebi geri al" bağlantısına tıklayın.
 
-Her ürün için tek açık talebiniz olabilir. Ürün stoğa girdiğinde "Ürünler" ve "Siparişlerim" sayfalarının üstünde "Beklediğiniz N ürün stoğa girdi" bildirimi ve ürünlerin bağlantıları görünür; bildirimi kapatınca bir daha gösterilmez. Yönetici ve depo personeli bekleyen talepleri ürün detayındaki "Bekleyen Talep" kartında görür.
+Her ürün için tek açık talebiniz olabilir. Ürün stoğa girdiğinde "Ürünler" ve "Siparişlerim" sayfalarının üstünde "Beklediğiniz N ürün stoğa girdi" bildirimi ve ürünlerin bağlantıları görünür; bildirimi kapatınca bir daha gösterilmez. Yönetici ve Depo Personeli bekleyen talepleri ürün detayındaki "Bekleyen Talep" kartında görür.
 
 ![Stoğa gelince haber ver](images/15-musteri-stoga-gelince-haber-ver.jpg)
 
@@ -153,7 +153,7 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 ### Barkodla ürün bulma
 
-"Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Ürünler SKU ile aranır; barkod etiketlerinde SKU kodu bulunmalıdır.
+"Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Arama kutusu ürün adında ya da SKU'da eşleşen ürünleri bulur; barkodla bulmak için barkod etiketlerinde SKU kodu bulunmalıdır.
 
 - **USB ya da el tipi barkod okuyucu:** sayfa açıldığında imleç arama kutusundadır. Etiketi okutun; okuyucu kodu yazıp Enter'a basar. Tek bir ürün eşleşirse "Stok İşlemi" penceresi giriş seçili olarak doğrudan açılır. Birden fazla ürün eşleşirse liste süzülür, ürünü satırdan seçin.
 - **Kamera (telefon, tablet, dizüstü):** arama kutusunun yanındaki "Barkod Tara" butonuna basın. "Kamerayla Barkod / SKU Tara" penceresinde tarayıcı kamera izni ister; izin verin ve barkodu kameraya gösterin (arka kamera tercih edilir). Kod okununca pencere kapanır, kod arama kutusuna yazılır ve tek ürün eşleşirse işlem penceresi açılır. Code 128, Code 39, EAN-13, EAN-8, UPC ve QR kodlar tanınır.
@@ -161,7 +161,9 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 Tarayıcı kamerayı desteklemiyorsa, kamera izni verilmediyse ya da tarayıcı otomatik barkod algılamayı desteklemiyorsa pencerede sarı bir uyarı görünür; bu durumda kodu elle girin ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
 
-![Barkod tarama penceresi](images/24-depo-barkod-tara.jpg)
+![Barkod tarama penceresi: tarayıcı otomatik barkod algılamayı desteklemediği için sarı uyarı ve elle giriş alanı görünüyor](images/24-depo-barkod-tara.jpg)
+
+Ekran görüntüsü, tarayıcının otomatik barkod algılamayı desteklemediği durumu gösterir: üstte sarı uyarı vardır, kod alttaki alana elle ya da okuyucuyla girilir.
 
 ### Stok hareketlerini inceleme
 
@@ -225,12 +227,12 @@ Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayf
 
 ### Siparişleri kargolama
 
-1. "Siparişler" sayfasında depo personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
+1. "Siparişler" sayfasında Depo Personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
 2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur (5–40 karakter; harf, rakam ve tire); "Kargo Firması" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
 3. Birden fazla siparişi birlikte kargolamak için "Hazırlanıyor" sekmesinde siparişleri seçip "Toplama Listesi" sayfasını açın ve "Seçilenleri Kargoya Ver" butonuna basın. Pencerede ortak "Kargo Firması" ve her sipariş için "Takip Numarası" girilebilir; numara boş bırakılan siparişler de kargolanır.
 4. Takip numarası yanlış girildiyse ya da sonradan eklenecekse "Kargolandı" durumundaki siparişin detayında "Kargo" kartındaki "Düzenle" butonunu kullanın. Düzeltmeler yöneticinin "İşlem Geçmişi" sayfasında "Kargo Bilgisi" olarak görünür.
 
-Depo personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
+Depo Personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
 ### ERP Asistanı
 
@@ -240,9 +242,9 @@ ERP Asistanı, stok bilgilerini menülerde gezinmeden Türkçe bir soruyla getir
 2. Sorunuzu kutuya yazıp "Sor" butonuna ya da Enter'a basın. Hazır sorulardan birine ("Genel stok özeti nedir?", "Kritik stoktaki ürünleri listele" vb.) tıklayarak da sorabilirsiniz.
 3. "Yanıt" kartında kısa bir özet, sayısal değerler kartlarda, liste sonuçları tabloda (sayfa başına 8 satır) gösterilir. Kartın başlığındaki etiketler hangi sorgunun çalıştığını ve sonucun durumunu gösterir.
 
-Depo personelinin sorabileceği konular: genel stok özeti (aktif ürün, kritik ürün, bugünkü hareket sayısı), kritik stoktaki ürünler ve son stok hareketleri. Talep tahmini ve satış raporu soruları yalnızca yöneticiye açıktır; depo personeli sorarsa "Bu sorgu için gerekli rol yetkiniz bulunmuyor." uyarısı görünür.
+Depo Personelinin sorabileceği konular: genel stok özeti (aktif ürün, kritik ürün, bugünkü hareket sayısı), kritik stoktaki ürünler ve son stok hareketleri. Talep tahmini ve satış raporu soruları yalnızca yöneticiye açıktır; Depo Personeli sorarsa "Bu sorgu için gerekli rol yetkiniz bulunmuyor." kırmızı hata mesajı görünür.
 
-Veri değiştirecek bir istek yazarsanız (ör. "stok girişi yap", "sipariş taslağı oluştur", "tahmin üret") asistan bunu çalıştırmaz; "Bu aksiyon onay gerektirir" uyarısı çıkar. "İşlemi Onayla" butonu isteği yalnızca onaylandı olarak kaydeder, stok ya da sipariş değişmez. Bu işlemleri ilgili sayfadan ("Stok İşlemleri", "Kritik Stok", "Satın Alma Siparişleri") yapın.
+Veri değiştirecek bir istek yazarsanız (ör. "stok girişi yap", "sipariş taslağı oluştur", "tahmin üret") asistan bunu çalıştırmaz; "Bu aksiyon onay gerektirir" uyarısı çıkar. "İşlemi Onayla" butonu yalnızca bir onay yanıtı döndürür; hiçbir işlem çalıştırılmaz ve hiçbir şey kaydedilmez, stok ya da sipariş değişmez. Bu işlemleri ilgili sayfadan ("Stok İşlemleri", "Kritik Stok", "Satın Alma Siparişleri") yapın.
 
 ![ERP Asistanı yanıtı](images/43-asistan.jpg)
 
@@ -261,7 +263,7 @@ Sol menü grupları:
 | SATIŞ | "Siparişler", "Müşteriler" |
 | YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
 
-Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin yapabildiği tüm stok işlemlerini de yapabilir.
+Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin yapabildiği tüm stok işlemlerini de yapabilir.
 
 ### Genel Bakış
 
@@ -392,9 +394,9 @@ Başarısız girişlerde "Kullanıcı" sütunu "Bilinmiyor" olur; denenen e-post
 
 ### Asistanda yöneticiye açık sorular
 
-Yönetici, ERP Asistanı'nda depo personelinin sorabildiklerine ek olarak şunları sorabilir (bkz. Depo Personeli bölümündeki "ERP Asistanı"):
+Yönetici, ERP Asistanı'nda Depo Personelinin sorabildiklerine ek olarak şunları sorabilir (bkz. Depo Personeli bölümündeki "ERP Asistanı"):
 
 - **Talep tahmini:** ör. "Hangi kategoride gelecek ay stoksuz kalabiliriz?" Önümüzdeki haftaların kategori bazlı tahmin kayıtları listelenir.
-- **Satış raporu:** ör. "Son 30 günün satış raporu nedir?" Seçilen dönemin günlük ciro, maliyet ve kâr değerleri getirilir; ayrıntılı rapor ve Excel çıktısı için "Raporlar" sayfasını kullanın.
+- **Satış raporu:** ör. "Son 30 günün satış raporu nedir?" Soruda başka bir dönem yazılsa da her zaman son 30 günün günlük ciro, maliyet ve kâr değerleri getirilir; ayrıntılı rapor ve Excel çıktısı için "Raporlar" sayfasını kullanın.
 
-"Sistem Doğrulama" butonu asistanın 30 örnek soruyu doğru sorguya yönlendirip yönlendirmediğini ve rol ile onay kurallarını sınar; sonuçta "Doğruluk Oranı", "Doğrulanan Senaryo" sayısı ve "Rol ve Onay Kontrolleri" görünür, hatalı yönlendirilen sorular tabloda listelenir.
+"Sistem Doğrulama" butonu yöneticiye yöneliktir; asistanın 30 örnek soruyu doğru sorguya yönlendirip yönlendirmediğini ve rol ile onay kurallarını sınar; sonuçta "Doğruluk Oranı", "Doğrulanan Senaryo" sayısı ve "Rol ve Onay Kontrolleri" görünür, hatalı yönlendirilen sorular tabloda listelenir.
