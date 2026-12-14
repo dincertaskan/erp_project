@@ -481,7 +481,7 @@ Yazacak kişi: ____
 | D1 | Deney 3 (SUS) yapılmadı (PBI-23) | Açık |
 | A7 | Erişim token'ı tarayıcıda `localStorage`'da tutuluyor; XSS olursa çalınabilir. Önyüz sayfasına CSP eklendi (#124); riski hafifletir, kaldırmaz | Açık, kabul edilen risk (`docs/guvenlik-kontrolu.md`, A07 notu) |
 | S1, S3 | `main` dalının güncellenmesi, `v1.0` sürümü ve dal koruma kuralları (PBI-32) | `v1.0` etiketi yok; dal koruması depo sahibinin ayarı. Ekip kontrol etmeli |
-| S2 | İlk PR'ların (#10–#55) tek hesaptan açılıp incelenmeden birleştirilmesi; PR inceleme düzeni (PBI-34) | PR şablonuna inceleme adımları eklendi (#119). Dönem sonu PR'ları (#119–#129) ekip onayı alınmadan, CI yeşil olduktan sonra birleştirildi. Ekip kontrol etmeli |
+| S2 | İlk PR'ların (#10–#55) tek hesaptan açılıp incelenmeden birleştirilmesi; PR inceleme düzeni (PBI-34) | PR şablonuna inceleme adımları eklendi (#119). Dönem sonu PR'ları (#119–#129) ekip onayı alınmadan, CI yeşil olduktan sonra birleştirildi. 14–15 Aralık'ta #132–#141 arasındaki PR'lar ekip onayı beklenmeden squash ile birleştirildi ve sonradan ekip tarafından incelendi. Ekip kontrol etmeli |
 | E2 | Gerçek commit yapan eşzamanlılık testlerinde kararsızlık riski (PBI-21) | Ekip kontrol etmeli |
 | E3 | Yeni arayüzün farklı tarayıcı, telefon ve üç rolle elle test edilmesi (PBI-22) | Ekip kontrol etmeli |
 | T5 | Önyüzde tekrarlanan bileşenler ve dağınık query key'ler (PBI-16) | Ekip kontrol etmeli |
