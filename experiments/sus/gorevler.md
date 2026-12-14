@@ -22,7 +22,7 @@ Hesap: depo personeli rolünde bir hesap.
 | D1 | YDK-0001 kodlu ürünü bulun. | Ürün listede görünür ya da stok penceresi açılır |
 | D2 | Bu ürüne tedarikçiden gelen 20 adetlik girişi kaydedin. | Stok 20 artar |
 | D3 | Kritik stokta kaç ürün olduğunu söyleyin. | Doğru sayı söylenir |
-| D4 | Hazırlanmakta olan bir siparişi kargoya verin. | Sipariş "Kargolandı" olur |
+| D4 | Hazırlanmakta olan bir siparişi kargoya verin. Takip numarası olarak TEST-12345 girin. | Sipariş "Kargolandı" olur |
 
 ## Yönetici (yaklaşık 10 dakika)
 
