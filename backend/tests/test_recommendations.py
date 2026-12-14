@@ -511,3 +511,58 @@ def test_generate_counts_each_product_under_one_skip_reason(db, make_product, ma
         "skipped_recently_rejected": 1,
     }
     assert len(_pending_of(db, fresh.id)) == 1
+
+
+FORECAST_TODAY = datetime(2026, 12, 16, 10, 0, tzinfo=clock.BUSINESS_TZ)  # Çarşamba; iş haftası 14 Aralık
+
+
+def _forecast(db, category, week: date, value: float, *, horizon=1, model="lgbm", generated_hours_ago=0) -> None:
+    db.add(
+        Forecast(
+            category_id=category.id,
+            forecast_week=week,
+            horizon=horizon,
+            model_name=model,
+            q10=value,
+            q50=value,
+            q90=value,
+            generated_at=FORECAST_TODAY - timedelta(hours=generated_hours_ago),
+        )
+    )
+
+
+@pytest.fixture
+def forecast_history(db, make_category, monkeypatch):
+    """Geçmiş hafta, aynı hafta için iki ufuk ve aynı hafta/ufuk için iki model içeren tahminler."""
+    monkeypatch.setattr(clock, "now", lambda: FORECAST_TODAY)
+    category = make_category()
+    _forecast(db, category, date(2026, 12, 7), 1000)  # geçmiş hafta: kullanılmaz
+    _forecast(db, category, date(2026, 12, 14), 10, horizon=1, generated_hours_ago=48)
+    _forecast(db, category, date(2026, 12, 14), 99, horizon=2, generated_hours_ago=1)  # büyük ufuk: kullanılmaz
+    _forecast(db, category, date(2026, 12, 21), 50, horizon=1, model="eski", generated_hours_ago=24)
+    _forecast(db, category, date(2026, 12, 21), 20, horizon=1, model="yeni", generated_hours_ago=2)
+    _forecast(db, category, date(2026, 12, 28), 7, horizon=2)
+    db.flush()
+    return category
+
+
+def test_generate_uses_one_forecast_per_upcoming_week(db, make_product, forecast_history):
+    product = make_product(forecast_history, stock=4, min_stock=10)
+
+    RecommendationService(db).generate(category_id=forecast_history.id, horizon_weeks=2)
+
+    (rec,) = _pending_of(db, product.id)
+    assert rec.forecast_week == date(2026, 12, 14)
+    # Talep 10 + 20 = 30; 30 - 4 stok + (10 - 4) eşik açığı = 32.
+    assert rec.recommended_quantity == 32
+    assert "30 adet talep" in rec.reason
+
+
+def test_forecast_band_lists_one_row_per_upcoming_week(db, forecast_history):
+    band = RecommendationService(db)._read_forecast_band(forecast_history.id)
+
+    assert [(p.forecast_week, p.q50, p.model_name) for p in band] == [
+        (date(2026, 12, 14), 10, "lgbm"),
+        (date(2026, 12, 21), 20, "yeni"),
+        (date(2026, 12, 28), 7, "lgbm"),
+    ]

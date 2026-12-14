@@ -36,6 +36,8 @@ from app.services.purchase_order_service import DraftItem, PurchaseOrderService
 GENERATE_LOCK_KEY = 46_001
 # Denetim günlüğündeki kayıt türü (audit_logs.entity_type).
 ENTITY = "recommendation"
+# Öneri listesinde gösterilen tahmin bandının hafta sayısı.
+FORECAST_BAND_WEEKS = 8
 # Reddedilen öneri bu kadar gün içinde aynı ürün için yeniden üretilmez (yönetici kararına saygı; sonra yeniden
 # değerlendirilir). Süre karar zamanından (decided_at) sayılır.
 REJECTION_COOLDOWN_DAYS = 7
@@ -67,10 +69,28 @@ class RecommendationService:
             self._bands[category_id] = self._read_forecast_band(category_id)
         return self._bands[category_id]
 
+    def _upcoming_forecasts(self, category_id: int, weeks: int) -> list[Forecast]:
+        """Kategorinin bu iş haftasından (İstanbul, Pazartesi) başlayan en fazla `weeks` haftalık tahmini, hafta başına
+        tek satır. Aynı hafta için birden çok satır varsa (farklı ufuk ya da model) en küçük ufuk, sonra en son
+        üretilen seçilir; geçmiş haftaların tahminleri kullanılmaz."""
+        current_week = clock.start_of_week(clock.now()).date()
+        return list(
+            self.db.scalars(
+                select(Forecast)
+                .where(Forecast.category_id == category_id, Forecast.forecast_week >= current_week)
+                .distinct(Forecast.forecast_week)
+                .order_by(
+                    Forecast.forecast_week.asc(),
+                    Forecast.horizon.asc(),
+                    Forecast.generated_at.desc(),
+                    Forecast.id.desc(),
+                )
+                .limit(weeks)
+            )
+        )
+
     def _read_forecast_band(self, category_id: int) -> list[ForecastBandPoint]:
-        rows = self.db.scalars(
-            select(Forecast).where(Forecast.category_id == category_id).order_by(Forecast.forecast_week.asc()).limit(8)
-        ).all()
+        rows = self._upcoming_forecasts(category_id, FORECAST_BAND_WEEKS)
         return [
             ForecastBandPoint(
                 forecast_week=r.forecast_week,
@@ -158,6 +178,13 @@ class RecommendationService:
         satırı olanlar (skipped_open_order) ve önerisi son REJECTION_COOLDOWN_DAYS (7) gün içinde reddedilenler
         (skipped_recently_rejected); skipped bunların toplamıdır. Eşzamanlı iki üretim işlem düzeyinde danışma
         kilidiyle sıraya girer; ikincisi ilkinin yazdığı bekleyen önerileri görür ve aynı ürüne ikinci öneri yazmaz.
+
+        Talep, ürünün kategorisinin bu iş haftasından başlayan horizon_weeks haftalık tahmininden (hafta başına tek
+        satır, bkz. _upcoming_forecasts) okunur; tahmin yoksa eşik kadar talep varsayılır.
+
+        Bilinen sınırlama: tahminler kategori düzeyindedir ve kategorinin tüm talebi kategorideki her ürüne ayrı
+        ayrı uygulanır (ürünlere paylaştırılmaz). Kategoride birden çok kritik ürün varsa önerilen miktarlar
+        olduğundan yüksek çıkabilir; yönetici miktarı karar verirken düzeltebilir (adjust).
         """
         q_star = _critical_quantile(holding_cost, shortage_cost)
         self.db.execute(select(func.pg_advisory_xact_lock(GENERATE_LOCK_KEY)))
@@ -183,14 +210,7 @@ class RecommendationService:
                 skipped[reason_key] += 1
                 continue
             if prod.category_id not in forecasts_by_category:
-                forecasts_by_category[prod.category_id] = list(
-                    self.db.scalars(
-                        select(Forecast)
-                        .where(Forecast.category_id == prod.category_id)
-                        .order_by(Forecast.forecast_week.asc())
-                        .limit(horizon_weeks)
-                    )
-                )
+                forecasts_by_category[prod.category_id] = self._upcoming_forecasts(prod.category_id, horizon_weeks)
             forecasts = forecasts_by_category[prod.category_id]
 
             reorder_pt = critical_threshold(prod)
