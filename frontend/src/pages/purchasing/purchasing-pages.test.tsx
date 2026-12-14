@@ -322,6 +322,23 @@ describe('PurchaseOrderDetailPage', () => {
     expect(await screen.findByText('Kısmi teslim stoğa işlendi.')).toBeInTheDocument();
   });
 
+  it('keeps the receive dialog open and shows the server message when the receipt is rejected', async () => {
+    signIn('warehouse');
+    renderDetail(purchaseOrder());
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValue(new ApiError(409, 'PURCHASE_ORDER_ALREADY_RECEIVED', 'Bu sipariş zaten teslim alındı.'));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Teslim Al' }));
+    const dialog = await screen.findByRole('dialog', { name: 'SAT-2026-000012 Teslim Al' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Teslim Al' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/purchase-orders/12/receive', {}));
+    expect(await screen.findByText('Bu sipariş zaten teslim alındı.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'SAT-2026-000012 Teslim Al' })).toBeInTheDocument();
+    expect(screen.queryByText('Sipariş teslim alındı; stok güncellendi.')).not.toBeInTheDocument();
+  });
+
   it('lets admins send a draft after confirmation', async () => {
     signIn('admin');
     renderDetail(purchaseOrder({ status: 'draft', order_date: null, expected_date: null }));
