@@ -30,6 +30,9 @@ e2e/blob-report/
 .env.*
 !.env.example
 
+# Live demo database dump (scripts/demo-hazirla.*)
+/demo/
+
 # Uploaded files
 backend/data/
 
