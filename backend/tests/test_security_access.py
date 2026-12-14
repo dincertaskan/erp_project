@@ -22,7 +22,6 @@ ANY_ROLE_ROUTES = {
     ("PATCH", "/auth/me"),
     ("POST", "/auth/me/password"),
     ("POST", "/auth/logout"),
-    ("POST", "/assistant/validate"),
 }
 STAFF_PREFIXES = (
     "/users",
@@ -81,6 +80,11 @@ def test_route_inventory_is_complete():
     # Rol kısıtı olmayan korumalı uçlar yalnızca profil uçlarıdır; yeni bir uç rol belirtmeyi unutursa test kırılır.
     assert {(m, p) for m, p, roles in PROTECTED if roles is None} == ANY_ROLE_ROUTES
     assert len(PROTECTED) > 40
+
+
+def test_assistant_validation_suite_is_admin_only():
+    roles = {(m, p): r for m, p, r in ENDPOINTS}
+    assert roles[("POST", "/assistant/validate")] == frozenset({UserRole.ADMIN})
 
 
 def test_bulk_warehouse_routes_are_open_to_staff_only():

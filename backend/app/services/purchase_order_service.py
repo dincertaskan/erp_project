@@ -244,13 +244,16 @@ class PurchaseOrderService:
         self.db.commit()
         return self.detail(order.id)
 
-    def create_drafts(self, actor: User, items: list[DraftItem], note: str | None = None) -> DraftsResult:
+    def create_drafts(
+        self, actor: User, items: list[DraftItem], note: str | None = None, *, commit: bool = True
+    ) -> DraftsResult:
         """(ürün, miktar) listesinden, ürünlerin varsayılan tedarikçisine göre gruplanmış taslak siparişler.
 
         Öneri ekranı (PBI-46) onaylanan önerileri buraya verir; kritik stok sayfası da aynı uçtan taslak üretir.
         Aynı ürün birden çok kez verilirse miktarlar toplanır. Varsayılan tedarikçisi olmayan, tedarikçisi pasif
         olan ya da kendisi pasif olan ürünler taslağa eklenmez, skipped içinde döner. Hiç taslak oluşmazsa 400.
-        Birim maliyet ürünün maliyet fiyatıdır.
+        Birim maliyet ürünün maliyet fiyatıdır. commit=False ise taslaklar yalnızca flush edilir; çağıran kendi
+        değişiklikleriyle (öneri kararı ve denetim kaydı gibi) tek işlemde commit eder.
         """
         quantities: dict[int, int] = {}
         for item in items:
@@ -287,7 +290,8 @@ class PurchaseOrderService:
                 )
             self._store_new(actor, order)
             created.append(order)
-        self.db.commit()
+        if commit:
+            self.db.commit()
         return DraftsResult(orders=[self.detail(order.id) for order in created], skipped=skipped_refs)
 
     def _lock(self, order_id: int) -> PurchaseOrder:
