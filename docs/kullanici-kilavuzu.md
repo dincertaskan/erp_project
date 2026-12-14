@@ -2,19 +2,57 @@
 
 Bu kılavuz Akıllı ERP'nin üç rolü için ekranları ve sık yapılan işlemleri adım adım anlatır: Müşteri, Depo Personeli ve Yönetici. Metindeki tırnak içindeki adlar arayüzdeki buton, menü ve alan adlarıdır.
 
-Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır; tutar ve adetler ortama göre farklı olabilir.
+Ekran görüntüleri `scripts/ekran-goruntuleri.mjs` betiğiyle, `python -m app.seed --with-orders` ve tarihleri bugüne kaydırılmış Olist verisiyle (`python -m app.olist --shift-to-today`) kurulmuş bir demo ortamında alınmıştır. Satın alma, stok sayımı, stok önerisi ve bildirim ekranları için bu veriye örnek tedarikçi, satın alma siparişi ve sayım eklenmiş; talep tahminleri (`python -m app.forecasts`), birlikte alınan ürün kuralları (`python -m app.associations`) ve geciken satın alma bildirimleri (`python -m app.notifications`) üretilmiştir. Tutar ve adetler ortama göre farklı olabilir.
 
 Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın.
+
+## İçindekiler
+
+- [Ortak işlemler](#ortak-işlemler): [Ekran düzeni](#ekran-düzeni), [Bildirimler](#bildirimler), [Görünüm: açık ve koyu tema](#görünüm-açık-ve-koyu-tema), [Giriş ve çıkış](#giriş-ve-çıkış), [Profil ve şifre](#profil-ve-şifre)
+- [Müşteri](#müşteri): [Kayıt olma](#kayıt-olma), [Ürün bulma](#ürün-bulma), [Stoğa gelince haber alma](#stoğa-gelince-haber-alma), [Sipariş verme](#sipariş-verme), [Siparişleri izleme ve iptal](#siparişleri-izleme-ve-iptal)
+- [Depo Personeli](#depo-personeli): [Stok girişi ve çıkışı](#stok-girişi-ve-çıkışı), [Barkodla ürün bulma](#barkodla-ürün-bulma), [Stok hareketlerini inceleme](#stok-hareketlerini-inceleme), [Kritik stok](#kritik-stok), [Stok sayımı](#stok-sayımı), [Satın alma siparişini teslim alma](#satın-alma-siparişini-teslim-alma), [Siparişleri kargolama](#siparişleri-kargolama), [ERP Asistanı](#erp-asistanı)
+- [Yönetici](#yönetici): [Genel Bakış](#genel-bakış), [Ürün ve kategori yönetimi](#ürün-ve-kategori-yönetimi), [Tedarikçiler ve satın alma](#tedarikçiler-ve-satın-alma), [Stok önerileri](#stok-önerileri), [Sipariş onaylama](#sipariş-onaylama), [Yetersiz stoğu çözme](#yetersiz-stoğu-çözme), [Müşteri adına sipariş](#müşteri-adına-sipariş), [Müşteriler](#müşteriler), [Raporlar ve Excel'e aktarma](#raporlar-ve-excele-aktarma), [Kullanıcı rolü atama](#kullanıcı-rolü-atama), [İşlem geçmişi](#i̇şlem-geçmişi), [Asistanda yöneticiye açık sorular](#asistanda-yöneticiye-açık-sorular)
 
 ## Ortak işlemler
 
 ### Ekran düzeni
 
 - **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIN ALMA", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
-- **Bildirim zili (Yönetici ve Depo Personeli):** kullanıcı düğmesinin solundadır; okunmamış bildirim sayısı rozette görünür ve dakikada bir yenilenir. Zile tıklayınca son 10 bildirim açılır (okunmamışlar vurgulu). Bir bildirime tıklayınca okundu sayılır ve ilgili sayfa (ürün, satın alma siparişi) açılır; "Tümünü okundu işaretle" hepsini kapatır. Bildirimler: bir stok hareketi ürünü kritik eşiğin altına indirdiğinde "Kritik stok" (ürün yeniden eşiğe çıkınca kendiliğinden okundu sayılır), beklenen teslim tarihi geçen satın alma siparişleri için "Geciken satın alma" (sipariş başına bir kez) ve onay bekleyen stok önerileri için "Onay bekleyen öneri" (yalnızca yönetici). Aynı durum için okunmamış bildirim varken yenisi gelmez.
+- **Bildirim zili (Yönetici ve Depo Personeli):** kullanıcı düğmesinin solundadır; ayrıntılar için "Bildirimler" bölümüne bakın.
 - **Dar ekranda (telefon, tablet):** sol menü gizlenir. Sol üstteki "Menüyü aç" düğmesi (üç çizgi simgesi) aynı menüyü soldan açılan bir panelde gösterir; bir sayfa seçilince panel kapanır.
 - **Mağaza (Müşteri):** sol menü yoktur. Üst çubukta "Ürünler" ve "Siparişlerim" bağlantıları, sepet simgesi ve kullanıcı düğmesi bulunur.
-- **Kullanıcı düğmesi:** sağ üstte adınızın baş harflerini gösteren yuvarlak simge, adınız ve rolünüzdür (dar ekranda yalnızca baş harfler görünür). Tıklayınca "Profilim", "Şifre Değiştir" ve "Çıkış Yap" seçenekleri açılır.
+- **Kullanıcı düğmesi:** sağ üstte adınızın baş harflerini gösteren yuvarlak simge, adınız ve rolünüzdür (dar ekranda yalnızca baş harfler görünür). Tıklayınca "Profilim", "Şifre Değiştir", "Görünüm" ve "Çıkış Yap" seçenekleri açılır.
+
+### Bildirimler
+
+Yönetici ve Depo Personeli, yönetim panelinin sağ üstündeki zil simgesiyle bildirimleri görür.
+
+1. Okunmamış bildirim sayısı zilin üzerindeki rozette görünür ve dakikada bir yenilenir.
+2. Zile tıklayınca "Bildirimler" penceresinde son 10 bildirim açılır; okunmamışlar vurgulu gösterilir. Her bildirimde başlık, açıklama, tür ve ne kadar önce oluştuğu yazar.
+3. Bir bildirime tıklayınca bildirim okundu sayılır ve ilgili sayfa (ürün, satın alma siparişi ya da stok önerileri) açılır. "Tümünü okundu işaretle" hepsini okundu yapar.
+
+Bildirim türleri:
+
+| Tür | Ne zaman gelir | Kime |
+|---|---|---|
+| Kritik Stok | Bir stok hareketi ürünü kritik eşiğin altına indirdiğinde. Ürün yeniden eşiğe çıkınca bildirim kendiliğinden okundu sayılır. | Yönetici, Depo Personeli |
+| Geciken Satın Alma | Beklenen teslim tarihi geçen ve hâlâ teslim beklenen satın alma siparişi için, sipariş başına bir kez | Yönetici, Depo Personeli |
+| Onay Bekleyen Öneri | Yeni bir stok önerisi üretildiğinde | Yalnızca Yönetici |
+
+Aynı durum için okunmamış bir bildirim varken yenisi gelmez.
+
+![Bildirimler penceresi](images/29-depo-bildirimler.jpg)
+
+### Görünüm: açık ve koyu tema
+
+Uygulamayı açık ya da koyu renklerle kullanabilirsiniz; tercih her rol için aynı şekilde çalışır.
+
+1. Sağ üstteki kullanıcı düğmesine tıklayın ve "Görünüm" seçeneğinin üzerine gelin.
+2. "Açık", "Koyu" ya da "Sistem" seçin. Seçili olan ✓ işaretiyle gösterilir.
+
+"Sistem" (varsayılan) cihazınızın açık/koyu ayarını izler; cihaz ayarı değişince uygulama da kendiliğinden değişir. Tercih bu tarayıcıda saklanır, başka cihazda yeniden seçilmesi gerekir.
+
+![Koyu temada Genel Bakış](images/46-koyu-tema.jpg)
 
 ### Giriş ve çıkış
 
@@ -62,6 +100,18 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 
 ![Ürün detayı](images/11-musteri-urun-detayi.jpg)
 
+### Stoğa gelince haber alma
+
+Stokta olmayan bir ürünü bekliyorsanız ürün geldiğinde haberdar olmak için talep bırakın.
+
+1. Stokta olmayan ürünün detay sayfasında isterseniz "Adet" kutusuna kaç adet istediğinizi yazın (boş bırakılırsa 1 adet).
+2. "Stoğa gelince haber ver" butonuna basın. "Talebiniz alındı. Ürün stoğa girince size haber vereceğiz." mesajı görünür; buton "Talebiniz alındı" olur ve kaç adet için haber verileceği yazar.
+3. Vazgeçerseniz "Talebi geri al" bağlantısına tıklayın.
+
+Her ürün için tek açık talebiniz olabilir. Ürün stoğa girdiğinde "Ürünler" ve "Siparişlerim" sayfalarının üstünde "Beklediğiniz N ürün stoğa girdi" bildirimi ve ürünlerin bağlantıları görünür; bildirimi kapatınca bir daha gösterilmez. Yönetici ve depo personeli bekleyen talepleri ürün detayındaki "Bekleyen Talep" kartında görür.
+
+![Stoğa gelince haber ver](images/15-musteri-stoga-gelince-haber-ver.jpg)
+
 ### Sipariş verme
 
 1. Ürün kartında ya da ürün detayında "Sepete Ekle" butonuna basın. Detay sayfasında "Adet" seçilebilir; "Sepete Git" ile sepete geçilir.
@@ -85,7 +135,7 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ## Depo Personeli
 
-Sol menü grupları: "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı"), "SATIN ALMA" ("Satın Alma Siparişleri", "Tedarikçiler") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
+Sol menü grupları: "GENEL" ("ERP Asistanı"), "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı"), "SATIN ALMA" ("Satın Alma Siparişleri", "Tedarikçiler") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
 
 ### Stok girişi ve çıkışı
 
@@ -100,6 +150,18 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 ![Stok işlemleri](images/20-depo-stok-islemleri.jpg)
 
 ![Stok işlemi penceresi](images/21-depo-stok-giris-cikis.jpg)
+
+### Barkodla ürün bulma
+
+"Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Ürünler SKU ile aranır; barkod etiketlerinde SKU kodu bulunmalıdır.
+
+- **USB ya da el tipi barkod okuyucu:** sayfa açıldığında imleç arama kutusundadır. Etiketi okutun; okuyucu kodu yazıp Enter'a basar. Tek bir ürün eşleşirse "Stok İşlemi" penceresi giriş seçili olarak doğrudan açılır. Birden fazla ürün eşleşirse liste süzülür, ürünü satırdan seçin.
+- **Kamera (telefon, tablet, dizüstü):** arama kutusunun yanındaki "Barkod Tara" butonuna basın. "Kamerayla Barkod / SKU Tara" penceresinde tarayıcı kamera izni ister; izin verin ve barkodu kameraya gösterin (arka kamera tercih edilir). Kod okununca pencere kapanır, kod arama kutusuna yazılır ve tek ürün eşleşirse işlem penceresi açılır. Code 128, Code 39, EAN-13, EAN-8, UPC ve QR kodlar tanınır.
+- **Elle giriş:** aynı penceredeki "Barkod / SKU Kodu (manuel veya okuyucu ile)" alanına kodu yazıp "Bul" butonuna ya da Enter'a basın.
+
+Tarayıcı kamerayı desteklemiyorsa, kamera izni verilmediyse ya da tarayıcı otomatik barkod algılamayı desteklemiyorsa pencerede sarı bir uyarı görünür; bu durumda kodu elle girin ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
+
+![Barkod tarama penceresi](images/24-depo-barkod-tara.jpg)
 
 ### Stok hareketlerini inceleme
 
@@ -141,6 +203,12 @@ Bir üründe sayılan miktar hazırlanan siparişlerin ihtiyacından azsa sayım
 
 Sayım açıkken stok değişmez. Tamamlanan sayım değiştirilemez; vazgeçerseniz "Sayımı İptal Et" ile sayımı stoğa dokunmadan kapatın. Sayımdan doğan hareketler "Stok Hareketleri" sayfasında "Sayım Fazlası" ya da "Sayım Eksiği" türüyle görünür.
 
+"Stok Sayımı" sayfasındaki listede her sayımın durumu ("Açık", "Tamamlandı", "İptal"), notu, ürün sayısı, farklı ürün sayısı, başlatan kişi ve tarihleri görünür; "Durum" ile süzülebilir.
+
+![Stok sayımı listesi](images/25-depo-stok-sayimi.jpg)
+
+![Açık sayım](images/26-depo-stok-sayimi-detayi.jpg)
+
 ### Satın alma siparişini teslim alma
 
 Tedarikçiden gelen ürünleri stok girişi yerine satın alma siparişi üzerinden alın; böylece hangi siparişle geldiği kayıtlı kalır.
@@ -151,6 +219,10 @@ Tedarikçiden gelen ürünleri stok girişi yerine satın alma siparişi üzerin
 
 Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayfasında tedarikçilerin iletişim bilgilerini görebilirsiniz.
 
+![Satın alma siparişleri](images/27-depo-satin-alma-siparisleri.jpg)
+
+![Teslim alma penceresi](images/28-depo-satin-alma-teslim-al.jpg)
+
 ### Siparişleri kargolama
 
 1. "Siparişler" sayfasında depo personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
@@ -160,15 +232,31 @@ Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayf
 
 Depo personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
+### ERP Asistanı
+
+ERP Asistanı, stok bilgilerini menülerde gezinmeden Türkçe bir soruyla getirir. Asistan yalnızca bilgi okur; veriyi kendisi değiştirmez.
+
+1. "GENEL" grubundan "ERP Asistanı" sayfasını açın. Sayfa sol menü olmadan tam ekran açılır; panele dönmek için tarayıcının geri düğmesini kullanın.
+2. Sorunuzu kutuya yazıp "Sor" butonuna ya da Enter'a basın. Hazır sorulardan birine ("Genel stok özeti nedir?", "Kritik stoktaki ürünleri listele" vb.) tıklayarak da sorabilirsiniz.
+3. "Yanıt" kartında kısa bir özet, sayısal değerler kartlarda, liste sonuçları tabloda (sayfa başına 8 satır) gösterilir. Kartın başlığındaki etiketler hangi sorgunun çalıştığını ve sonucun durumunu gösterir.
+
+Depo personelinin sorabileceği konular: genel stok özeti (aktif ürün, kritik ürün, bugünkü hareket sayısı), kritik stoktaki ürünler ve son stok hareketleri. Talep tahmini ve satış raporu soruları yalnızca yöneticiye açıktır; depo personeli sorarsa "Bu sorgu için gerekli rol yetkiniz bulunmuyor." uyarısı görünür.
+
+Veri değiştirecek bir istek yazarsanız (ör. "stok girişi yap", "sipariş taslağı oluştur", "tahmin üret") asistan bunu çalıştırmaz; "Bu aksiyon onay gerektirir" uyarısı çıkar. "İşlemi Onayla" butonu isteği yalnızca onaylandı olarak kaydeder, stok ya da sipariş değişmez. Bu işlemleri ilgili sayfadan ("Stok İşlemleri", "Kritik Stok", "Satın Alma Siparişleri") yapın.
+
+![ERP Asistanı yanıtı](images/43-asistan.jpg)
+
+![Onay gerektiren istek](images/48-asistan-onay.jpg)
+
 ## Yönetici
 
 Sol menü grupları:
 
 | Grup | Sayfalar |
 |---|---|
-| GENEL | "Genel Bakış", "Raporlar" |
+| GENEL | "Genel Bakış", "ERP Asistanı", "Raporlar" |
 | KATALOG | "Ürünler", "Kategoriler" |
-| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı" |
+| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Önerileri", "Stok Sayımı" |
 | SATIN ALMA | "Satın Alma Siparişleri", "Tedarikçiler" |
 | SATIŞ | "Siparişler", "Müşteriler" |
 | YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
@@ -202,6 +290,29 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, depo personelinin
 3. "Satın Alma Siparişleri" sayfasında "Yeni Satın Alma" ile tedarikçi, ürünler, miktar ve isteğe bağlı birim maliyet girerek taslak oluşturun (birim maliyet boşsa ürünün maliyeti kullanılır). Kritik stok sayfasından da taslak oluşturabilirsiniz.
 4. Taslağı "Düzenle" ile değiştirebilir, "Siparişi Gönder" ile tedarikçiye verilmiş sayabilirsiniz; gönderilen sipariş düzenlenemez. Gelmeyecek siparişi "İptal Et" ile kapatın; teslim alınmış miktarlar stokta kalır.
 5. Sipariş detayında ürünler, teslim alınan ve kalan miktarlar ile "Durum Geçmişi" (kim, ne zaman) görünür. Tedarikçi ve satın alma işlemleri "İşlem Geçmişi" sayfasına da yazılır.
+
+"Tedarikçiler" listesinde "Ürün" sütunu, tedarikçiyi varsayılan tedarikçi olarak kullanan ürün sayısıdır. "Satın Alma Siparişleri" listesi "Sipariş Kodu" ve "Durum" ile, "Daha fazla" altındaki "Geciken" seçeneğiyle süzülür.
+
+![Tedarikçiler](images/44-yonetici-tedarikciler.jpg)
+
+![Kısmen teslim alınmış satın alma siparişi](images/47-yonetici-satin-alma-detayi.jpg)
+
+### Stok önerileri
+
+"STOK" grubundaki "Stok Önerileri" sayfası (yalnızca yönetici), talep tahminlerine göre hangi üründen ne kadar sipariş verilmesi gerektiğini önerir; yönetici her öneriyi onaylar, düzeltir ya da reddeder.
+
+1. "Öneri Üret" butonuna basın. Her aktif ürün için "Beklemede" durumunda bir öneri oluşur ve yöneticilere "Onay Bekleyen Öneri" bildirimi gider. Her basışta yeni öneriler eklenir; listeyi büyütmemek için önce bekleyenleri sonuçlandırın.
+2. Tabloda her satırda "Ürün" (SKU ve kategoriyle), "Önerilen Miktar", "Gerekçe" ve "Durum" görünür. Gerekçe hesabı özetler, ör. "2 haftalık tahminde 21 adet talep ve 10 gün tedarik süresiyle 24 adet sipariş önerildi."
+3. Bir satıra tıklayınca üstteki "Tahmin Bandı" kartı o ürünün kategorisine ait haftalık tahmini gösterir: her hafta için düşük / **orta** / yüksek tahmin, sütunlar ve hafta başlangıç tarihiyle.
+4. "Karar" sütununda:
+   - "Onayla": önerilen miktarla satın alma taslağı oluşturulur.
+   - Miktar kutusunu değiştirip "Düzelt": girdiğiniz miktarla taslak oluşturulur; durum "Düzeltildi" olur.
+   - "Reddet": taslak oluşturulmaz; durum "Reddedildi" olur.
+5. Karardan sonra "Karar kaydedildi (Taslak: 1, Atlanan: 0)" gibi bir mesaj görünür. Taslak, ürünün varsayılan tedarikçisine açılır ve "Satın Alma Siparişleri" sayfasında "Taslak" durumunda listelenir; gönderilmeden önce düzenlenebilir. Varsayılan tedarikçisi olmayan ürün için taslak açılmaz ve "Atlanan" sayısına eklenir.
+
+Önerilen miktar şöyle hesaplanır: ürünün kategorisi için önümüzdeki 2 haftanın talep tahmini toplanır (stoksuz kalma riskini azaltmak için yüksek tahmin kullanılır), bundan mevcut stok çıkarılır ve stok kritik eşiğin altındaysa eksik kalan miktar eklenir; sonuç en az 1'dir. Kategori için tahmin yoksa talep olarak ürünün kritik eşiği ya da minimum stoğu (en az 5) alınır.
+
+Üstteki durum listesiyle ("Tümü", "Beklemede", "Onaylandı", "Düzeltildi", "Reddedildi") liste süzülür. "Kabul Oranı" kartı karar verilen öneriler içinde onaylanan ve düzeltilenlerin yüzdesidir; "Kabul Edilen" ve "Reddedilen" kartları sayıları gösterir.
 
 ### Sipariş onaylama
 
@@ -278,3 +389,12 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 3. "Değişiklik" sütunu eski ve yeni değeri gösterir, ör. "Rol: Müşteri → Depo Personeli". "Kayıt" sütunundaki müşteri, ürün ve sipariş bağlantıları ilgili sayfayı açar.
 
 Başarısız girişlerde "Kullanıcı" sütunu "Bilinmiyor" olur; denenen e-posta "Kayıt", istemci adresi "IP" sütununda görünür. Bu sayfayı yalnızca yönetici görür.
+
+### Asistanda yöneticiye açık sorular
+
+Yönetici, ERP Asistanı'nda depo personelinin sorabildiklerine ek olarak şunları sorabilir (bkz. Depo Personeli bölümündeki "ERP Asistanı"):
+
+- **Talep tahmini:** ör. "Hangi kategoride gelecek ay stoksuz kalabiliriz?" Önümüzdeki haftaların kategori bazlı tahmin kayıtları listelenir.
+- **Satış raporu:** ör. "Son 30 günün satış raporu nedir?" Seçilen dönemin günlük ciro, maliyet ve kâr değerleri getirilir; ayrıntılı rapor ve Excel çıktısı için "Raporlar" sayfasını kullanın.
+
+"Sistem Doğrulama" butonu asistanın 30 örnek soruyu doğru sorguya yönlendirip yönlendirmediğini ve rol ile onay kurallarını sınar; sonuçta "Doğruluk Oranı", "Doğrulanan Senaryo" sayısı ve "Rol ve Onay Kontrolleri" görünür, hatalı yönlendirilen sorular tabloda listelenir.
