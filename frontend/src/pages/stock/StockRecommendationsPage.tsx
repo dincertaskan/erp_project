@@ -265,6 +265,7 @@ export function StockRecommendationsPage() {
           loading={loading}
           columns={cols}
           dataSource={items}
+          locale={{ emptyText: 'Öneri yok. Yeni öneri için "Öneri Üret" düğmesini kullanın.' }}
           pagination={{ pageSize: 20, showSizeChanger: false }}
           onRow={(rec) => ({ onClick: () => setSelectedId(rec.id) })}
         />
