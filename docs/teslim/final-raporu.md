@@ -415,13 +415,13 @@ Sayılar 14.12.2026'da `dev` dalının `2fe2959` commit'inde alınmıştır.
 | Test grubu | Araç | Sayı | Nasıl sayıldı |
 |---|---|---:|---|
 | Arka uç birim, API ve senaryo testleri | pytest | 814 | `pytest --collect-only -q` (backend) |
-| Önyüz bileşen ve sayfa testleri | Vitest | 413 (70 dosya) | `npx vitest list` (frontend) |
+| Önyüz bileşen ve sayfa testleri | Vitest | 555 (70 dosya) | `npx vitest run --coverage` (frontend, 14.12.2026) |
 | Uçtan uca testler (gerçek tarayıcı, üç rol) | Playwright | 3 senaryo | `e2e/tests/order-flow.spec.ts` |
 
 | Kapsam | Eşik (CI) | Güncel değer |
 |---|---|---|
-| Arka uç satır kapsamı | %93 (`.github/workflows/ci.yml`, `--cov-fail-under=93`) | ____ (güncel sayı CI çıktısından) |
-| Önyüz kapsamı | satır %70, ifade %70, dal %63, fonksiyon %57 (`frontend/vite.config.ts`) | ____ (güncel sayı CI çıktısından) |
+| Arka uç satır kapsamı | %93 (`.github/workflows/ci.yml`, `--cov-fail-under=93`) | %96,8 (`pytest --cov=app`, `dev` `2fe2959`, 14.12.2026; teslimden önce yeniden ölçülmeli) |
+| Önyüz kapsamı | satır %70, ifade %70, dal %63, fonksiyon %57 (`frontend/vite.config.ts`) | satır %85,6, ifade %84,3 (`npx vitest run --coverage`, `dev` `2fe2959`, 14.12.2026; teslimden önce yeniden ölçülmeli) |
 
 - `backend/tests/test_scenarios.py` bir kullanıcının işini baştan sona HTTP çağrılarıyla yürüten API düzeyinde senaryo testleridir (README).
 - Uçtan uca testler sipariş akışını üç rolle sınar: müşteri kayıt olup sipariş verir; yönetici stoktan fazla adetli siparişi onaylayamaz, depo stok girişi yapar, yönetici onaylar; depo siparişi takip numarasıyla kargoya verir, müşteri numarayı ve tahmini teslimi görür (kaynak: `e2e/README.md`).
@@ -560,7 +560,7 @@ Yazacak kişi: ____
 | 3 – Performans | Karşılandı: ölçülen en uzun indeksli HTTP p50 202,5 ms (ürün bazında rapor); Locust 100 kullanıcıda p95 100 ms | `experiments/results/README.md`, Deney 2 tekrarı ve Genel yük testi |
 | 4 – Güvenlik | Karşılandı: uç nokta envanteri testi ve OWASP Top 10 kontrolü; kalan riskler 8.2'de | `docs/guvenlik-kontrolu.md` |
 | 5 – Kullanılabilirlik | ____ (Deney 3 sonuçlarına bağlı) | `experiments/results/sus.csv` |
-| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 814 arka uç, 413 önyüz testi, 3 uçtan uca senaryo; Docker Compose kurulumu | 7.1; README |
+| 6 – Kalite ve teslim edilebilirlik | Karşılandı: 814 arka uç, 555 önyüz testi, 3 uçtan uca senaryo; Docker Compose kurulumu | 7.1; README |
 | 7 – Bitirme projesine hazırlık | Karşılandı: Olist aktarımı (98.666 sipariş), haftalık kategori serisi | `experiments/results/README.md`, Deney 2; `experiments/forecast/README.md` |
 
 ### 9.2 Sonuç
