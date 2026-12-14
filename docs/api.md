@@ -267,6 +267,10 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | GET | `/catalog/products` | Müşteri | Katalog (sayfalı; `search`, `category_id`, `min_price`, `max_price`, `in_stock`, `sort`); maliyet dönmez | |
 | GET | `/catalog/products/{product_id}` | Müşteri | Ürün detayı | `PRODUCT_UNAVAILABLE` (404) |
 | GET | `/catalog/products/{product_id}/also-bought` | Müşteri | "Bunu alanlar bunları da aldı": en fazla `limit` (1–12, varsayılan 4) görünür ve stokta ürün; her biri `reason` ile (`birlikte_alinan`: ürün düzeyi birliktelik kuralı, `kategori`: birlikte alınan kategori ya da aynı kategori). Sıra: kurallar (confidence, lift) → birlikte alınan kategorilerin en çok satanları → aynı kategori | `PRODUCT_UNAVAILABLE` (404) |
+| POST | `/catalog/products/{product_id}/demand` | Müşteri | "Stoğa gelince haber ver" talebi açar (gövde isteğe bağlı: `quantity`, 1–10.000, varsayılan 1); yalnızca stokta olmayan ürün için. Açık talep varsa yenisi açılmaz, miktarı güncellenir. Talep, ürünün stoğunu artıran ilk harekette bildirilmiş sayılır | `PRODUCT_IN_STOCK` (409), `PRODUCT_UNAVAILABLE` (404), `NO_CUSTOMER_PROFILE` (403) |
+| DELETE | `/catalog/products/{product_id}/demand` | Müşteri | Ürün için açık talebi geri çeker (204); açık talep yoksa da başarılı döner | `NO_CUSTOMER_PROFILE` (403) |
+| GET | `/me/demand-requests` | Müşteri | Kendi açık talepleri ve kapatılmamış stok bildirimleri; `notified_at` dolu olanlar stoğa girmiştir | `NO_CUSTOMER_PROFILE` (403) |
+| POST | `/me/demand-requests/seen` | Müşteri | Stoğa giren ürün bildirimlerini kapatır (204); kapatılanlar bir daha listelenmez | `NO_CUSTOMER_PROFILE` (403) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
 | GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |
