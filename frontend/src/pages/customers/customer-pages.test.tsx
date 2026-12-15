@@ -73,7 +73,14 @@ describe('CustomersPage', () => {
   });
 
   it('shows the ⋯ menu on imported customers too, with editing disabled', async () => {
-    const olist = { ...can, id: 9, full_name: 'Müşteri 00001', email: 'olist-00001@example.com', source: 'olist' as const, has_account: false };
+    const olist = {
+      ...can,
+      id: 9,
+      full_name: 'Müşteri 00001',
+      email: 'olist-00001@example.com',
+      source: 'olist' as const,
+      has_account: false,
+    };
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/customers/cities') return { data: ['İstanbul'] };
       return { data: { items: [can, olist], total: 2, page: 1, page_size: 20 } };

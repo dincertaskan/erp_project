@@ -124,7 +124,11 @@ export function ProductsPage() {
       render: (_, row) => (
         <div className="product-name-cell">
           <Link to={`/products/${row.id}`}>{row.name}</Link>
-          <Typography.Text type="secondary" className="product-name-cell__sku" copyable={{ text: row.sku, tooltips: ['SKU kopyala', 'Kopyalandı'] }}>
+          <Typography.Text
+            type="secondary"
+            className="product-name-cell__sku"
+            copyable={{ text: row.sku, tooltips: ['SKU kopyala', 'Kopyalandı'] }}
+          >
             {row.sku}
           </Typography.Text>
         </div>
