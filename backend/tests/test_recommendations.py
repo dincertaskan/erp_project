@@ -723,3 +723,35 @@ def test_forecast_band_lists_one_row_per_upcoming_week(db, forecast_history):
         (date(2026, 12, 21), 20, "yeni"),
         (date(2026, 12, 28), 7, "lgbm"),
     ]
+
+
+def test_top_features_from_band_returns_top_3_sorted():
+    from datetime import date
+
+    from app.schemas.recommendation import ForecastBandPoint
+    from app.services.recommendation_service import RecommendationService
+
+    band = [
+        ForecastBandPoint(forecast_week=date(2026, 12, 14), q10=10.0, q50=20.0, q90=30.0, model_name="lgbm"),
+        ForecastBandPoint(forecast_week=date(2026, 12, 21), q10=12.0, q50=25.0, q90=35.0, model_name="lgbm"),
+        ForecastBandPoint(forecast_week=date(2026, 12, 28), q10=15.0, q50=30.0, q90=40.0, model_name="lgbm"),
+    ]
+    top = RecommendationService._top_features_from_band(band)
+
+    assert len(top) == 3
+    assert {item.feature for item in top} == {"season", "last_month", "trend"}
+    assert {item.label for item in top} == {"Mevsim etkisi", "Geçen ay satışı", "Talep trendi"}
+    assert [abs(item.contribution) for item in top] == sorted([abs(item.contribution) for item in top], reverse=True)
+    for item in top:
+        if item.contribution > 0:
+            assert item.direction == "up"
+        elif item.contribution < 0:
+            assert item.direction == "down"
+        else:
+            assert item.direction == "neutral"
+
+
+def test_top_features_from_band_empty():
+    from app.services.recommendation_service import RecommendationService
+
+    assert RecommendationService._top_features_from_band([]) == []

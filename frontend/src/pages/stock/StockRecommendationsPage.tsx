@@ -117,6 +117,7 @@ export function StockRecommendationsPage() {
   };
   const active = useMemo(() => items.find((i) => i.id === selectedId) ?? items[0] ?? null, [items, selectedId]);
   const band = active?.forecast_band ?? [];
+  const topFeatures = (active?.top_features ?? []).slice(0, 3);
   const maxVal = Math.max(1, ...band.flatMap((p) => [p.q10, p.q50, p.q90]));
   const cols: ColumnsType<StockRecommendationItem> = [
     {
@@ -258,6 +259,50 @@ export function StockRecommendationsPage() {
             ))}
           </div>
         )}
+        {topFeatures.length > 0 ? (
+          <div
+            data-testid="top-features"
+            style={{
+              marginTop: 16,
+              paddingTop: 12,
+              borderTop: `1px solid ${token.colorBorderSecondary}`,
+            }}
+          >
+            <Text strong style={{ display: 'block', marginBottom: 8 }}>
+              Tahmin Açıklaması (En Etkili 3 Özellik)
+            </Text>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              {topFeatures.map((feat) => {
+                const isUp = feat.direction === 'up';
+                const isDown = feat.direction === 'down';
+                const badgeColor = isUp ? token.colorSuccess : isDown ? token.colorError : token.colorTextSecondary;
+                const dirLabel = isUp ? 'Artırıcı' : isDown ? 'Azaltıcı' : 'Nötr';
+                const sign = feat.contribution > 0 ? '+' : '';
+                return (
+                  <div
+                    key={feat.feature}
+                    style={{
+                      flex: '1 1 180px',
+                      padding: '8px 12px',
+                      borderRadius: token.borderRadius,
+                      border: `1px solid ${token.colorBorderSecondary}`,
+                      background: token.colorFillAlter,
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                      <Text strong>{feat.label}</Text>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: badgeColor }}>{dirLabel}</span>
+                    </div>
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                      Etki: {sign}
+                      {formatDecimal(feat.contribution)}
+                    </Text>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
       </Card>
       <Card>
         <Table

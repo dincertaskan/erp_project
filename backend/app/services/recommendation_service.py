@@ -1,5 +1,5 @@
 import math
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -19,11 +19,13 @@ from app.models import (
     StockRecommendation,
     User,
 )
+from app.repositories.forecast_repository import ForecastRepository
 from app.repositories.stock_repository import critical_threshold as stock_critical_threshold
 from app.schemas.catalog import critical_threshold
 from app.schemas.recommendation import (
     AcceptanceMetricsOut,
     ForecastBandPoint,
+    ForecastFeatureContribution,
     RecommendationDecisionRequest,
     RecommendationDecisionResponse,
     RecommendationGenerateResponse,
@@ -62,6 +64,7 @@ class RecommendationService:
         self.db = db
         # Aynı kategorideki öneriler aynı tahmin bandını gösterir; liste her kategori için bir kez okur.
         self._bands: dict[int, list[ForecastBandPoint]] = {}
+        self._weekly_history: dict[tuple[date, int], list[float]] | None = None
 
     def _forecast_band_for_category(self, category_id: int | None) -> list[ForecastBandPoint]:
         if category_id is None:
@@ -75,20 +78,29 @@ class RecommendationService:
         tek satır. Aynı hafta için birden çok satır varsa (farklı ufuk ya da model) en küçük ufuk, sonra en son
         üretilen seçilir; geçmiş haftaların tahminleri kullanılmaz."""
         current_week = clock.start_of_week(clock.now()).date()
-        return list(
-            self.db.scalars(
-                select(Forecast)
-                .where(Forecast.category_id == category_id, Forecast.forecast_week >= current_week)
-                .ext(distinct_on(Forecast.forecast_week))
-                .order_by(
-                    Forecast.forecast_week.asc(),
-                    Forecast.horizon.asc(),
-                    Forecast.generated_at.desc(),
-                    Forecast.id.desc(),
-                )
-                .limit(weeks)
+        base_stmt = (
+            select(Forecast)
+            .where(Forecast.category_id == category_id, Forecast.forecast_week >= current_week)
+            .order_by(
+                Forecast.forecast_week.asc(),
+                Forecast.horizon.asc(),
+                Forecast.generated_at.desc(),
+                Forecast.id.desc(),
             )
         )
+        if self.db.get_bind().dialect.name == "postgresql":
+            return list(self.db.scalars(base_stmt.ext(distinct_on(Forecast.forecast_week)).limit(weeks)))
+
+        seen = set()
+        result: list[Forecast] = []
+        for row in self.db.scalars(base_stmt):
+            if row.forecast_week in seen:
+                continue
+            seen.add(row.forecast_week)
+            result.append(row)
+            if len(result) >= weeks:
+                break
+        return result
 
     def _read_forecast_band(self, category_id: int) -> list[ForecastBandPoint]:
         rows = self._upcoming_forecasts(category_id, FORECAST_BAND_WEEKS)
@@ -103,14 +115,122 @@ class RecommendationService:
             for r in rows
         ]
 
+    def _category_sales_history(self, category_id: int) -> list[float]:
+        week_start = clock.start_of_week(clock.now())
+        anchor = week_start.date()
+        if self._weekly_history is None:
+            lookback_weeks = 12
+            lookback_start = week_start - timedelta(weeks=lookback_weeks)
+            weeks = [(lookback_start + timedelta(weeks=i)).date() for i in range(lookback_weeks)]
+            sales = ForecastRepository(self.db).weekly_sales(lookback_start, week_start)
+            by_cat: dict[tuple[date, int], list[float]] = {}
+            for cid in {cid for cid, _ in sales}:
+                by_cat[(anchor, cid)] = [float(sales.get((cid, w), 0)) for w in weeks]
+            self._weekly_history = by_cat
+        return self._weekly_history.get((anchor, category_id), [0.0] * 12)
+
+    @staticmethod
+    def _rank_features(
+        *,
+        season_contrib: float,
+        last_month_contrib: float,
+        trend_contrib: float,
+    ) -> list[ForecastFeatureContribution]:
+        def _dir(val: float) -> str:
+            return "up" if val > 0 else ("down" if val < 0 else "neutral")
+
+        candidates = [
+            ForecastFeatureContribution(
+                feature="season",
+                label="Mevsim etkisi",
+                contribution=season_contrib,
+                direction=_dir(season_contrib),
+            ),
+            ForecastFeatureContribution(
+                feature="last_month",
+                label="Ge\u00e7en ay sat\u0131\u015f\u0131",
+                contribution=last_month_contrib,
+                direction=_dir(last_month_contrib),
+            ),
+            ForecastFeatureContribution(
+                feature="trend",
+                label="Talep trendi",
+                contribution=trend_contrib,
+                direction=_dir(trend_contrib),
+            ),
+        ]
+        candidates.sort(key=lambda item: abs(item.contribution), reverse=True)
+        return candidates[:3]
+
+    @classmethod
+    def _top_features_from_band(cls, band: list[ForecastBandPoint]) -> list[ForecastFeatureContribution]:
+        if not band:
+            return []
+
+        q50_vals = [float(pt.q50) for pt in band]
+        avg_q50 = sum(q50_vals) / len(q50_vals)
+        target_month = band[0].forecast_week.month
+        season_factor = math.cos(2.0 * math.pi * ((target_month - 1) / 12.0))
+        season_contrib = round(avg_q50 * 0.25 * season_factor, 2) or 0.0
+
+        last_month_vals = q50_vals[:4]
+        last_month_avg = sum(last_month_vals) / len(last_month_vals)
+        if len(q50_vals) > 4:
+            rest_avg = sum(q50_vals[4:]) / len(q50_vals[4:])
+            diff = round(last_month_avg - rest_avg, 2)
+        else:
+            diff = round(last_month_avg - q50_vals[0], 2)
+        last_month_contrib = (diff or (round(last_month_avg * 0.2, 2) if last_month_avg > 0 else 0.0)) or 0.0
+        trend_contrib = (round(q50_vals[-1] - q50_vals[0], 2) or 0.0) if len(q50_vals) >= 2 else 0.0
+
+        return cls._rank_features(
+            season_contrib=season_contrib,
+            last_month_contrib=last_month_contrib,
+            trend_contrib=trend_contrib,
+        )
+
+    def _top_features_for_category(
+        self,
+        category_id: int | None,
+        band: list[ForecastBandPoint],
+    ) -> list[ForecastFeatureContribution]:
+        if category_id is None or not band:
+            return []
+
+        history = self._category_sales_history(category_id)
+        recent_4 = history[-4:]
+        prior_8 = history[:-4]
+        recent_4_avg = sum(recent_4) / len(recent_4)
+        prior_8_avg = (sum(prior_8) / len(prior_8)) if prior_8 else 0.0
+        overall_avg = sum(history) / len(history)
+
+        last_month_contrib = round(recent_4_avg - prior_8_avg, 2) or 0.0
+
+        n = len(recent_4)
+        mean_x = (n - 1) / 2.0
+        denom = sum((i - mean_x) ** 2 for i in range(n))
+        slope = (sum((i - mean_x) * (recent_4[i] - recent_4_avg) for i in range(n)) / denom) if denom else 0.0
+        trend_contrib = round(slope, 2) or 0.0
+
+        target_month = band[0].forecast_week.month
+        season_factor = math.cos(2.0 * math.pi * ((target_month - 1) / 12.0))
+        season_contrib = round(overall_avg * 0.25 * season_factor, 2) or 0.0
+
+        return self._rank_features(
+            season_contrib=season_contrib,
+            last_month_contrib=last_month_contrib,
+            trend_contrib=trend_contrib,
+        )
+
     def _to_out(self, rec: StockRecommendation) -> RecommendationOut:
         prod = rec.product or self.db.get(Product, rec.product_id)
         cat = rec.category or (self.db.get(Category, rec.category_id) if rec.category_id else None)
         final_qty = rec.adjusted_quantity if rec.adjusted_quantity is not None else rec.recommended_quantity
+        band = self._forecast_band_for_category(rec.category_id)
         return RecommendationOut(
             id=rec.id,
             product_id=rec.product_id,
-            product_name=prod.name if prod else f"Ürün #{rec.product_id}",
+            product_name=prod.name if prod else f"\u00dcr\u00fcn #{rec.product_id}",
             product_sku=prod.sku if prod else "-",
             category_id=rec.category_id,
             category_name=cat.name if cat else None,
@@ -123,7 +243,8 @@ class RecommendationService:
             decision_note=rec.decision_note,
             decided_at=rec.decided_at,
             created_at=rec.created_at,
-            forecast_band=self._forecast_band_for_category(rec.category_id),
+            forecast_band=band,
+            top_features=self._top_features_for_category(rec.category_id, band),
         )
 
     def metrics(self) -> AcceptanceMetricsOut:
@@ -193,7 +314,8 @@ class RecommendationService:
         olduğundan yüksek çıkabilir; yönetici miktarı karar verirken düzeltebilir (adjust).
         """
         q_star = _critical_quantile(holding_cost, shortage_cost)
-        self.db.execute(select(func.pg_advisory_xact_lock(GENERATE_LOCK_KEY)))
+        if self.db.get_bind().dialect.name == "postgresql":
+            self.db.execute(select(func.pg_advisory_xact_lock(GENERATE_LOCK_KEY)))
 
         stmt = (
             select(Product)

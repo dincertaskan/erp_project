@@ -42,6 +42,13 @@ class ForecastBandPoint(BaseModel):
     model_name: str
 
 
+class ForecastFeatureContribution(BaseModel):
+    feature: str
+    label: str
+    contribution: float
+    direction: str = "neutral"
+
+
 class RecommendationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -61,6 +68,7 @@ class RecommendationOut(BaseModel):
     decided_at: datetime | None
     created_at: datetime
     forecast_band: list[ForecastBandPoint] = []
+    top_features: list[ForecastFeatureContribution] = []
 
 
 class AcceptanceMetricsOut(BaseModel):
