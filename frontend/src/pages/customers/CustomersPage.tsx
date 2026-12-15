@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toSortParam } from '@/api/catalog';
@@ -23,7 +23,11 @@ interface CustomerFilters {
   pageSize?: number;
 }
 
+/** Olist'ten aktarılan müşteriler salt okunurdur */
+const IMPORTED_CUSTOMER_HINT = 'İçe aktarılan müşteri kayıtları düzenlenemez.';
+
 /** E-22 Müşteri Listesi (yalnızca yönetici) */
+
 export function CustomersPage() {
   usePageTitle('Müşteriler');
   const actionRef = useRef<ActionType>(null);
@@ -125,7 +129,16 @@ export function CustomersPage() {
             items={[{ key: 'detail', label: 'Detay', to: `/customers/${row.id}` }]}
           />
         ) : (
-          <RowActions primary={<RowActionButton to={`/customers/${row.id}`}>Detay</RowActionButton>} items={[]} />
+          <RowActions
+            primary={<RowActionButton to={`/customers/${row.id}`}>Detay</RowActionButton>}
+            items={[
+              {
+                key: 'edit',
+                label: <Tooltip title={IMPORTED_CUSTOMER_HINT}>Düzenle</Tooltip>,
+                disabled: true,
+              },
+            ]}
+          />
         ),
     },
   ];

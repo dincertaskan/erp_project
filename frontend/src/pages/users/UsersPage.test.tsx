@@ -38,7 +38,7 @@ describe('UsersPage', () => {
     const staffRow = screen.getByText('depo@example.com').closest('tr') as HTMLElement;
 
     expect(within(ownRow).getByRole('button', { name: 'Rol Ata' })).toBeDisabled();
-    expect(within(ownRow).queryByRole('button', { name: 'Diğer işlemler' })).not.toBeInTheDocument();
+    expect(await findRowMenuItem(ownRow, 'Pasife Al')).toHaveAttribute('aria-disabled', 'true');
     expect(within(staffRow).getByText('Depo Personeli')).toBeInTheDocument();
     expect(within(staffRow).getByRole('button', { name: 'Rol Ata' })).toBeEnabled();
     expect(await findRowMenuItem(staffRow, 'Pasife Al')).toBeInTheDocument();

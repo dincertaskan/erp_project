@@ -100,7 +100,13 @@ export function UsersPage() {
                 <RowActionButton disabled>Rol Ata</RowActionButton>
               </Tooltip>
             }
-            items={[]}
+            items={[
+              {
+                key: 'status',
+                label: <Tooltip title={SELF_HINT}>Pasife Al</Tooltip>,
+                disabled: true,
+              },
+            ]}
           />
         ) : (
           <RowActions

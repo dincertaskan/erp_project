@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from 'antd';
+import { Button, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toSortParam, useCategories } from '@/api/catalog';
@@ -27,6 +27,7 @@ interface ProductFilters {
   category_id?: number[];
   stock_status?: string;
   is_active?: 'true' | 'false' | 'all';
+  order?: 'name' | '-name' | 'sku' | '-sku';
   current?: number;
   pageSize?: number;
 }
@@ -96,18 +97,38 @@ export function ProductsPage() {
       valueEnum: { true: { text: 'Aktif' }, false: { text: 'Pasif' }, all: { text: 'Tümü' } },
     },
     {
+      title: 'Sıralama',
+      dataIndex: 'order',
+      hideInTable: true,
+      valueType: 'select',
+      initialValue: 'name',
+      fieldProps: { allowClear: false },
+      valueEnum: {
+        name: { text: 'Ürün adı (A–Z)' },
+        '-name': { text: 'Ürün adı (Z–A)' },
+        sku: { text: 'SKU (A–Z)' },
+        '-sku': { text: 'SKU (Z–A)' },
+      },
+    },
+    {
       title: 'Görsel',
       dataIndex: 'image_url',
       search: false,
       render: (_, row) => <ProductThumb product={row} />,
     },
-    { title: 'SKU', dataIndex: 'sku', search: false, sorter: true, copyable: true },
     {
       title: 'Ürün Adı',
       dataIndex: 'name',
       search: false,
       sorter: true,
-      render: (_, row) => <Link to={`/products/${row.id}`}>{row.name}</Link>,
+      render: (_, row) => (
+        <div className="product-name-cell">
+          <Link to={`/products/${row.id}`}>{row.name}</Link>
+          <Typography.Text type="secondary" className="product-name-cell__sku" copyable={{ text: row.sku, tooltips: ['SKU kopyala', 'Kopyalandı'] }}>
+            {row.sku}
+          </Typography.Text>
+        </div>
+      ),
     },
     {
       title: 'Kategori',
@@ -214,7 +235,7 @@ export function ProductsPage() {
               category_id: params.category_id?.length ? params.category_id : undefined,
               stock_status: params.stock_status || undefined,
               is_active: params.is_active === 'all' ? undefined : params.is_active,
-              sort: toSortParam(sort, 'name'),
+              sort: toSortParam(sort, params.order || 'name'),
             },
             paramsSerializer: { indexes: null },
           });

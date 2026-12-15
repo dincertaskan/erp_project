@@ -111,6 +111,32 @@ describe('ProductsPage', () => {
     const call = get.mock.calls.find(([url]) => url === '/products');
     expect(call?.[1]?.params).toMatchObject({ page: 1, page_size: 20, is_active: 'true', sort: 'name' });
   });
+
+  it('shows the SKU under the product name instead of a separate column', async () => {
+    signIn('admin');
+    mockGet([mouse]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+
+    const name = await screen.findByRole('link', { name: 'Kablosuz Mouse' });
+    expect(name.closest('td')).toHaveTextContent('ELK-0001');
+    expect(screen.queryByRole('columnheader', { name: /^SKU$/ })).not.toBeInTheDocument();
+  });
+
+  it('sorts by SKU when chosen in the Sıralama field', async () => {
+    signIn('admin');
+    const get = mockGet([]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/products', expect.anything()));
+
+    fireEvent.mouseDown(screen.getByLabelText('Sıralama'));
+    fireEvent.click(await screen.findByText('SKU (Z–A)'));
+    fireEvent.click(screen.getByRole('button', { name: /Ara/ }));
+
+    await waitFor(() => {
+      const last = get.mock.calls.filter(([url]) => url === '/products').at(-1);
+      expect(last?.[1]?.params).toMatchObject({ sort: '-sku' });
+    });
+  });
 });
 
 describe('ProductFormModal', () => {

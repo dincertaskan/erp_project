@@ -1074,3 +1074,18 @@ h5.ant-typography.pick-list__subtitle {
     opacity: 0.6;
   }
 }
+
+/* Ürünler: SKU, ürün adının altında ikincil satır */
+.product-name-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.product-name-cell .product-name-cell__sku {
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
