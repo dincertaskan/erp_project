@@ -348,4 +348,59 @@ describe('StockRecommendationsPage', () => {
     expect(await screen.findByText('Öneri yok. Yeni öneri için "Öneri Üret" düğmesini kullanın.')).toBeInTheDocument();
     expect(screen.queryByText('No data')).not.toBeInTheDocument();
   });
+
+  it('renders top 3 forecast feature contributions', async () => {
+    vi.mocked(recommendationsApi.list).mockResolvedValue({
+      items: [
+        {
+          id: 99,
+          product_id: 10,
+          product_name: 'Klavye',
+          product_sku: 'KL-1',
+          category_id: 2,
+          category_name: 'Elektronik',
+          forecast_week: '2026-12-14',
+          recommended_quantity: 15,
+          adjusted_quantity: null,
+          final_quantity: 15,
+          reason: 'Talep tahmini',
+          status: 'pending',
+          decision_note: null,
+          decided_at: null,
+          created_at: '2026-12-06T10:00:00Z',
+          forecast_band: [
+            { forecast_week: '2026-12-14', q10: 10, q50: 20, q90: 30, model_name: 'lgbm' },
+          ],
+          top_features: [
+            { feature: 'trend', label: 'Talep trendi', contribution: 8.5, direction: 'up' },
+            { feature: 'season', label: 'Mevsim etkisi', contribution: -4.2, direction: 'down' },
+            { feature: 'last_month', label: 'Geçen ay satışı', contribution: 0, direction: 'neutral' },
+            { feature: 'extra', label: 'Dördüncü özellik', contribution: 1.1, direction: 'up' },
+          ],
+        },
+      ],
+      metrics: {
+        total_decided: 0,
+        approved_count: 0,
+        adjusted_count: 0,
+        rejected_count: 0,
+        accepted_count: 0,
+        acceptance_rate: 0,
+      },
+    });
+
+    render(<StockRecommendationsPage />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('top-features')).toBeTruthy();
+    });
+    expect(screen.getByText('Tahmin Açıklaması (En Etkili 3 Özellik)')).toBeTruthy();
+    expect(screen.getByText('Talep trendi')).toBeTruthy();
+    expect(screen.getByText('Mevsim etkisi')).toBeTruthy();
+    expect(screen.getByText('Geçen ay satışı')).toBeTruthy();
+    expect(screen.getByText('Artırıcı')).toBeTruthy();
+    expect(screen.getByText('Azaltıcı')).toBeTruthy();
+    expect(screen.getByText('Nötr')).toBeTruthy();
+    expect(screen.queryByText('Dördüncü özellik')).toBeNull();
+  });
 });

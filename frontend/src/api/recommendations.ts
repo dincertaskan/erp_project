@@ -6,6 +6,12 @@ export interface ForecastBandPoint {
   q90: number;
   model_name: string;
 }
+export interface ForecastFeatureContribution {
+  feature: string;
+  label: string;
+  contribution: number;
+  direction: 'up' | 'down' | 'neutral' | string;
+}
 export interface StockRecommendationItem {
   id: number;
   product_id: number;
@@ -23,6 +29,7 @@ export interface StockRecommendationItem {
   decided_at: string | null;
   created_at: string;
   forecast_band: ForecastBandPoint[];
+  top_features?: ForecastFeatureContribution[];
 }
 export interface AcceptanceMetrics {
   total_decided: number;
