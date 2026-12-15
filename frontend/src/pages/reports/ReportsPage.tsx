@@ -1,4 +1,5 @@
 import { DownloadOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { Column } from '@ant-design/plots';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
@@ -93,31 +94,37 @@ export function ReportsPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card>
         <Space wrap size={12}>
-          <DatePicker.RangePicker
-            aria-label="Tarih aralığı"
-            placeholder={['Başlangıç', 'Bitiş']}
-            allowClear={false}
-            value={draft.range}
-            presets={getRangePresets()}
-            format="DD.MM.YYYY"
-            onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
-          />
-          <Select
-            allowClear
-            placeholder="Tüm kategoriler"
-            aria-label="Kategori"
-            style={{ width: 200 }}
-            value={draft.categoryId}
-            options={categories.map((c) => ({ value: c.id, label: c.name }))}
-            onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
-          />
-          <Select
-            aria-label="Gruplama"
-            style={{ width: 150 }}
-            value={draft.groupBy}
-            options={groupOptions.map((o) => ({ ...o, label: `Gruplama: ${o.label}` }))}
-            onChange={(groupBy: GroupBy) => setDraft((d) => ({ ...d, groupBy }))}
-          />
+          <FieldLabel label="Tarih aralığı">
+            <DatePicker.RangePicker
+              aria-label="Tarih aralığı"
+              placeholder={['Başlangıç', 'Bitiş']}
+              allowClear={false}
+              value={draft.range}
+              presets={getRangePresets()}
+              format="DD.MM.YYYY"
+              onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
+            />
+          </FieldLabel>
+          <FieldLabel label="Kategori">
+            <Select
+              allowClear
+              placeholder="Tüm kategoriler"
+              aria-label="Kategori"
+              style={{ width: 200 }}
+              value={draft.categoryId}
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
+            />
+          </FieldLabel>
+          <FieldLabel label="Gruplama">
+            <Select
+              aria-label="Gruplama"
+              style={{ width: 150 }}
+              value={draft.groupBy}
+              options={groupOptions}
+              onChange={(groupBy: GroupBy) => setDraft((d) => ({ ...d, groupBy }))}
+            />
+          </FieldLabel>
           <Button type="primary" onClick={() => setApplied(draft)}>
             Listele
           </Button>

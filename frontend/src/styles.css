@@ -1088,3 +1088,25 @@ h5.ant-typography.pick-list__subtitle {
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+
+/* Yer tutucu yerine görünür alan etiketi */
+.field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-label--stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.field-label__text {
+  color: var(--c-text-secondary, inherit);
+  font-size: 14px;
+  white-space: nowrap;
+}
