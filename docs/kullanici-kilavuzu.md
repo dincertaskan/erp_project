@@ -145,7 +145,7 @@ Sol menü grupları: "GENEL" ("ERP Asistanı"), "KATALOG" ("Ürünler"), "STOK" 
 4. "İşlem Türü" ve "Miktar" alanlarını doldurun. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
 5. "Kaydet" ile işlemi tamamlayın. İşlem sonucunda ürün kritik stoka düşecekse pencerede "İşlem sonrası ürün kritik stoka düşecek.", stok 0'a inecekse "İşlem sonrası ürün tükenecek." uyarısı görünür.
 
-Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..." hatası gösterilir. Aynı işlem ürün detayındaki "Stok Girişi/Çıkışı" butonuyla da yapılabilir. Satırdaki "Geçmiş" bağlantısı ürünün hareket geçmişini açar.
+Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..." hatası gösterilir. Aynı işlem ürün detayındaki "Stok Girişi/Çıkışı" butonuyla da yapılabilir. Satırın sonundaki "⋯" menüsündeki "Hareket geçmişi" ürünün hareket geçmişini açar.
 
 ![Stok işlemleri](images/20-depo-stok-islemleri.jpg)
 
@@ -187,7 +187,7 @@ Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış
 
 1. "Kritik Stok" sayfası, kritik durumdaki aktif ürünleri en kritik olan önce listeler.
 2. "Eksik Miktar" ve "Son 30 Gün Satış" sütunları ne kadar giriş gerektiğine karar vermeye yardımcı olur.
-3. Satırdaki "Stok Girişi" butonuyla doğrudan giriş yapın. Liste boşsa "Kritik stokta ürün yok." mesajı görünür.
+3. Satırdaki "Giriş" butonuyla doğrudan giriş yapın. Liste boşsa "Kritik stokta ürün yok." mesajı görünür.
 4. Yönetici, ürünleri soldaki kutucuklarla seçip "Satın Alma Taslağı Oluştur" butonuyla tedarikçiye sipariş taslağı açabilir. Her ürün için eksik miktar (kritik eşik − stok) önerilir; ürünler varsayılan tedarikçilerine göre ayrı taslaklara bölünür. Varsayılan tedarikçisi olmayan ürünler taslağa eklenmez ve pencerede listelenir.
 
 ![Kritik stok](images/23-depo-kritik-stok.jpg)
@@ -273,7 +273,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Ürün ve kategori yönetimi
 
-- "Kategoriler" sayfasında "Yeni Kategori" ile kategori eklenir; satırdaki "Düzenle" ve "Pasife Al" / "Aktifleştir" ile güncellenir. Pasif kategoriye yeni ürün eklenemez.
+- "Kategoriler" sayfasında "Yeni Kategori" ile kategori eklenir; satırdaki "Düzenle" ile, satır sonundaki "⋯" menüsündeki "Pasife Al" / "Aktifleştir" ile güncellenir. Pasif kategoriye yeni ürün eklenemez.
 - "Ürünler" sayfasında "Yeni Ürün" ile ürün eklenir. Kategori seçilince "SKU (Ürün Kodu)" önerilir; boş bırakılırsa otomatik üretilir. Başlangıç stoğu yalnızca ürün eklenirken girilir, sonraki değişiklikler stok işlemleriyle yapılır.
 - Pasife alınan ürünler müşteri kataloğunda görünmez ve siparişe eklenemez.
 
@@ -287,7 +287,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Tedarikçiler ve satın alma
 
-1. "SATIN ALMA" grubundan "Tedarikçiler" sayfasında "Yeni Tedarikçi" ile tedarikçi ekleyin (ad zorunlu; yetkili, telefon, e-posta, adres ve not isteğe bağlı). Kullanılmayan tedarikçiyi "Pasife Al" ile kapatın; pasif tedarikçiye yeni sipariş verilemez.
+1. "SATIN ALMA" grubundan "Tedarikçiler" sayfasında "Yeni Tedarikçi" ile tedarikçi ekleyin (ad zorunlu; yetkili, telefon, e-posta, adres ve not isteğe bağlı). Kullanılmayan tedarikçiyi satır sonundaki "⋯" menüsünden "Pasife Al" ile kapatın; pasif tedarikçiye yeni sipariş verilemez.
 2. Ürün formunda "Varsayılan Tedarikçi" ve "Tedarik Süresi (gün)" alanlarını doldurun. Taslaklar bu tedarikçiye açılır; beklenen teslim tarihi sipariş günü + en uzun tedarik süresidir (süre girilmemişse 7 gün).
 3. "Satın Alma Siparişleri" sayfasında "Yeni Satın Alma" ile tedarikçi, ürünler, miktar ve isteğe bağlı birim maliyet girerek taslak oluşturun (birim maliyet boşsa ürünün maliyeti kullanılır). Kritik stok sayfasından da taslak oluşturabilirsiniz.
 4. Taslağı "Düzenle" ile değiştirebilir, "Siparişi Gönder" ile tedarikçiye verilmiş sayabilirsiniz; gönderilen sipariş düzenlenemez. Gelmeyecek siparişi "İptal Et" ile kapatın; teslim alınmış miktarlar stokta kalır.
@@ -333,7 +333,7 @@ Eski sürümde "Öneri Üret" her basışta tüm aktif ürünlere öneri ve her 
 2. Siparişin satırındaki ya da detay sayfasındaki "Onayla" butonuna basın ve pencerede onaylayın.
 3. Stok yeterliyse "Sipariş onaylandı, stok düşüldü." mesajı görünür; sipariş "Hazırlanıyor" durumuna geçer ve tüm kalemlerin stoğu tek işlemde düşülür.
 
-Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası istenir), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Olist'ten aktarılan siparişler salt okunurdur.
+Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası istenir), "Teslim Edildi" (Kargolandı → Tamamlandı), "İptal Et" (Onay Bekliyor ya da Hazırlanıyor → İptal; hazırlanan siparişte düşülen stok geri eklenir). Listede satırda yalnızca sıradaki işlem görünür; "İptal Et" ve "Detay" satır sonundaki "⋯" menüsündedir. Olist'ten aktarılan siparişler salt okunurdur.
 
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 
@@ -387,7 +387,7 @@ Yeni personel önce kayıt formundan hesap açar; ardından yönetici rol atar.
 
 1. "Kullanıcılar" sayfasında kullanıcıyı "Ad veya e-posta" ile arayın.
 2. Satırdaki "Rol Ata" butonuna basın, "Rol" listesinden Yönetici, Depo Personeli ya da Müşteri seçip "Kaydet" ile onaylayın.
-3. Hesabı kapatmak için "Pasife Al" kullanın; pasif kullanıcı giriş yapamaz. Geri açmak için "Aktifleştir".
+3. Hesabı kapatmak için satır sonundaki "⋯" menüsünden "Pasife Al" seçin; pasif kullanıcı giriş yapamaz. Geri açmak için "Aktifleştir".
 
 Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Sistemdeki son aktif yönetici değiştirilemez. Müşteri rolüne alınan kullanıcı için müşteri kaydı oluşturulur.
 

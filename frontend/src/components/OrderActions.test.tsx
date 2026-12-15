@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { OrderAction, OrderListItem } from '@/api/orders';
 import { renderRoutes } from '@/test/render';
+import { clickRowMenuItem, findRowMenuItem } from '@/test/rowActions';
 import type { OrderStatus } from '@/utils/labels';
 import { OrderActions } from './OrderActions';
 
@@ -157,5 +158,58 @@ describe('OrderActions', () => {
     fireEvent.click(within(shortage).getByRole('button', { name: 'Stok İşlemlerine Git' }));
 
     expect(await screen.findByText('Stok sayfası')).toBeInTheDocument();
+  });
+});
+
+describe('OrderActions in a table row', () => {
+  function renderRow(order: Partial<OrderListItem>) {
+    const view = renderRoutes(
+      [
+        {
+          path: '/',
+          element: (
+            <div data-testid="row">
+              <OrderActions order={{ ...baseOrder, ...order }} size="small" detailTo="/orders/41" />
+            </div>
+          ),
+        },
+        { path: '/orders/41', element: <p>Sipariş detayı</p> },
+      ],
+      '/',
+    );
+    return { ...view, row: screen.getByTestId('row') };
+  }
+
+  it('shows the main transition and moves cancel and detail to the menu', async () => {
+    const { row } = renderRow({ status: 'pending', allowed_actions: ['approve', 'cancel'] });
+
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent?.replace(/\s/g, '')),
+    ).toEqual(['Onayla', '']);
+    expect(within(row).getByRole('button', { name: 'Onayla' })).toHaveClass('ant-btn-variant-filled');
+    expect(await findRowMenuItem(row, 'Detay')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'İptal Et' })).toHaveClass('ant-dropdown-menu-item-danger');
+  });
+
+  it('confirms a cancel from the menu with the stock note', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { ...baseOrder, status: 'cancelled' } });
+    const { row } = renderRow({ status: 'preparing', allowed_actions: ['ship', 'cancel'] });
+
+    await clickRowMenuItem(row, 'İptal Et');
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Sipariş iptal edilecek ve düşülen stok geri eklenecek.');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'İptal Et' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/orders/41/cancel'));
+  });
+
+  it('shows detail as the only action of a finished order', () => {
+    const { row } = renderRow({ status: 'completed', allowed_actions: [] });
+
+    expect(within(row).getByRole('link', { name: 'Detay' })).toHaveAttribute('href', '/orders/41');
+    expect(within(row).queryByRole('button', { name: 'Diğer işlemler' })).not.toBeInTheDocument();
   });
 });

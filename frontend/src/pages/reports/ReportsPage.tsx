@@ -95,6 +95,7 @@ export function ReportsPage() {
         <Space wrap size={12}>
           <DatePicker.RangePicker
             aria-label="Tarih aralığı"
+            placeholder={['Başlangıç', 'Bitiş']}
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -186,7 +187,6 @@ export function ReportsPage() {
             loading={report.isPending}
             dataSource={hasData ? rows : []}
             pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-            scroll={{ x: 820 }}
             locale={{ emptyText: <Empty description="Seçilen aralıkta kayıt yok." /> }}
             columns={[
               { title: groupOptions.find((o) => o.value === applied.groupBy)?.label, dataIndex: 'label' },

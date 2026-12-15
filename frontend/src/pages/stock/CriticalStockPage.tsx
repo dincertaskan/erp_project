@@ -14,10 +14,11 @@ import { useCriticalCount } from '@/api/stock';
 import type { CriticalProduct, Page } from '@/api/types';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
+import { RowActionButton, RowActions } from '@/components/RowActions';
 import { StockStatusTag } from '@/components/StatusTag';
 import { StockMovementModal, type MovementProduct } from '@/components/StockMovementModal';
 import { formatNumber } from '@/utils/format';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 /** E-18 Kritik Stok: stoğu 0 ile minimum arasındaki (0 < stok < minimum) ürünler, en kritik olan önce. Tükenenler burada yer almaz. */
@@ -71,7 +72,6 @@ export function CriticalStockPage() {
     {
       title: 'Ürün',
       dataIndex: 'name',
-      width: 260,
       render: (_, row) => (
         <Space>
           <ProductThumb product={row} size={32} />
@@ -79,18 +79,16 @@ export function CriticalStockPage() {
         </Space>
       ),
     },
-    { title: 'SKU', dataIndex: 'sku', width: 120 },
+    { title: 'SKU', className: 'cell-nowrap', dataIndex: 'sku' },
     {
       title: 'Kategori',
       dataIndex: 'category',
-      width: 150,
       render: (_, row) => <CategoryTag category={row.category} />,
     },
     {
       title: 'Mevcut Stok',
       dataIndex: 'stock',
       align: 'right',
-      width: 110,
       render: (_, row) => (
         <strong className="tabular-nums" style={{ color: 'var(--c-danger)' }}>
           {formatNumber(row.stock)}
@@ -102,45 +100,44 @@ export function CriticalStockPage() {
       title: 'Kritik Eşik',
       dataIndex: 'critical_threshold',
       align: 'right',
-      width: 100,
       render: (_, row) => formatNumber(row.critical_threshold),
     },
     {
       title: 'Eksik Miktar',
       dataIndex: 'shortage',
       align: 'right',
-      width: 110,
       render: (_, row) => formatNumber(row.shortage),
     },
     {
       title: 'Son 30 Gün Satış',
       dataIndex: 'sold_last_30_days',
       align: 'right',
-      width: 140,
       render: (_, row) => formatNumber(row.sold_last_30_days),
     },
     {
       title: 'Tedarikçi',
       key: 'supplier',
-      width: 150,
       render: (_, row) => row.supplier?.name ?? '–',
     },
     {
       title: 'Durum',
       key: 'status',
-      width: 110,
       render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: 140,
-      render: (_, row) => [
-        <Button key="in" size="small" type="primary" ghost icon={<PlusOutlined />} onClick={() => setProduct(row)}>
-          Stok Girişi
-        </Button>,
-      ],
+      render: (_, row) => (
+        <RowActions
+          primary={
+            <RowActionButton icon={<PlusOutlined />} onClick={() => setProduct(row)}>
+              Giriş
+            </RowActionButton>
+          }
+          items={[]}
+        />
+      ),
     },
   ];
 
@@ -164,9 +161,8 @@ export function CriticalStockPage() {
             actionRef={actionRef}
             columns={columns}
             search={false}
-            scroll={{ x: 1100 }}
             options={{ reload: true, density: false, setting: false }}
-            pagination={tablePagination}
+            pagination={tablePaginationOf('ürün')}
             params={{ categoryIds }}
             locale={{ emptyText: 'Bu kategoride kritik stokta ürün yok.' }}
             rowSelection={

@@ -9,6 +9,7 @@ export function CategoryTag({ category }: { category: Pick<CategoryRef, 'name' |
 
   return (
     <Tag
+      className="category-tag"
       bordered
       style={{
         ...categoryTagColors(category.color, resolvedTheme === 'dark'),

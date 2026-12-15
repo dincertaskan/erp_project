@@ -11,7 +11,7 @@ import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { stockCountStatusLabels, type StockCountStatus } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 
 interface CountFilters {
   status?: StockCountStatus;
@@ -37,14 +37,12 @@ export function StockCountsPage() {
       title: 'Sayım',
       dataIndex: 'id',
       search: false,
-      width: 110,
       render: (_, row) => <Link to={`/stock/counts/${row.id}`}>{`Sayım #${row.id}`}</Link>,
     },
     {
       title: 'Durum',
       dataIndex: 'status',
       valueType: 'select',
-      width: 120,
       valueEnum: Object.fromEntries(
         Object.entries(stockCountStatusLabels).map(([key, label]) => [key, { text: label }]),
       ),
@@ -55,7 +53,6 @@ export function StockCountsPage() {
       dataIndex: 'note',
       search: false,
       ellipsis: true,
-      width: 220,
       render: (_, row) => row.note ?? '–',
     },
     {
@@ -63,7 +60,6 @@ export function StockCountsPage() {
       dataIndex: 'line_count',
       search: false,
       align: 'right',
-      width: 80,
       render: (_, row) => formatNumber(row.line_count),
     },
     {
@@ -71,7 +67,6 @@ export function StockCountsPage() {
       dataIndex: 'difference_count',
       search: false,
       align: 'right',
-      width: 110,
       render: (_, row) =>
         row.difference_count > 0 ? (
           <Typography.Text type="danger">{formatNumber(row.difference_count)}</Typography.Text>
@@ -83,21 +78,18 @@ export function StockCountsPage() {
       title: 'Başlatan',
       dataIndex: 'created_by',
       search: false,
-      width: 150,
       render: (_, row) => row.created_by.full_name,
     },
     {
       title: 'Başlangıç',
       dataIndex: 'created_at',
       search: false,
-      width: 150,
       render: (_, row) => formatDateTime(row.created_at),
     },
     {
       title: 'Kapanış',
       dataIndex: 'completed_at',
       search: false,
-      width: 150,
       render: (_, row) => formatDateTime(row.completed_at ?? row.cancelled_at),
     },
   ];
@@ -121,10 +113,9 @@ export function StockCountsPage() {
       <ProTable<StockCountListItem, CountFilters>
         rowKey="id"
         columns={columns}
-        scroll={{ x: 1000 }}
         options={{ reload: true, density: false, setting: false }}
         search={{ labelWidth: 'auto', searchText: 'Filtrele', resetText: 'Temizle' }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('sayım')}
         locale={{ emptyText: 'Henüz sayım yok.' }}
         request={async (params) => {
           const { data } = await api.get<Page<StockCountListItem>>('/stock/counts', {

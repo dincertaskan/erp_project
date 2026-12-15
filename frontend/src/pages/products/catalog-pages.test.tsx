@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { Category, CurrentUser, Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
 import { CategoriesPage } from '@/pages/categories/CategoriesPage';
+import { clickRowMenuItem } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import type { UserRole } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
@@ -320,7 +321,7 @@ describe('CategoriesPage', () => {
     renderRoutes([{ path: '/categories', element: <CategoriesPage /> }], '/categories');
 
     const row = (await screen.findByText('Elektronik')).closest('tr') as HTMLElement;
-    fireEvent.click(within(row).getByText('Pasife Al'));
+    await clickRowMenuItem(row, 'Pasife Al');
 
     expect(
       await screen.findByText('Bu kategoride 12 aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.'),

@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/useAuth';
 import { MovementQuantity, MovementTypeTag } from '@/components/StatusTag';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { movementTypeLabels } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface MovementFilters {
@@ -48,14 +48,12 @@ export function StockMovementsPage() {
       valueType: 'dateRange',
       initialValue: lastSevenDays(),
       fieldProps: { placeholder: ['Başlangıç', 'Bitiş'] },
-      width: 150,
       render: (_, row) => formatDateTime(row.created_at),
     },
     {
       title: 'Ürün',
       dataIndex: 'product_id',
       valueType: 'select',
-      width: 240,
       fieldProps: { showSearch: true, placeholder: 'Ürün ara' },
       request: async ({ keyWords }) => searchProducts(keyWords as string | undefined),
       debounceTime: 300,
@@ -69,7 +67,6 @@ export function StockMovementsPage() {
       title: 'İşlem Türü',
       dataIndex: 'movement_type',
       valueType: 'select',
-      width: 140,
       fieldProps: { mode: 'multiple', placeholder: 'Tümü', maxTagCount: 'responsive' },
       valueEnum: Object.fromEntries(Object.entries(movementTypeLabels).map(([key, label]) => [key, { text: label }])),
       render: (_, row) => <MovementTypeTag type={row.movement_type} />,
@@ -79,7 +76,6 @@ export function StockMovementsPage() {
       dataIndex: 'quantity',
       search: false,
       align: 'right',
-      width: 90,
       render: (_, row) => <MovementQuantity type={row.movement_type} quantity={row.quantity} />,
     },
     {
@@ -87,7 +83,6 @@ export function StockMovementsPage() {
       dataIndex: 'previous_stock',
       search: false,
       align: 'right',
-      width: 110,
       render: (_, row) => formatNumber(row.previous_stock),
     },
     {
@@ -95,14 +90,12 @@ export function StockMovementsPage() {
       dataIndex: 'new_stock',
       search: false,
       align: 'right',
-      width: 100,
       render: (_, row) => formatNumber(row.new_stock),
     },
     {
       title: 'Açıklama',
       dataIndex: 'description',
       search: false,
-      width: 220,
       ellipsis: true,
       render: (_, row) =>
         row.description ? (
@@ -117,7 +110,6 @@ export function StockMovementsPage() {
       title: 'Yapan',
       dataIndex: 'user_id',
       valueType: 'select',
-      width: 150,
       hideInSearch: !isAdmin,
       fieldProps: { placeholder: 'Tümü' },
       request: isAdmin ? loadUsers : undefined,
@@ -126,7 +118,6 @@ export function StockMovementsPage() {
     {
       title: 'Sipariş',
       dataIndex: 'order_code',
-      width: 140,
       fieldProps: { placeholder: 'Sipariş kodu' },
       render: (_, row) => (row.order ? <Link to={`/orders/${row.order.id}`}>{row.order.order_code}</Link> : '–'),
     },
@@ -137,10 +128,9 @@ export function StockMovementsPage() {
       <ProTable<StockMovementListItem, MovementFilters>
         rowKey="id"
         columns={columns}
-        scroll={{ x: 1300 }}
         search={{ labelWidth: 'auto', searchText: 'Filtrele', resetText: 'Filtreleri Temizle' }}
         options={{ reload: true, density: false, setting: false }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('hareket')}
         locale={{ emptyText: 'Seçilen aralıkta stok hareketi yok.' }}
         request={async (params) => {
           const [from, to] = params.created_at ?? [];

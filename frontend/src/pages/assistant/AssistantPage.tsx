@@ -373,7 +373,6 @@ export function AssistantPage() {
                 dataSource={tableRows}
                 columns={tableColumns}
                 pagination={{ pageSize: 8 }}
-                scroll={{ x: true }}
               />
             )}
           </Space>

@@ -1,4 +1,3 @@
-import { StatusToggle } from '@/components/StatusToggle';
 import { PlusOutlined } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,12 +12,13 @@ import { useAuth } from '@/auth/useAuth';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
 import { ActiveTag, StockStatusTag } from '@/components/StatusTag';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { stockStatusLabels } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
-import { ActionLink } from '@/components/ActionLink';
+import { RowActionButton, RowActions } from '@/components/RowActions';
+import { statusActionItem } from '@/components/statusActionItem';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -99,31 +99,28 @@ export function ProductsPage() {
       title: 'Görsel',
       dataIndex: 'image_url',
       search: false,
-      width: 72,
       render: (_, row) => <ProductThumb product={row} />,
     },
-    { title: 'SKU', dataIndex: 'sku', search: false, sorter: true, copyable: true, width: 140 },
+    { title: 'SKU', dataIndex: 'sku', search: false, sorter: true, copyable: true },
     {
       title: 'Ürün Adı',
       dataIndex: 'name',
       search: false,
       sorter: true,
-      width: 240,
       render: (_, row) => <Link to={`/products/${row.id}`}>{row.name}</Link>,
     },
     {
       title: 'Kategori',
       dataIndex: 'category',
       search: false,
-      width: 160,
       render: (_, row) => <CategoryTag category={row.category} />,
     },
     {
       title: 'Satış Fiyatı',
+      className: 'cell-nowrap',
       dataIndex: 'sale_price',
       search: false,
       sorter: true,
-      width: 140,
       align: 'right',
       render: (_, row) => <span className="tabular-nums">{formatCurrency(row.sale_price)}</span>,
     },
@@ -131,10 +128,10 @@ export function ProductsPage() {
       ? [
           {
             title: 'Maliyet',
+            className: 'cell-nowrap',
             dataIndex: 'cost_price',
             search: false,
             sorter: true,
-            width: 130,
             align: 'right',
             render: (_, row) => <span className="tabular-nums">{formatCurrency(row.cost_price)}</span>,
           } satisfies ProColumns<Product>,
@@ -145,7 +142,6 @@ export function ProductsPage() {
       dataIndex: 'stock',
       search: false,
       sorter: true,
-      width: 90,
       align: 'right',
       render: (_, row) => (
         <span
@@ -160,7 +156,6 @@ export function ProductsPage() {
       title: 'Min. Stok',
       dataIndex: 'min_stock',
       search: false,
-      width: 100,
       align: 'right',
       render: (_, row) => <span className="tabular-nums">{formatNumber(row.min_stock)}</span>,
     },
@@ -168,43 +163,35 @@ export function ProductsPage() {
       title: 'Stok Durumu',
       key: 'stock_status_tag',
       search: false,
-      width: 120,
       render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'Durum',
       key: 'is_active_tag',
       search: false,
-      width: 90,
       render: (_, row) => <ActiveTag active={row.is_active} />,
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: isAdmin ? 200 : 80,
-      render: (_, row) => [
-        <Link key="detail" to={`/products/${row.id}`}>
-          Detay
-        </Link>,
-        ...(isAdmin
-          ? [
-              <ActionLink key="edit" onClick={() => openModal(row)}>
-                Düzenle
-              </ActionLink>,
-              <StatusToggle
-                key="status"
-                isActive={row.is_active}
-                title={DEACTIVATE_PRODUCT_TITLE}
-                description={DEACTIVATE_PRODUCT_DESCRIPTION}
-                onChange={async (active) => {
-                  await setStatus(row, active);
-                }}
-                variant="link"
-              />,
-            ]
-          : []),
-      ],
+      render: (_, row) =>
+        isAdmin ? (
+          <RowActions
+            primary={<RowActionButton onClick={() => openModal(row)}>Düzenle</RowActionButton>}
+            items={[
+              { key: 'detail', label: 'Detay', to: `/products/${row.id}` },
+              statusActionItem({
+                isActive: row.is_active,
+                title: DEACTIVATE_PRODUCT_TITLE,
+                description: DEACTIVATE_PRODUCT_DESCRIPTION,
+                onChange: (active) => setStatus(row, active),
+              }),
+            ]}
+          />
+        ) : (
+          <RowActions primary={<RowActionButton to={`/products/${row.id}`}>Detay</RowActionButton>} items={[]} />
+        ),
     },
   ];
 
@@ -214,10 +201,9 @@ export function ProductsPage() {
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
-        scroll={{ x: 1400 }}
         search={{ labelWidth: 'auto', defaultCollapsed: false, searchText: 'Ara', resetText: 'Temizle' }}
         options={{ density: true, setting: true, reload: true }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('ürün')}
         locale={{ emptyText: 'Aramanıza uygun ürün bulunamadı.' }}
         request={async (params, sort) => {
           const { data } = await api.get<Page<Product>>('/products', {

@@ -23,7 +23,6 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { CatalogCategory, CatalogPage, CatalogSort } from '@/api/shop';
-import { useAuth } from '@/auth/useAuth';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatNumber } from '@/utils/format';
 import { ShopProductCard } from './ShopProductCard';
@@ -93,7 +92,6 @@ function writeFilters(filters: Filters): URLSearchParams {
 
 /** E-30 Ürün Kataloğu */
 export function ShopCatalogPage() {
-  const { user } = useAuth();
   const screens = Grid.useBreakpoint();
   usePageTitle('Ürünler');
   const [params, setParams] = useSearchParams();
@@ -198,7 +196,6 @@ export function ShopCatalogPage() {
         <Typography.Title level={3} style={{ margin: 0 }}>
           Ürünler
         </Typography.Title>
-        <Typography.Text type="secondary">Hoş geldiniz, {user?.full_name.split(' ')[0]}.</Typography.Text>
       </div>
       <StockArrivalNotice />
 

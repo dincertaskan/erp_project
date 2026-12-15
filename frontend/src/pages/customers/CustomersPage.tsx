@@ -10,8 +10,8 @@ import type { Page } from '@/api/types';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { ActiveTag } from '@/components/StatusTag';
 import { formatCurrency, formatDate, formatNumber } from '@/utils/format';
-import { tablePagination } from '@/utils/table';
-import { ActionLink } from '@/components/ActionLink';
+import { tablePaginationOf } from '@/utils/table';
+import { RowActionButton, RowActions } from '@/components/RowActions';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 interface CustomerFilters {
@@ -73,26 +73,23 @@ export function CustomersPage() {
       dataIndex: 'full_name',
       search: false,
       sorter: true,
-      width: 200,
       render: (_, row) => <Link to={`/customers/${row.id}`}>{row.full_name}</Link>,
     },
     {
       title: 'Firma',
       dataIndex: 'company_name',
       search: false,
-      width: 160,
       render: (_, row) => row.company_name || '–',
     },
-    { title: 'E-posta', dataIndex: 'email', search: false, width: 220, ellipsis: true },
-    { title: 'Telefon', dataIndex: 'phone', search: false, width: 140, render: (_, row) => row.phone || '–' },
-    { title: 'Şehir', key: 'city_col', search: false, width: 110, render: (_, row) => row.city || '–' },
+    { title: 'E-posta', dataIndex: 'email', search: false, className: 'cell-break' },
+    { title: 'Telefon', dataIndex: 'phone', search: false, render: (_, row) => row.phone || '–' },
+    { title: 'Şehir', key: 'city_col', search: false, render: (_, row) => row.city || '–' },
     {
       title: 'Sipariş',
       dataIndex: 'order_count',
       search: false,
       sorter: true,
       align: 'right',
-      width: 100,
       render: (_, row) => formatNumber(row.order_count),
     },
     {
@@ -101,7 +98,6 @@ export function CustomersPage() {
       search: false,
       sorter: true,
       align: 'right',
-      width: 150,
       tooltip: 'Onaylanmış ve iptal edilmemiş siparişler',
       render: (_, row) => <span className="tabular-nums">{formatCurrency(row.total_spent)}</span>,
     },
@@ -110,31 +106,27 @@ export function CustomersPage() {
       dataIndex: 'last_order_at',
       search: false,
       sorter: true,
-      width: 120,
       render: (_, row) => formatDate(row.last_order_at),
     },
     {
       title: 'Durum',
       key: 'status',
       search: false,
-      width: 90,
       render: (_, row) => <ActiveTag active={row.is_active} />,
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: 130,
-      render: (_, row) => [
+      render: (_, row) =>
         row.source === 'app' ? (
-          <ActionLink key="edit" onClick={() => openModal(row)}>
-            Düzenle
-          </ActionLink>
-        ) : null,
-        <Link key="detail" to={`/customers/${row.id}`}>
-          Detay
-        </Link>,
-      ],
+          <RowActions
+            primary={<RowActionButton onClick={() => openModal(row)}>Düzenle</RowActionButton>}
+            items={[{ key: 'detail', label: 'Detay', to: `/customers/${row.id}` }]}
+          />
+        ) : (
+          <RowActions primary={<RowActionButton to={`/customers/${row.id}`}>Detay</RowActionButton>} items={[]} />
+        ),
     },
   ];
 
@@ -151,10 +143,9 @@ export function CustomersPage() {
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
-        scroll={{ x: 1500 }}
         search={{ labelWidth: 'auto', searchText: 'Ara', resetText: 'Temizle' }}
         options={{ reload: true, density: false, setting: true }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('müşteri')}
         locale={{ emptyText: 'Müşteri bulunamadı.' }}
         request={async (params, sort) => {
           const { data } = await api.get<Page<CustomerListItem>>('/customers', {

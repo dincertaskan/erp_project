@@ -4,6 +4,7 @@ import { api, ApiError } from '@/api/client';
 import type { PurchaseOrderDetail, PurchaseOrderLine, Supplier } from '@/api/purchasing';
 import type { CurrentUser, Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
+import { clickRowMenuItem, confirmDialog } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import type { UserRole } from '@/utils/labels';
 import { PurchaseOrderDetailPage } from './PurchaseOrderDetailPage';
@@ -163,9 +164,9 @@ describe('SuppliersPage', () => {
     renderRoutes([{ path: '/suppliers', element: <SuppliersPage /> }], '/suppliers');
 
     const row = (await screen.findByText('Anadolu Elektronik')).closest('tr') as HTMLElement;
-    fireEvent.click(within(row).getByRole('button', { name: 'Pasife Al' }));
-    const confirm = await screen.findByText('Pasif tedarikçiye yeni satın alma siparişi verilemez.');
-    fireEvent.click(within(confirm.closest('.ant-popover') as HTMLElement).getByRole('button', { name: 'Pasife Al' }));
+    await clickRowMenuItem(row, 'Pasife Al');
+    expect(await screen.findByText('Pasif tedarikçiye yeni satın alma siparişi verilemez.')).toBeInTheDocument();
+    await confirmDialog('Pasife Al');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/suppliers/4/status', { is_active: false }));
   });

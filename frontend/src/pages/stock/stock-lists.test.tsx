@@ -232,7 +232,7 @@ describe('CriticalStockPage', () => {
     mockGet(1);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Stok Girişi/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Giriş/ }));
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Kablosuz Mouse');
