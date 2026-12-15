@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Canlı demo sırasında: demo veritabanını demo/demo.dump dökümüne geri döndürür.
-# Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders'ı çalıştırır (SEED_PASSWORD gerekir).
+# Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders --with-modules'ü çalıştırır (SEED_PASSWORD
+# gerekir); modül verisi tedarikçi, satın alma, sayım, öneri, bildirim ve denetim ekranlarını doldurur.
 # Her iki yolda da göçleri uygular (döküm eski şemayla alınmış olabilir) ve eski öneri üretiminin bıraktığı
 # kayıtları temizler (python -m app.recommendations cleanup --apply); arka uç imajında bu komut yoksa kısa bir not
 # yazıp devam eder.
@@ -55,7 +56,7 @@ if [[ -f "$DUMP" ]]; then
   PLAN="'$DUMP' dökümü geri yüklenecek"
 else
   MODE="seed"
-  PLAN="döküm yok; 'python -m app.seed --with-orders' çalıştırılacak"
+  PLAN="döküm yok; 'python -m app.seed --with-orders --with-modules' çalıştırılacak"
   if [[ -z "${SEED_PASSWORD:-}" ]]; then
     echo "Döküm bulunamadı ($DUMP) ve SEED_PASSWORD tanımlı değil. Önce scripts/demo-hazirla.sh çalıştırın" >&2
     echo "ya da demo hesap şifresini SEED_PASSWORD ile verin." >&2
@@ -129,7 +130,7 @@ if [[ "$MODE" == dump ]]; then
   CONTAINER_FILE=""
   echo "Göçler uygulanıyor ve eski stok önerisi kayıtları temizleniyor..."
 else
-  SEED="python -m app.seed --with-orders && "
+  SEED="python -m app.seed --with-orders --with-modules && "
   echo "Göçler, seed ve eski stok önerisi temizliği çalıştırılıyor..."
 fi
 # Göçler her iki yolda da burada, tek konteynerde uygulanır: geri yüklenen döküm eski şemayla alınmış olabilir ve
