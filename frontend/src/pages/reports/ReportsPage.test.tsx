@@ -50,8 +50,9 @@ describe('ReportsPage', () => {
     const salesCalls = () => get.mock.calls.filter(([url]) => url === '/reports/sales').length;
     const before = salesCalls();
 
-    fireEvent.mouseDown(screen.getByText('Gruplama: Gün'));
-    fireEvent.click(await screen.findByText('Gruplama: Kategori'));
+    expect(screen.getByText('Gruplama:')).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Gruplama' }));
+    fireEvent.click(await screen.findByTitle('Kategori'));
     expect(salesCalls()).toBe(before);
     fireEvent.click(screen.getByRole('button', { name: 'Listele' }));
 
@@ -83,6 +84,7 @@ describe('ReportsPage', () => {
     expect(screen.getAllByLabelText('Tarih aralığı')).toHaveLength(2);
     expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Gruplama' })).toBeInTheDocument();
-    expect(screen.getByText('Tüm kategoriler')).toBeInTheDocument();
+    expect(screen.getByText('Tümü')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "Excel'e Aktar" })).toHaveTextContent('Excel');
   });
 });

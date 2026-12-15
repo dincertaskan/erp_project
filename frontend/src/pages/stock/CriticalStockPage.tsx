@@ -1,4 +1,5 @@
 import { PlusOutlined, ShoppingOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Result, Select, Space } from 'antd';
@@ -191,17 +192,18 @@ export function CriticalStockPage() {
                     </Button>,
                   ]
                 : []),
-              <Select
-                key="category"
-                mode="multiple"
-                allowClear
-                placeholder="Kategori"
-                aria-label="Kategori"
-                style={{ minWidth: 220 }}
-                maxTagCount="responsive"
-                options={categories.map((c) => ({ label: c.name, value: c.id }))}
-                onChange={setCategoryIds}
-              />,
+              <FieldLabel key="category" label="Kategori">
+                <Select
+                  mode="multiple"
+                  allowClear
+                  placeholder="Tümü"
+                  aria-label="Kategori"
+                  style={{ minWidth: 220 }}
+                  maxTagCount="responsive"
+                  options={categories.map((c) => ({ label: c.name, value: c.id }))}
+                  onChange={setCategoryIds}
+                />
+              </FieldLabel>,
             ]}
             request={async (params) => {
               const { data } = await api.get<Page<CriticalProduct>>('/stock/critical', {

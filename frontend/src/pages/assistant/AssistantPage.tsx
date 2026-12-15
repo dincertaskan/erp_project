@@ -1,4 +1,5 @@
 import { RobotOutlined, SendOutlined, WarningOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
@@ -278,25 +279,27 @@ export function AssistantPage() {
             sorabilirsiniz. Veri değiştiren işlemler doğrudan çalıştırılmaz ve onay ister.
           </Typography.Text>
 
-          <Space.Compact style={{ width: '100%' }}>
-            <Input
-              placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
-              aria-label="Asistana sorunuz"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onPressEnter={() => void handleAsk()}
-              disabled={loading || confirming}
-            />
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              loading={loading}
-              disabled={confirming}
-              onClick={() => void handleAsk()}
-            >
-              Sor
-            </Button>
-          </Space.Compact>
+          <FieldLabel label="Asistana sorunuz" layout="stacked">
+            <Space.Compact style={{ width: '100%' }}>
+              <Input
+                placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
+                aria-label="Asistana sorunuz"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onPressEnter={() => void handleAsk()}
+                disabled={loading || confirming}
+              />
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                loading={loading}
+                disabled={confirming}
+                onClick={() => void handleAsk()}
+              >
+                Sor
+              </Button>
+            </Space.Compact>
+          </FieldLabel>
 
           <Space wrap size={[8, 8]}>
             {SAMPLE_QUERIES.map((sample) => (
