@@ -18,7 +18,6 @@ export function LinesTable({ lines, onQuantityChange, onRemove }: LinesTableProp
       pagination={false}
       dataSource={lines}
       locale={{ emptyText: 'Henüz ürün eklenmedi.' }}
-      scroll={{ x: 640 }}
       columns={[
         {
           title: 'Ürün',
@@ -44,7 +43,6 @@ export function LinesTable({ lines, onQuantityChange, onRemove }: LinesTableProp
         {
           title: 'Adet',
           key: 'quantity',
-          width: 140,
           render: (_, line) => (
             <Space direction="vertical" size={0}>
               <InputNumber
@@ -71,7 +69,6 @@ export function LinesTable({ lines, onQuantityChange, onRemove }: LinesTableProp
         },
         {
           key: 'remove',
-          width: 48,
           render: (_, line) => (
             <Button
               type="text"

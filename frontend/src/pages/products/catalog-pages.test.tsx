@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { Category, CurrentUser, Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
 import { CategoriesPage } from '@/pages/categories/CategoriesPage';
+import { clickRowMenuItem } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import type { UserRole } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
@@ -109,6 +110,32 @@ describe('ProductsPage', () => {
     await waitFor(() => expect(get).toHaveBeenCalledWith('/products', expect.anything()));
     const call = get.mock.calls.find(([url]) => url === '/products');
     expect(call?.[1]?.params).toMatchObject({ page: 1, page_size: 20, is_active: 'true', sort: 'name' });
+  });
+
+  it('shows the SKU under the product name instead of a separate column', async () => {
+    signIn('admin');
+    mockGet([mouse]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+
+    const name = await screen.findByRole('link', { name: 'Kablosuz Mouse' });
+    expect(name.closest('td')).toHaveTextContent('ELK-0001');
+    expect(screen.queryByRole('columnheader', { name: /^SKU$/ })).not.toBeInTheDocument();
+  });
+
+  it('sorts by SKU when chosen in the Sıralama field', async () => {
+    signIn('admin');
+    const get = mockGet([]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/products', expect.anything()));
+
+    fireEvent.mouseDown(screen.getByLabelText('Sıralama'));
+    fireEvent.click(await screen.findByText('SKU (Z–A)'));
+    fireEvent.click(screen.getByRole('button', { name: /Ara/ }));
+
+    await waitFor(() => {
+      const last = get.mock.calls.filter(([url]) => url === '/products').at(-1);
+      expect(last?.[1]?.params).toMatchObject({ sort: '-sku' });
+    });
   });
 });
 
@@ -320,7 +347,7 @@ describe('CategoriesPage', () => {
     renderRoutes([{ path: '/categories', element: <CategoriesPage /> }], '/categories');
 
     const row = (await screen.findByText('Elektronik')).closest('tr') as HTMLElement;
-    fireEvent.click(within(row).getByText('Pasife Al'));
+    await clickRowMenuItem(row, 'Pasife Al');
 
     expect(
       await screen.findByText('Bu kategoride 12 aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.'),

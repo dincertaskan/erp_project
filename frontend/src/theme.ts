@@ -97,6 +97,8 @@ export const theme: ThemeConfig = {
       rowHoverBg: colors.surfaceHover,
       rowSelectedBg: colors.primarySoft,
       borderColor: colors.border,
+      cellFontSize: 13,
+      cellPaddingInline: 8,
     },
     Layout: {
       headerBg: colors.surface,
@@ -171,6 +173,8 @@ export const darkTheme: ThemeConfig = {
       rowHoverBg: darkColors.surfaceHover,
       rowSelectedBg: darkColors.primarySoft,
       borderColor: darkColors.border,
+      cellFontSize: 13,
+      cellPaddingInline: 8,
     },
     Layout: {
       headerBg: darkColors.surface,

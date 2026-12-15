@@ -18,13 +18,13 @@ import type { Supplier } from '@/api/purchasing';
 import { queryKeys } from '@/api/queryKeys';
 import type { Page } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
-import { ActionLink } from '@/components/ActionLink';
+import { RowActionButton, RowActions } from '@/components/RowActions';
+import { statusActionItem } from '@/components/statusActionItem';
 import { ActiveTag } from '@/components/StatusTag';
-import { StatusToggle } from '@/components/StatusToggle';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatNumber } from '@/utils/format';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 
 interface SupplierForm {
   name: string;
@@ -90,7 +90,7 @@ export function SuppliersPage() {
   });
 
   const columns: ProColumns<Supplier>[] = [
-    { title: 'Tedarikçi', dataIndex: 'name', width: 200 },
+    { title: 'Tedarikçi', dataIndex: 'name' },
     { title: 'Yetkili', dataIndex: 'contact_name', width: 160, render: (_, row) => row.contact_name ?? '–' },
     { title: 'Telefon', dataIndex: 'phone', width: 140, render: (_, row) => row.phone ?? '–' },
     { title: 'E-posta', dataIndex: 'email', width: 200, ellipsis: true, render: (_, row) => row.email ?? '–' },
@@ -98,7 +98,6 @@ export function SuppliersPage() {
       title: 'Ürün',
       dataIndex: 'product_count',
       align: 'right',
-      width: 80,
       tooltip: 'Varsayılan tedarikçisi bu olan aktif ürünler',
       render: (_, row) => <span className="tabular-nums">{formatNumber(row.product_count)}</span>,
     },
@@ -107,23 +106,21 @@ export function SuppliersPage() {
       ? [
           {
             title: 'İşlemler',
+            className: 'table-actions',
             valueType: 'option' as const,
-            width: 160,
-            render: (_: unknown, row: Supplier) => [
-              <ActionLink key="edit" onClick={() => openModal(row)}>
-                Düzenle
-              </ActionLink>,
-              <StatusToggle
-                key="status"
-                variant="link"
-                isActive={row.is_active}
-                title="Tedarikçi pasife alınsın mı?"
-                description="Pasif tedarikçiye yeni satın alma siparişi verilemez."
-                onChange={async (isActive) => {
-                  await statusChange.run({ supplier: row, isActive });
-                }}
-              />,
-            ],
+            render: (_: unknown, row: Supplier) => (
+              <RowActions
+                primary={<RowActionButton onClick={() => openModal(row)}>Düzenle</RowActionButton>}
+                items={[
+                  statusActionItem({
+                    isActive: row.is_active,
+                    title: 'Tedarikçi pasife alınsın mı?',
+                    description: 'Pasif tedarikçiye yeni satın alma siparişi verilemez.',
+                    onChange: (isActive) => statusChange.run({ supplier: row, isActive }),
+                  }),
+                ]}
+              />
+            ),
           },
         ]
       : []),
@@ -136,8 +133,7 @@ export function SuppliersPage() {
         actionRef={actionRef}
         columns={columns}
         search={false}
-        scroll={{ x: 1000 }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('tedarikçi')}
         options={{ search: { placeholder: 'Tedarikçi ara', allowClear: true }, density: false, setting: false }}
         locale={{ emptyText: 'Henüz tedarikçi yok.' }}
         request={async (params) => {

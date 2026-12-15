@@ -5,13 +5,14 @@ import type { Page, Product } from '@/api/types';
 import { BarcodeScannerModal } from '@/components/BarcodeScannerModal';
 import { CategoryTag } from '@/components/CategoryTag';
 import { ProductThumb } from '@/components/ProductThumb';
+import { RowActionButton, RowActions } from '@/components/RowActions';
 import { StatIcon } from '@/components/StatIcon';
 import { StockStatusTag } from '@/components/StatusTag';
 import { StockMovementModal, type ManualMovementType, type MovementProduct } from '@/components/StockMovementModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
 import { stockStatusLabels, type StockStatus } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 import {
   AppstoreOutlined,
   MinusOutlined,
@@ -67,12 +68,11 @@ export function StockPage() {
   };
 
   const columns: ProColumns<Product>[] = [
-    { title: 'SKU', dataIndex: 'sku', width: 120, sorter: true },
+    { title: 'SKU', className: 'cell-nowrap', dataIndex: 'sku', sorter: true },
     {
       title: 'Ürün',
       dataIndex: 'name',
       sorter: true,
-      width: 260,
       render: (_, row) => (
         <Space>
           <ProductThumb product={row} size={32} />
@@ -83,7 +83,6 @@ export function StockPage() {
     {
       title: 'Kategori',
       dataIndex: 'category',
-      width: 150,
       render: (_, row) => <CategoryTag category={row.category} />,
     },
     {
@@ -91,7 +90,6 @@ export function StockPage() {
       dataIndex: 'stock',
       sorter: true,
       align: 'right',
-      width: 120,
       render: (_, row) => (
         <strong
           className="tabular-nums"
@@ -105,49 +103,38 @@ export function StockPage() {
       title: 'Min. Stok',
       dataIndex: 'min_stock',
       align: 'right',
-      width: 100,
       render: (_, row) => formatNumber(row.min_stock),
     },
     {
       title: 'Durum',
       key: 'status',
-      width: 110,
       render: (_, row) => <StockStatusTag stock={row.stock} threshold={row.critical_threshold} />,
     },
     {
       title: 'Son Hareket',
+      className: 'cell-nowrap',
       dataIndex: 'last_movement_at',
-      width: 150,
       render: (_, row) => formatDateTime(row.last_movement_at),
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: 230,
-      render: (_, row) => [
-        <Button
-          key="in"
-          size="small"
-          icon={<PlusOutlined />}
-          style={{ color: 'var(--c-success)', borderColor: 'var(--c-success-border)' }}
-          onClick={() => setModal({ product: row, type: 'in' })}
-        >
-          Giriş
-        </Button>,
-        <Button
-          key="out"
-          size="small"
-          danger
-          icon={<MinusOutlined />}
-          onClick={() => setModal({ product: row, type: 'out' })}
-        >
-          Çıkış
-        </Button>,
-        <Link key="history" to={`/products/${row.id}`}>
-          Geçmiş
-        </Link>,
-      ],
+      render: (_, row) => (
+        <RowActions
+          primary={
+            <>
+              <RowActionButton icon={<PlusOutlined />} onClick={() => setModal({ product: row, type: 'in' })}>
+                Giriş
+              </RowActionButton>
+              <RowActionButton icon={<MinusOutlined />} onClick={() => setModal({ product: row, type: 'out' })}>
+                Çıkış
+              </RowActionButton>
+            </>
+          }
+          items={[{ key: 'history', label: 'Hareket geçmişi', to: `/products/${row.id}` }]}
+        />
+      ),
     },
   ];
 
@@ -213,9 +200,8 @@ export function StockPage() {
           actionRef={actionRef}
           columns={columns}
           search={false}
-          scroll={{ x: 1100 }}
           options={{ reload: true, density: false, setting: false }}
-          pagination={tablePagination}
+          pagination={tablePaginationOf('ürün')}
           params={filters}
           locale={{
             emptyText: filters.keyword ? `'${filters.keyword}' ile eşleşen ürün yok.` : 'Ürün bulunamadı.',

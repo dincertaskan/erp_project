@@ -275,10 +275,9 @@ export function StockCountDetailPage() {
           size="middle"
           dataSource={count.lines}
           pagination={false}
-          scroll={{ x: 980 }}
           locale={{ emptyText: isDraft ? 'Henüz ürün sayılmadı.' : 'Bu sayımda ürün yok.' }}
           columns={[
-            { title: 'SKU', dataIndex: ['product', 'sku'], width: 120 },
+            { title: 'SKU', dataIndex: ['product', 'sku'] },
             {
               title: 'Ürün',
               dataIndex: ['product', 'name'],
@@ -288,7 +287,6 @@ export function StockCountDetailPage() {
               title: 'Sistem Stoğu',
               dataIndex: 'system_qty',
               align: 'right',
-              width: 120,
               render: (_, line) => <span className="tabular-nums">{formatNumber(line.system_qty)}</span>,
             },
             {
@@ -301,21 +299,18 @@ export function StockCountDetailPage() {
               ),
               dataIndex: 'reserved_qty',
               align: 'right',
-              width: 190,
               render: (_, line) => <span className="tabular-nums">{formatNumber(line.reserved_qty)}</span>,
             },
             {
               title: 'Beklenen',
               dataIndex: 'expected_qty',
               align: 'right',
-              width: 110,
               render: (_, line) => <strong className="tabular-nums">{formatNumber(line.expected_qty)}</strong>,
             },
             {
               title: 'Sayılan',
               dataIndex: 'counted_qty',
               align: 'right',
-              width: 140,
               render: (_, line) =>
                 isDraft ? (
                   <CountedInput
@@ -331,7 +326,6 @@ export function StockCountDetailPage() {
               title: 'Fark',
               dataIndex: 'difference',
               align: 'right',
-              width: 100,
               render: (_, line) => <DifferenceText value={line.difference} />,
             },
             ...(isDraft
@@ -339,7 +333,6 @@ export function StockCountDetailPage() {
                   {
                     title: '',
                     key: 'actions',
-                    width: 60,
                     render: (_: unknown, line: StockCountLine) => (
                       <Button
                         type="text"

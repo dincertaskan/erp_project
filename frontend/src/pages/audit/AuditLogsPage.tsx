@@ -175,14 +175,12 @@ export function AuditLogsPage() {
       valueType: 'dateRange',
       initialValue: lastSevenDays(),
       fieldProps: { placeholder: ['Başlangıç', 'Bitiş'], 'aria-label': 'Tarih aralığı' },
-      width: 150,
       render: (_, row) => formatDateTime(row.created_at),
     },
     {
       title: 'Olay',
       dataIndex: 'event_type',
       valueType: 'select',
-      width: 160,
       fieldProps: { mode: 'multiple', placeholder: 'Tümü', maxTagCount: 'responsive', 'aria-label': 'Olay türü' },
       valueEnum: Object.fromEntries(Object.entries(auditEventLabels).map(([key, label]) => [key, { text: label }])),
       render: (_, row) => (
@@ -193,7 +191,6 @@ export function AuditLogsPage() {
       title: 'Kullanıcı',
       dataIndex: 'actor_id',
       valueType: 'select',
-      width: 200,
       fieldProps: { showSearch: true, placeholder: 'Kullanıcı ara', 'aria-label': 'Kullanıcı' },
       request: async ({ keyWords }) => searchUsers(keyWords as string | undefined),
       debounceTime: 300,
@@ -220,7 +217,6 @@ export function AuditLogsPage() {
       <ProTable<AuditLog, AuditFilters>
         rowKey="id"
         columns={columns}
-        scroll={{ x: 1100 }}
         search={{ labelWidth: 'auto', searchText: 'Filtrele', resetText: 'Filtreleri Temizle' }}
         options={{ reload: true, density: false, setting: false }}
         pagination={tablePagination}

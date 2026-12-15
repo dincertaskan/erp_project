@@ -118,7 +118,6 @@ export function OrderDetailPage() {
                 rowKey="id"
                 pagination={false}
                 dataSource={order.items}
-                scroll={{ x: 640 }}
                 columns={[
                   {
                     title: 'Ürün',

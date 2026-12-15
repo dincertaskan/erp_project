@@ -77,6 +77,7 @@ export function OrderReportTab() {
         <Space wrap size={12}>
           <DatePicker.RangePicker
             aria-label="Tarih aralığı"
+            placeholder={['Başlangıç', 'Bitiş']}
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -122,7 +123,6 @@ export function OrderReportTab() {
             rowKey="id"
             loading={report.isPending}
             dataSource={report.data?.rows ?? []}
-            scroll={{ x: 1200 }}
             locale={{ emptyText: <Empty description="Seçilen aralıkta kayıt yok." /> }}
             pagination={{
               current: page,

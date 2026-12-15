@@ -76,6 +76,7 @@ export function StockReportTab() {
         <Space wrap size={12}>
           <DatePicker.RangePicker
             aria-label="Tarih aralığı"
+            placeholder={['Başlangıç', 'Bitiş']}
             allowClear={false}
             value={draft.range}
             presets={getRangePresets()}
@@ -127,16 +128,15 @@ export function StockReportTab() {
             loading={report.isPending}
             dataSource={rows}
             pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-            scroll={{ x: 1000 }}
             locale={{ emptyText: <Empty description="Seçilen aralıkta kayıt yok." /> }}
             columns={[
-              { title: 'SKU', dataIndex: 'sku', width: 110 },
+              { title: 'SKU', dataIndex: 'sku' },
               {
                 title: 'Ürün',
                 dataIndex: 'name',
                 render: (_, row) => <Link to={`/products/${row.product_id}`}>{row.name}</Link>,
               },
-              { title: 'Kategori', dataIndex: 'category', width: 150 },
+              { title: 'Kategori', dataIndex: 'category' },
               { title: 'Dönem Başı', dataIndex: 'opening_stock', align: 'right', render: formatNumber },
               { title: 'Giriş', dataIndex: 'stock_in', align: 'right', render: formatNumber },
               { title: 'Çıkış', dataIndex: 'stock_out', align: 'right', render: formatNumber },

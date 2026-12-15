@@ -177,9 +177,8 @@ export function PurchaseOrderDetailPage() {
             size="middle"
             dataSource={order.lines}
             pagination={false}
-            scroll={{ x: 860 }}
             columns={[
-              { title: 'SKU', dataIndex: ['product', 'sku'], width: 120 },
+              { title: 'SKU', dataIndex: ['product', 'sku'] },
               {
                 title: 'Ürün',
                 dataIndex: ['product', 'name'],
@@ -189,35 +188,30 @@ export function PurchaseOrderDetailPage() {
                 title: 'Miktar',
                 dataIndex: 'quantity',
                 align: 'right',
-                width: 90,
                 render: (_, line) => formatNumber(line.quantity),
               },
               {
                 title: 'Birim Maliyet',
                 dataIndex: 'unit_cost',
                 align: 'right',
-                width: 130,
                 render: (_, line) => formatCurrency(line.unit_cost),
               },
               {
                 title: 'Tutar',
                 dataIndex: 'line_total',
                 align: 'right',
-                width: 130,
                 render: (_, line) => formatCurrency(line.line_total),
               },
               {
                 title: 'Teslim Alınan',
                 dataIndex: 'received_qty',
                 align: 'right',
-                width: 120,
                 render: (_, line) => formatNumber(line.received_qty),
               },
               {
                 title: 'Kalan',
                 dataIndex: 'remaining_qty',
                 align: 'right',
-                width: 90,
                 render: (_, line) =>
                   line.remaining_qty > 0 && order.status !== 'cancelled' ? (
                     <Typography.Text strong>{formatNumber(line.remaining_qty)}</Typography.Text>

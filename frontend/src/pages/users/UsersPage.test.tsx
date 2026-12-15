@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { User } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
+import { clickRowMenuItem, confirmDialog, findRowMenuItem } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import { UsersPage } from './UsersPage';
 
@@ -36,10 +37,11 @@ describe('UsersPage', () => {
     const ownRow = (await screen.findByText('yonetici@example.com')).closest('tr') as HTMLElement;
     const staffRow = screen.getByText('depo@example.com').closest('tr') as HTMLElement;
 
-    expect(within(ownRow).queryByRole('button', { name: 'Rol Ata' })).not.toBeInTheDocument();
-    expect(within(ownRow).getByText('Rol Ata')).toHaveStyle({ cursor: 'not-allowed' });
+    expect(within(ownRow).getByRole('button', { name: 'Rol Ata' })).toBeDisabled();
+    expect(await findRowMenuItem(ownRow, 'Pasife Al')).toHaveAttribute('aria-disabled', 'true');
     expect(within(staffRow).getByText('Depo Personeli')).toBeInTheDocument();
-    expect(within(staffRow).getByRole('button', { name: 'Pasife Al' })).toBeInTheDocument();
+    expect(within(staffRow).getByRole('button', { name: 'Rol Ata' })).toBeEnabled();
+    expect(await findRowMenuItem(staffRow, 'Pasife Al')).toBeInTheDocument();
   });
 
   const renderPage = () => {
@@ -72,10 +74,10 @@ describe('UsersPage', () => {
     const get = renderPage();
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: { ...staff, is_active: false } });
 
-    fireEvent.click(within(await findStaffRow()).getByRole('button', { name: 'Pasife Al' }));
-    const popup = (await screen.findByText('Hesap pasife alınsın mı?')).closest('.ant-popover') as HTMLElement;
+    await clickRowMenuItem(await findStaffRow(), 'Pasife Al');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Hesap pasife alınsın mı?');
     expect(patch).not.toHaveBeenCalled();
-    fireEvent.click(within(popup).getByRole('button', { name: 'Pasife Al' }));
+    await confirmDialog('Pasife Al');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/users/2/status', { is_active: false }));
     expect(await screen.findByText('Hesap pasife alındı; kullanıcı giriş yapamaz.')).toBeInTheDocument();

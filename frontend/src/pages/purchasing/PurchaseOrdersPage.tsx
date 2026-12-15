@@ -13,7 +13,7 @@ import { PurchaseOrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDate, formatNumber } from '@/utils/format';
 import { purchaseOrderStatusLabels, type PurchaseOrderStatus } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 import { PurchaseOrderFormModal } from './PurchaseOrderFormModal';
 
 interface OrderFilters {
@@ -48,26 +48,23 @@ export function PurchaseOrdersPage() {
     {
       title: 'Sipariş Kodu',
       dataIndex: 'code',
-      width: 170,
       render: (_, row) => <Link to={`/purchase-orders/${row.id}`}>{row.code}</Link>,
     },
     {
       title: 'Durum',
       dataIndex: 'status',
       valueType: 'select',
-      width: 170,
       valueEnum: Object.fromEntries(
         Object.entries(purchaseOrderStatusLabels).map(([key, label]) => [key, { text: label }]),
       ),
       render: (_, row) => <PurchaseOrderStatusTag status={row.status} />,
     },
-    { title: 'Tedarikçi', dataIndex: ['supplier', 'name'], search: false, width: 200 },
+    { title: 'Tedarikçi', dataIndex: ['supplier', 'name'], search: false },
     {
       title: 'Ürün',
       dataIndex: 'line_count',
       search: false,
       align: 'right',
-      width: 70,
       render: (_, row) => formatNumber(row.line_count),
     },
     {
@@ -75,21 +72,18 @@ export function PurchaseOrdersPage() {
       dataIndex: 'total_cost',
       search: false,
       align: 'right',
-      width: 130,
       render: (_, row) => <span className="tabular-nums">{formatCurrency(row.total_cost)}</span>,
     },
     {
       title: 'Sipariş Tarihi',
       dataIndex: 'order_date',
       search: false,
-      width: 120,
       render: (_, row) => formatDate(row.order_date),
     },
     {
       title: 'Beklenen Teslim',
       dataIndex: 'expected_date',
       search: false,
-      width: 190,
       render: (_, row) => <ExpectedDate order={row} />,
     },
     {
@@ -117,10 +111,9 @@ export function PurchaseOrdersPage() {
       <ProTable<PurchaseOrderListItem, OrderFilters>
         rowKey="id"
         columns={columns}
-        scroll={{ x: 1000 }}
         options={{ reload: true, density: false, setting: false }}
         search={{ labelWidth: 'auto', searchText: 'Filtrele', resetText: 'Temizle' }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('sipariş')}
         locale={{ emptyText: 'Henüz satın alma siparişi yok.' }}
         request={async (params) => {
           const { data } = await api.get<Page<PurchaseOrderListItem>>('/purchase-orders', {
