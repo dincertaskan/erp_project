@@ -368,9 +368,7 @@ describe('StockRecommendationsPage', () => {
           decision_note: null,
           decided_at: null,
           created_at: '2026-12-06T10:00:00Z',
-          forecast_band: [
-            { forecast_week: '2026-12-14', q10: 10, q50: 20, q90: 30, model_name: 'lgbm' },
-          ],
+          forecast_band: [{ forecast_week: '2026-12-14', q10: 10, q50: 20, q90: 30, model_name: 'lgbm' }],
           top_features: [
             { feature: 'trend', label: 'Talep trendi', contribution: 8.5, direction: 'up' },
             { feature: 'season', label: 'Mevsim etkisi', contribution: -4.2, direction: 'down' },

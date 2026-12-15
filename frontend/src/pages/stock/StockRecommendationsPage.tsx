@@ -275,11 +275,7 @@ export function StockRecommendationsPage() {
               {topFeatures.map((feat) => {
                 const isUp = feat.direction === 'up';
                 const isDown = feat.direction === 'down';
-                const badgeColor = isUp
-                  ? token.colorSuccess
-                  : isDown
-                    ? token.colorError
-                    : token.colorTextSecondary;
+                const badgeColor = isUp ? token.colorSuccess : isDown ? token.colorError : token.colorTextSecondary;
                 const dirLabel = isUp ? 'Artırıcı' : isDown ? 'Azaltıcı' : 'Nötr';
                 const sign = feat.contribution > 0 ? '+' : '';
                 return (

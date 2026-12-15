@@ -727,6 +727,7 @@ def test_forecast_band_lists_one_row_per_upcoming_week(db, forecast_history):
 
 def test_top_features_from_band_returns_top_3_sorted():
     from datetime import date
+
     from app.schemas.recommendation import ForecastBandPoint
     from app.services.recommendation_service import RecommendationService
 
