@@ -29,6 +29,9 @@ from app.models import (
     AuditEvent,
     AuditLog,
     Notification,
+    Order,
+    OrderItem,
+    OrderStatus,
     Product,
     PurchaseOrder,
     PurchaseOrderLine,
@@ -181,6 +184,10 @@ DEMO_PRODUCT_SUPPLIERS = {
 # Olist ürünleri: her kategoriden en fazla bu kadar ürün (önce kritik stoktakiler), toplamda en fazla OLIST_LIMIT.
 OLIST_PER_CATEGORY = 6
 OLIST_LIMIT = 400
+# Olist ürünlerinin kritik stok eşiği: veri setindeki toplam satış adedinin bu kadarda biri (aşağı yuvarlanır).
+# Aktarımdaki alt sınır (2) çok satmamış on binlerce ürünü kritik stoğa düşürüyordu; bu oranla yalnızca
+# gerçekten satışı olan ürünlerin eşiği stoklarının üstünde kalır (Olist demosunda ürünlerin yaklaşık %1,5'i).
+OLIST_THRESHOLD_DIVISOR = 5
 
 # --- Satın alma siparişleri ---
 
@@ -717,12 +724,36 @@ def _plan_audit_actions(run: _Run) -> None:
         run.schedule(run.at(*FAILED_LOGIN_AT), failed_login)
 
 
+def calibrate_olist_thresholds(db: Session) -> int:
+    """Olist ürünlerinin min_stock değerini satış adedine göre ayarlar; değişen ürün sayısını döndürür.
+
+    Eşik = iptal edilmemiş siparişlerdeki toplam adet // OLIST_THRESHOLD_DIVISOR. Hiç satmamış ya da az satmış
+    ürünlerde eşik 0 olur ve bu ürünler kritik stok ile öneri listelerine girmez. Tekrar çalıştırılabilir.
+    """
+    sold = (
+        select(func.coalesce(func.sum(OrderItem.quantity), 0))
+        .join(Order, Order.id == OrderItem.order_id)
+        .where(OrderItem.product_id == Product.id, Order.status != OrderStatus.CANCELLED)
+        .scalar_subquery()
+    )
+    threshold = sold // OLIST_THRESHOLD_DIVISOR
+    changed = db.execute(
+        update(Product)
+        .where(Product.source == RecordSource.OLIST, Product.min_stock != threshold)
+        .values(min_stock=threshold)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    return changed
+
+
 def seed_modules(db: Session) -> dict[str, int]:
     """Tedarikçi, satın alma, sayım, öneri, bildirim ve denetim demo verisini servislerle yükler.
 
     Servisler her adımda commit eder. Sonuç: yeni oluşturulan kayıt sayıları.
     """
     result = {
+        "thresholds_calibrated": 0,
         "suppliers_created": 0,
         "products_assigned": 0,
         "purchase_orders_created": 0,
@@ -736,6 +767,7 @@ def seed_modules(db: Session) -> dict[str, int]:
     if admin is None or warehouse is None:
         return result
 
+    result["thresholds_calibrated"] = calibrate_olist_thresholds(db)
     run = _Run(db=db, admin=admin, warehouse=warehouse, now=clock.now(), result=result)
     _plan_suppliers(run)
     _plan_assignment(run)
