@@ -132,11 +132,22 @@ GROUP_TITLES = {
 }
 
 
+# Ekrandaki tablonun başlığıyla aynı ifade: "Kategoriye göre, 01.11.2026 – 30.11.2026"
+GROUP_PHRASES = {
+    SalesGroupBy.DAY: "Güne göre",
+    SalesGroupBy.WEEK: "Haftaya göre",
+    SalesGroupBy.MONTH: "Aya göre",
+    SalesGroupBy.PRODUCT: "Ürüne göre",
+    SalesGroupBy.CATEGORY: "Kategoriye göre",
+}
+
+
 def sales_report_xlsx(report: SalesReport) -> bytes:
     t = report.totals
+    period = f"{report.date_from:%d.%m.%Y} – {report.date_to:%d.%m.%Y}"
     return build_xlsx(
         sheet_title="Satış Raporu",
-        title=f"Satış Raporu · {report.date_from:%d.%m.%Y} – {report.date_to:%d.%m.%Y}",
+        title=f"Satış Raporu · {GROUP_PHRASES[report.group_by]}, {period}",
         note="Ciro: onaylanmış ve iptal edilmemiş siparişler. Maliyet ürünlerin güncel maliyetiyle hesaplanmıştır.",
         headers=[GROUP_TITLES[report.group_by], "Sipariş Sayısı", "Satılan Adet", "Ciro", "Maliyet", "Brüt Kâr"],
         rows=([r.label, r.order_count, r.quantity, r.revenue, r.cost, r.gross_profit] for r in report.rows),

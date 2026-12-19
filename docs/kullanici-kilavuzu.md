@@ -377,9 +377,9 @@ Geçerli bir kod varken "Giriş Hesabı" alanında kodun son geçerlilik tarihi 
 ### Raporlar ve Excel'e aktarma
 
 1. "Raporlar" sayfasında "Satış Raporu", "Stok Raporu" ya da "Sipariş Raporu" sekmesini seçin.
-2. Tarih aralığını seçin. Satış raporunda kategori ve gruplama ("Gruplama: Gün", "Hafta", "Ay", "Ürün", "Kategori"), stok raporunda kategori, sipariş raporunda durum filtresi vardır.
+2. Tarih aralığını seçin. Satış raporunda kategori filtresi ve "Gruplama" düğmeleri ("Gün", "Hafta", "Ay", "Ürün", "Kategori"), stok raporunda kategori, sipariş raporunda durum filtresi vardır.
 3. "Listele" butonuna basın. Satış raporunda "Ciro", "Maliyet", "Brüt Kâr" ve "Satılan Adet"; stok raporunda "Dönem Başı", "Dönem Sonu", "Dönem İçi Giriş", "Dönem İçi Çıkış" ve "Stok Değeri (dönem sonu)" gösterilir.
-4. "Excel'e Aktar" butonuyla aynı rapor `.xlsx` dosyası olarak iner.
+4. Satış raporu tablosunun üstünde raporun neye göre gruplandığı ve tarih aralığı yazar (ör. "Kategoriye göre, 01.11.2026 – 30.11.2026"). "Excel'e Aktar" butonuyla son listelenen rapor `.xlsx` dosyası olarak iner; dosyanın başlığında da aynı bilgi yer alır. Filtreleri değiştirip "Listele"ye basmadıysanız sayfa bunu bildirir.
 
 Rapor aralığı en fazla 3 yıl olabilir. Maliyet ve stok değeri ürünlerin güncel maliyetiyle hesaplanır.
 
