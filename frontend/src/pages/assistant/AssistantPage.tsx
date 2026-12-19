@@ -2,9 +2,10 @@ import { RobotOutlined, SendOutlined, WarningOutlined } from '@ant-design/icons'
 import { FieldLabel } from '@/components/FieldLabel';
 import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   confirmAssistantQuery,
+  fetchAssistantSampleQueries,
   sendAssistantQuery,
   validateAssistantSuite,
   type AssistantQueryResponse,
@@ -22,14 +23,6 @@ import {
   type StockMovementType,
   type StockStatus,
 } from '@/utils/labels';
-
-const SAMPLE_QUERIES = [
-  'Genel stok özeti nedir?',
-  'Kritik stoktaki ürünleri listele',
-  'Hangi kategoride gelecek ay stoksuz kalabiliriz?',
-  'Son 30 günün satış raporu nedir?',
-  'Kritik ürünler için sipariş taslağı oluştur',
-];
 
 function extractScalarMetrics(data: Record<string, unknown>): Array<[string, string | number]> {
   return Object.entries(data)
@@ -193,6 +186,22 @@ export function AssistantPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<AssistantQueryResponse | null>(null);
   const [validationReport, setValidationReport] = useState<AssistantValidationReport | null>(null);
+  // Hazır sorular sunucudan gelir: yalnızca rolün yetkili olduğu araçlara giden sorular gösterilir.
+  const [sampleQueries, setSampleQueries] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetchAssistantSampleQueries()
+      .then((items) => {
+        if (active) setSampleQueries(items);
+      })
+      .catch(() => {
+        // Hazır sorular yüklenemezse kullanıcı sorusunu yine yazabilir.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleRunValidation() {
     setValidating(true);
@@ -282,7 +291,7 @@ export function AssistantPage() {
           <FieldLabel label="Asistana sorunuz" layout="stacked">
             <Space.Compact style={{ width: '100%' }}>
               <Input
-                placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
+                placeholder="Örn: Kritik stoktaki ürünleri listele"
                 aria-label="Asistana sorunuz"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -301,8 +310,8 @@ export function AssistantPage() {
             </Space.Compact>
           </FieldLabel>
 
-          <Space wrap size={[8, 8]}>
-            {SAMPLE_QUERIES.map((sample) => (
+          <Space wrap size={[8, 8]} aria-label="Hazır sorular">
+            {sampleQueries.map((sample) => (
               <Button
                 key={sample}
                 size="small"

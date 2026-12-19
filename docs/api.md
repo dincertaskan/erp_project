@@ -192,11 +192,11 @@ Kargo bilgisi: kargoya verilen siparişte `tracking_number` (5–40 karakter; ya
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
-| GET | `/orders` | Personel | Sipariş listesi (sayfalı; `status`, `search`, `customer_id`, `from`, `to`). Depo personeli yalnızca Hazırlanıyor ve Kargolandı durumlarını görür | |
+| GET | `/orders` | Personel | Sipariş listesi (sayfalı; `status`, `search`, `customer_id`, `from`, `to`). Depo personeli yalnızca Hazırlanıyor ve Kargolandı durumlarını görür. Her satırda `stock_sufficient` döner: Onay Bekliyor siparişte bütün kalemlerin stoğu yetiyorsa `true`, en az bir kalemde yetmiyorsa `false`, diğer durumlarda `null` (liste sorgusunun içinde hesaplanır, sayfadaki sipariş sayısı kadar ek sorgu çalışmaz) | |
 | POST | `/orders` | Yönetici | Müşteri adına sipariş girer (Onay Bekliyor); stok yetmeyen kalemler `shortages` alanında bildirilir | `CUSTOMER_NOT_FOUND`, `CUSTOMER_INACTIVE`, `PRODUCT_NOT_FOUND`, `PRODUCT_INACTIVE` (400) |
 | POST | `/orders/pick-list` | Personel | Toplama listesi: `{order_ids}` (1–200) siparişlerin kalemleri ürün başına toplanır, SKU sırasıyla | `ORDERS_NOT_PREPARING` (422, `details.order_codes`), `NOT_FOUND` (404) |
 | POST | `/orders/bulk-ship` | Personel | `{order_ids, shipments?}` (1–200) siparişleri tek işlemde Hazırlanıyor → Kargolandı yapar; biri bile uygun değilse hiçbiri değişmez. `shipments` isteğe bağlı `[{order_id, tracking_number, carrier?}]` listesidir; takip numarası verilmeyen siparişler numarasız kargolanır, numara sonradan `PUT /orders/{order_id}/shipment` ile eklenir | `ORDERS_NOT_PREPARING` (409, `details.order_codes`), `NOT_FOUND` (404), `VALIDATION_ERROR` (422; seçilmeyen ya da tekrarlanan sipariş, geçersiz takip numarası) |
-| GET | `/orders/{order_id}` | Personel | Sipariş detayı ve izin verilen işlemler (`allowed_actions`) | `NOT_FOUND` (404) |
+| GET | `/orders/{order_id}` | Personel | Sipariş detayı ve izin verilen işlemler (`allowed_actions`); Onay Bekliyor siparişte stoğu yetmeyen kalemler `shortages` alanında, özet `stock_sufficient` alanında döner (diğer durumlarda `null`) | `NOT_FOUND` (404) |
 | POST | `/orders/{order_id}/approve` | Yönetici | Onay Bekliyor → Hazırlanıyor; tüm kalemlerin stoğu tek işlemde düşülür | `INSUFFICIENT_STOCK` (409, `details` içinde tüm eksikler), `INVALID_TRANSITION` (409) |
 | POST | `/orders/{order_id}/ship` | Personel | Hazırlanıyor → Kargolandı; gövde `{tracking_number, carrier?}`, takip numarası zorunlu | `VALIDATION_ERROR` (422), `INVALID_TRANSITION` (409) |
 | PUT | `/orders/{order_id}/shipment` | Personel | Kargolandı durumundaki uygulama siparişinin takip numarasını ve kargo firmasını düzeltir (`{tracking_number, carrier?}`); değişiklik denetim günlüğüne `order_shipment_updated` olarak yazılır | `SHIPMENT_NOT_EDITABLE` (409), `VALIDATION_ERROR` (422), `NOT_FOUND` (404) |
@@ -253,6 +253,7 @@ Doğal dil ERP asistanı (PBI-49) personel aracıdır. Sorgu ve onay uçları ya
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
+| GET | `/assistant/sample-queries` | Yönetici, Depo Personeli | Asistan ekranındaki hazır sorulardan kullanıcının rolüyle yanıt alabileceklerini döner (`items`); her sorunun yönlendirildiği aracın rol yetkisine göre süzülür (depo personeli satış raporu ve tahmin sorularını görmez) | `FORBIDDEN` (403, müşteri) |
 | POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`, 1–500 karakter) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
 | POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403, müşteri), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
 | POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | `FORBIDDEN` (403, yönetici dışı) |
@@ -273,6 +274,6 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | POST | `/me/demand-requests/seen` | Müşteri | Stoğa giren ürün bildirimlerini kapatır (204); kapatılanlar bir daha listelenmez | `NO_CUSTOMER_PROFILE` (403) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
-| GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |
+| GET | `/me/orders` | Müşteri | Kendi siparişleri, en yenisi önce (sayfalı; `status_group`, `search`, `from`, `to`). Her siparişte `payment_method` döner; sepet, son siparişin ödeme yöntemini varsayılan seçer | |
 | GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı; kargolanmışsa `tracking_number`, `carrier` ve `estimated_delivery` dahil | `NOT_FOUND` (404) |
 | POST | `/me/orders/{order_id}/cancel` | Müşteri | Onay bekleyen siparişini iptal eder | `CANNOT_CANCEL` (409) |

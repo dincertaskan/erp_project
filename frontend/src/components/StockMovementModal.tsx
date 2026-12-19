@@ -19,6 +19,8 @@ export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'c
 interface StockMovementModalProps {
   product: MovementProduct | null;
   initialType?: ManualMovementType;
+  /** Miktar kutusuna önerilen değer (ör. siparişteki eksik miktar); verilmezse kutu boş açılır */
+  initialQuantity?: number;
   onClose: () => void;
   onSaved?: (result: StockMovementResult) => void;
 }
@@ -30,6 +32,17 @@ interface MovementForm {
 }
 
 /** E-16 Stok Girişi/Çıkışı. İşlemi yapan kişi oturumdan alınır; yetersiz stokta sunucu 409 döner. */
+const movementTypeTitles: Record<ManualMovementType, string> = {
+  in: 'Stok Girişi',
+  out: 'Stok Çıkışı',
+};
+
+/** Kayıttan sonraki bildirim: "Stok 413 adetten 414 adede çıktı" */
+function movementResultMessage({ movement }: StockMovementResult): string {
+  const verb = movement.new_stock >= movement.previous_stock ? 'çıktı' : 'indi';
+  return `Stok ${formatNumber(movement.previous_stock)} adetten ${formatNumber(movement.new_stock)} adede ${verb}.`;
+}
+
 export function StockMovementModal({ product, initialType = 'in', ...rest }: StockMovementModalProps) {
   if (!product) return null;
   // Her açılışta form ve önizleme sıfırdan kurulur.
@@ -39,6 +52,7 @@ export function StockMovementModal({ product, initialType = 'in', ...rest }: Sto
 function MovementDialog({
   product,
   initialType,
+  initialQuantity,
   onClose,
   onSaved,
 }: Omit<StockMovementModalProps, 'product' | 'initialType'> & {
@@ -74,7 +88,7 @@ function MovementDialog({
           description: values.description?.trim() || null,
         })
       ).data,
-    successMessage: (data) => `Stok güncellendi: ${formatNumber(data.product.stock)} adet`,
+    successMessage: movementResultMessage,
     onSuccess: (data) => {
       invalidateStock(queryClient);
       onSaved?.(data);
@@ -92,7 +106,7 @@ function MovementDialog({
   return (
     <Modal
       open
-      title="Stok İşlemi"
+      title={movementTypeTitles[type]}
       width={480}
       okText="Kaydet"
       cancelText="Vazgeç"
@@ -117,11 +131,12 @@ function MovementDialog({
         layout="vertical"
         requiredMark={false}
         onFinish={save.run}
-        initialValues={{ movement_type: initialType }}
+        initialValues={{ movement_type: initialType, quantity: initialQuantity }}
       >
         <Form.Item name="movement_type" label="İşlem Türü">
           <Segmented
             block
+            className={`movement-type-switch movement-type-switch--${type}`}
             options={[
               { label: 'Giriş', value: 'in' },
               { label: 'Çıkış', value: 'out' },
@@ -148,7 +163,7 @@ function MovementDialog({
             },
           ]}
         >
-          <InputNumber min={1} precision={0} style={{ width: '100%' }} autoFocus placeholder="0" />
+          <InputNumber min={1} precision={0} style={{ width: '100%' }} autoFocus placeholder="Miktar girin" />
         </Form.Item>
         <Form.Item
           name="description"

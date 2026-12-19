@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { BulkShipment, PickList } from '@/api/orders';
 import { CarrierInput } from '@/components/ShipmentModal';
 import { formatNumber } from '@/utils/format';
-import { trackingNumberRules } from '@/utils/shipment';
+import { lastCarrier, trackingNumberRules } from '@/utils/shipment';
 
 type BulkOrder = PickList['orders'][number];
 
@@ -40,6 +40,7 @@ function BulkShipDialog({ orders, onSubmit, onClose }: Omit<BulkShipModalProps, 
     setSaving(true);
     try {
       await onSubmit(shipments);
+      lastCarrier.remember(carrier);
       onClose();
     } catch {
       // Hata mesajını çağıran gösterir; pencere açık kalır.
@@ -65,7 +66,7 @@ function BulkShipDialog({ orders, onSubmit, onClose }: Omit<BulkShipModalProps, 
         Hazırlanıyor durumunda değilse hiçbiri değişmez. Takip numarası boş bırakılan siparişlere numara sonradan
         sipariş detayından eklenebilir.
       </Typography.Paragraph>
-      <Form form={form} layout="vertical" onFinish={onFinish}>
+      <Form form={form} layout="vertical" initialValues={{ carrier: lastCarrier.get() }} onFinish={onFinish}>
         <Form.Item name="carrier" label="Kargo Firması">
           <CarrierInput />
         </Form.Item>

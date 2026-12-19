@@ -4,7 +4,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, event, select
 
 from app.core.clock import BUSINESS_TZ
 from app.core.config import settings
@@ -423,6 +423,54 @@ def test_list_with_status_counts_and_search(client, admin, customer, make_produc
     assert preparing["total"] == 1
     assert preparing["counts_by_status"] == {"pending": 1, "preparing": 1}
     assert [o["id"] for o in by_code["items"]] == [first["id"]]
+
+
+def test_list_reports_stock_sufficiency_only_for_pending_orders(client, admin, customer, make_product):
+    plenty = make_product(stock=10)
+    scarce = make_product(stock=2)
+    enough = create_order(client, admin, customer, [(plenty, 3)]).json()
+    short = create_order(client, admin, customer, [(plenty, 1), (scarce, 3)]).json()
+    exact = create_order(client, admin, customer, [(scarce, 2)]).json()
+    approved = create_order(client, admin, customer, [(plenty, 1)]).json()
+    act(client, admin, approved["id"], "approve")
+
+    body = client.get("/orders", headers=auth_headers(admin)).json()
+    by_id = {o["id"]: o["stock_sufficient"] for o in body["items"]}
+
+    assert by_id == {enough["id"]: True, short["id"]: False, exact["id"]: True, approved["id"]: None}
+    detail = client.get(f"/orders/{short['id']}", headers=auth_headers(admin)).json()
+    assert detail["stock_sufficient"] is False
+    assert client.get(f"/orders/{approved['id']}", headers=auth_headers(admin)).json()["stock_sufficient"] is None
+
+
+def _list_statement_count(client, db, admin) -> int:
+    statements: list[str] = []
+    connection = db.connection()
+
+    def record(conn, cursor, statement, *args):
+        statements.append(statement)
+
+    event.listen(connection, "before_cursor_execute", record)
+    try:
+        response = client.get("/orders", headers=auth_headers(admin), params={"page_size": 50})
+    finally:
+        event.remove(connection, "before_cursor_execute", record)
+    assert response.status_code == 200
+    return len(statements)
+
+
+def test_list_query_count_does_not_grow_with_the_number_of_orders(client, db, admin, customer, make_product):
+    products = [make_product(stock=2) for _ in range(3)]
+    create_order(client, admin, customer, [(products[0], 1)])
+    db.expire_all()
+    with_one = _list_statement_count(client, db, admin)
+
+    for _ in range(5):
+        create_order(client, admin, customer, [(p, 3) for p in products])
+    db.expire_all()
+    with_six = _list_statement_count(client, db, admin)
+
+    assert with_six == with_one
 
 
 def test_warehouse_only_sees_preparing_and_shipped(client, admin, warehouse, customer, make_product):

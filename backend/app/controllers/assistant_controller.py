@@ -7,7 +7,7 @@ from app.core.deps import require_roles
 from app.core.routing import SessionReleasingRoute
 from app.models import User, UserRole
 from app.schemas.common import RequestModel
-from app.services.assistant_service import AssistantService
+from app.services.assistant_service import AssistantService, sample_queries_for
 
 router = APIRouter(prefix="/assistant", tags=["Asistan"], route_class=SessionReleasingRoute)
 
@@ -22,6 +22,12 @@ class AssistantQueryRequest(RequestModel):
 class AssistantConfirmRequest(RequestModel):
     tool: str = Field(..., min_length=1, max_length=100)
     query: str = Field(..., min_length=1, max_length=500)
+
+
+@router.get("/sample-queries")
+def list_sample_queries(actor: User = Depends(staff_only)) -> dict[str, list[str]]:
+    """Kullanıcının rolüyle yanıt alabileceği hazır sorular."""
+    return {"items": sample_queries_for(actor.role)}
 
 
 @router.post("/query")

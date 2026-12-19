@@ -176,7 +176,7 @@ describe('ProductDetailPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Stok Girişi/Çıkışı' }));
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Stok İşlemi');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Stok Girişi');
   });
 
   it('asks the same question as the list before deactivating and refreshes the stock badge', async () => {

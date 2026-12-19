@@ -4,7 +4,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, and_, case, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -15,6 +15,7 @@ from app.models import (
     OrderItem,
     OrderStatus,
     OrderStatusHistory,
+    Product,
     RecordSource,
     StockMovement,
 )
@@ -29,6 +30,19 @@ def item_count_column():
         .correlate(Order)
         .scalar_subquery()
         .label("item_count")
+    )
+
+
+def stock_sufficient_column():
+    """Onay bekleyen siparişte bütün kalemlerin stoğu yetiyor mu; diğer durumlarda NULL.
+
+    Liste sorgusuna eklenen ilişkili alt sorgudur: sayfadaki sipariş sayısı kadar ek sorgu çalıştırmaz.
+    """
+    short_item = exists().where(
+        and_(OrderItem.order_id == Order.id, OrderItem.product_id == Product.id, OrderItem.quantity > Product.stock)
+    )
+    return case((Order.status == OrderStatus.PENDING, ~short_item.correlate(Order)), else_=None).label(
+        "stock_sufficient"
     )
 
 
@@ -81,17 +95,19 @@ class OrderRepository:
             query = query.where(Order.created_at <= filters.date_to)
         return query
 
-    def list(self, filters: OrderFilters, *, offset: int, limit: int) -> tuple[list[tuple[Order, int]], int]:
+    def list(
+        self, filters: OrderFilters, *, offset: int, limit: int
+    ) -> tuple[list[tuple[Order, int, bool | None]], int]:
         query = self._filtered(select(Order), filters)
         total = self.db.scalar(select(func.count()).select_from(query.subquery()))
         rows = self.db.execute(
-            query.add_columns(item_count_column())
+            query.add_columns(item_count_column(), stock_sufficient_column())
             .options(joinedload(Order.customer))
             .order_by(Order.created_at.desc(), Order.id.desc())
             .offset(offset)
             .limit(limit)
         ).all()
-        return [(row[0], row[1]) for row in rows], total
+        return [(row[0], row[1], row[2]) for row in rows], total
 
     def counts_by_status(self, filters: OrderFilters) -> dict[OrderStatus, int]:
         """Durum sekmelerindeki sayılar: durum dışındaki filtreler uygulanır."""

@@ -171,6 +171,8 @@ class MyOrderSummary(ApiModel):
     item_count: int
     preview: list[MyOrderItem]
     can_cancel: bool
+    # Sepette son kullanılan ödeme yöntemi varsayılan seçilir.
+    payment_method: PaymentMethod
 
 
 class MyStatusStep(ApiModel):
@@ -180,7 +182,6 @@ class MyStatusStep(ApiModel):
 
 class MyOrderDetail(MyOrderSummary):
     items: list[MyOrderItem]
-    payment_method: PaymentMethod
     shipping_address: str | None
     note: str | None
     # Personel adları müşteriye gösterilmez; yalnızca durum ve tarih.
