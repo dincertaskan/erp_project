@@ -10,6 +10,8 @@ export const homePathByRole: Record<UserRole, string> = {
 export const STAFF_ROLES: UserRole[] = ['admin', 'warehouse'];
 export const ADMIN_ONLY: UserRole[] = ['admin'];
 export const CUSTOMER_ONLY: UserRole[] = ['customer'];
+/** Elle stok girişi/çıkışı yapabilen roller; arka uçta POST /stock/movements aynı rolleri kabul eder. */
+export const STOCK_MOVEMENT_ROLES: UserRole[] = STAFF_ROLES;
 
 /** Girişten sonra dönülecek adres: yalnızca uygulama içi yollar kabul edilir */
 export function safeRedirect(value: string | null): string | null {

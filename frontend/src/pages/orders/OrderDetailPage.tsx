@@ -2,19 +2,22 @@ import { queryKeys } from '@/api/queryKeys';
 import { OrderTimeline } from '@/components/OrderTimeline';
 import { DetailState } from '@/components/DetailState';
 import { PageContainer } from '@ant-design/pro-components';
-import { EditOutlined } from '@ant-design/icons';
+import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Descriptions, Row, Space, Table, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api } from '@/api/client';
-import type { OrderDetail, OrderItem, ShipmentInput } from '@/api/orders';
+import { api, errorMessage } from '@/api/client';
+import type { OrderDetail, OrderItem, ShipmentInput, Shortage } from '@/api/orders';
+import type { ProductDetail } from '@/api/types';
+import { STOCK_MOVEMENT_ROLES } from '@/auth/roles';
 import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
 import { ProductThumb } from '@/components/ProductThumb';
 import { ShipmentInfo } from '@/components/ShipmentInfo';
 import { ShipmentModal } from '@/components/ShipmentModal';
 import { MovementQuantity, MovementTypeTag, OrderStatusTag } from '@/components/StatusTag';
+import { StockMovementModal, type MovementProduct } from '@/components/StockMovementModal';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { paymentMethodLabels } from '@/utils/labels';
 import { useApiMutation } from '@/hooks/useApiMutation';
@@ -26,10 +29,15 @@ export function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { message } = App.useApp();
   const isAdmin = user?.role === 'admin';
   const queryClient = useQueryClient();
   const queryKey = queryKeys.orders.detail(id);
   const [editingShipment, setEditingShipment] = useState(false);
+  const canEnterStock = !!user && STOCK_MOVEMENT_ROLES.includes(user.role);
+  // Eksik ürün için açılan stok girişi: ürün, eksik miktar önerisiyle birlikte tutulur.
+  const [stockEntry, setStockEntry] = useState<{ product: MovementProduct; quantity: number } | null>(null);
+  const [loadingProductId, setLoadingProductId] = useState<number | null>(null);
 
   const {
     data: order,
@@ -53,6 +61,22 @@ export function OrderDetailPage() {
   });
 
   usePageTitle(order ? `Sipariş ${order.order_code}` : 'Sipariş Detayı');
+
+  // Pencerenin kritik stok uyarısı için ürünün eşiği gerekir; ürün bilgisi pencere açılmadan alınır.
+  const openStockEntry = async (shortage: Shortage) => {
+    setLoadingProductId(shortage.product_id);
+    try {
+      const product = await queryClient.fetchQuery({
+        queryKey: queryKeys.products.detail(String(shortage.product_id)),
+        queryFn: async () => (await api.get<ProductDetail>(`/products/${shortage.product_id}`)).data,
+      });
+      setStockEntry({ product, quantity: shortage.requested - shortage.available });
+    } catch (err) {
+      message.error(errorMessage(err));
+    } finally {
+      setLoadingProductId(null);
+    }
+  };
 
   if (isPending || error || !order) {
     return (
@@ -96,6 +120,32 @@ export function OrderDetailPage() {
             type="warning"
             showIcon
             message={`${order.shortages.length} üründe stok yetersiz; onaylamadan önce stok girişi yapılmalı.`}
+            description={
+              <ul className="shortage-list">
+                {order.shortages.map((shortage) => (
+                  <li key={shortage.product_id}>
+                    <span>
+                      <Typography.Text type="secondary">{shortage.sku}</Typography.Text> {shortage.name}: sipariş{' '}
+                      {formatNumber(shortage.requested)}, stok {formatNumber(shortage.available)},{' '}
+                      <Typography.Text strong>
+                        eksik {formatNumber(shortage.requested - shortage.available)}
+                      </Typography.Text>
+                    </span>
+                    {canEnterStock ? (
+                      <Button
+                        size="small"
+                        icon={<PlusOutlined />}
+                        loading={loadingProductId === shortage.product_id}
+                        aria-label={`${shortage.name} için stok girişi yap`}
+                        onClick={() => void openStockEntry(shortage)}
+                      >
+                        Stok girişi yap
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            }
           />
         ) : null}
 
@@ -247,6 +297,13 @@ export function OrderDetailPage() {
           />
         </Card>
       </Space>
+      <StockMovementModal
+        product={stockEntry?.product ?? null}
+        initialType="in"
+        initialQuantity={stockEntry?.quantity}
+        onClose={() => setStockEntry(null)}
+        onSaved={() => void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })}
+      />
       <ShipmentModal
         open={editingShipment}
         title={`${order.order_code} · Kargo Bilgisi`}

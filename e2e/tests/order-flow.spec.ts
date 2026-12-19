@@ -144,13 +144,13 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   await warehouse.goto('/stock');
   await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').fill(shortProduct.sku);
   await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').press('Enter');
-  const movement = warehouse.getByRole('dialog', { name: 'Stok İşlemi' });
+  const movement = warehouse.getByRole('dialog', { name: /^Stok (Girişi|Çıkışı)$/ });
   await expect(movement.getByText(shortProduct.name)).toBeVisible();
   await movement.getByText('Giriş', { exact: true }).click();
   await movement.getByLabel('Miktar').fill('10');
   await movement.getByLabel(/Açıklama/).fill('Tedarikçi teslimatı (uçtan uca test)');
   await movement.getByRole('button', { name: 'Kaydet' }).click();
-  await expect(warehouse.getByText('Stok güncellendi: 12 adet')).toBeVisible();
+  await expect(warehouse.getByText('Stok 2 adetten 12 adede çıktı.')).toBeVisible();
   await warehouse.context().close();
 
   await admin.reload();
