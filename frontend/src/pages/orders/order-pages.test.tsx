@@ -73,7 +73,14 @@ const detail: OrderDetail = {
   items: [
     {
       id: 1,
-      product: { id: 7, sku: 'ELK-0001', name: 'Kablosuz Mouse', image_url: null, stock: 2 },
+      product: {
+        id: 7,
+        sku: 'ELK-0001',
+        name: 'Kablosuz Mouse',
+        image_url: null,
+        stock: 2,
+        category: { id: 1, name: 'Elektronik', color: '#1677ff' },
+      },
       quantity: 5,
       unit_price: '250.00',
       line_total: '1250.00',

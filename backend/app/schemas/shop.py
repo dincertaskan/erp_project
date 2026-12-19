@@ -156,6 +156,7 @@ class MyOrderItem(ApiModel):
     sku: str
     name: str
     image_url: str | None
+    category_name: str
     quantity: int
     unit_price: Decimal
     line_total: Decimal

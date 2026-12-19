@@ -75,6 +75,7 @@ export interface MyOrderItem {
   sku: string;
   name: string;
   image_url: string | null;
+  category_name: string;
   quantity: number;
   unit_price: string;
   line_total: string;

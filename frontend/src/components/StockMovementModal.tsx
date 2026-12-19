@@ -13,7 +13,8 @@ import { MAX_QUANTITY } from '@/utils/limits';
 
 export type ManualMovementType = 'in' | 'out';
 
-export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'critical_threshold' | 'image_url'>;
+export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'critical_threshold' | 'image_url'> &
+  Partial<Pick<Product, 'category'>>;
 
 interface StockMovementModalProps {
   product: MovementProduct | null;

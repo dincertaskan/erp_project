@@ -260,6 +260,7 @@ describe('MyOrderDetailPage', () => {
           product_id: 7,
           sku: 'ELK-0001',
           name: 'Kablosuz Mouse',
+          category_name: 'Elektronik',
           image_url: null,
           quantity: 2,
           unit_price: '100.00',

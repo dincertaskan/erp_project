@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from pydantic import AfterValidator, Field, field_validator, model_validator
 
 from app.models import OrderStatus, PaymentMethod, RecordSource
-from app.schemas.catalog import MovementOut
+from app.schemas.catalog import CategoryRef, MovementOut
 from app.schemas.common import ApiModel, Page, RequestModel
 from app.schemas.stock import ProductRef
 
@@ -107,6 +107,7 @@ class OrderPage(Page[OrderListItem]):
 
 class OrderItemProduct(ProductRef):
     image_url: str | None
+    category: CategoryRef
     stock: int
 
 

@@ -73,7 +73,12 @@ export function ShopProductPage() {
         <Row gutter={[32, 24]}>
           <Col xs={24} md={10}>
             <div style={{ borderRadius: 8, overflow: 'hidden' }}>
-              <ProductImage src={product.image_url} alt={product.name} height={320} />
+              <ProductImage
+                src={product.image_url}
+                alt={product.name}
+                height={320}
+                categoryName={product.category.name}
+              />
             </div>
           </Col>
           <Col xs={24} md={14}>

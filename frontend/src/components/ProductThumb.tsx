@@ -1,17 +1,24 @@
-import { PictureOutlined } from '@ant-design/icons';
 import { Avatar } from 'antd';
-import type { Product } from '@/api/types';
+import { type ProductImageSource, useProductImage } from './useProductImage';
 
-/** Ürün görseli; yoksa yer tutucu ikon */
-export function ProductThumb({ product, size = 40 }: { product: Pick<Product, 'image_url' | 'name'>; size?: number }) {
+/** Ürün küçük görseli: kendi görseli, yoksa kategorisinin fotoğrafı, o da yoksa genel ürün fotoğrafı. */
+export function ProductThumb({ product, size = 40 }: { product: ProductImageSource; size?: number }) {
+  const { src, onError } = useProductImage(product);
   return (
     <Avatar
       shape="square"
       size={size}
-      src={product.image_url ?? undefined}
-      icon={<PictureOutlined />}
-      alt={product.name}
-      style={{ background: 'var(--c-page-bg)', color: 'var(--c-text-subtle)', flexShrink: 0 }}
+      src={
+        <img
+          src={src}
+          alt={product.name}
+          loading="lazy"
+          decoding="async"
+          onError={onError}
+          style={{ objectFit: 'cover', width: '100%', height: '100%' }}
+        />
+      }
+      style={{ background: 'var(--c-page-bg)', flexShrink: 0 }}
     />
   );
 }

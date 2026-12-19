@@ -255,7 +255,7 @@ Ayrıntılı ekranlar ve adımlar `docs/kullanici-kilavuzu.md` dosyasındadır.
 
 ### 5.3 Olist verisinin aktarımı
 
-Olist veri seti `python -m app.olist` komutuyla aktarılır; aktarım tekrar çalıştırılabilir. Ölçümlerde kullanılan veritabanında 98.666 sipariş ve 102.425 sipariş kalemi vardır (kaynak: `experiments/results/README.md`, Deney 2). Olist'te olmayan alanlar sentetiktir: ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok, müşteri adı ve e-postası (kaynak: README, "Olist verisi"). Veri seti CC BY-NC-SA 4.0 lisanslıdır ve depoya eklenmez (README, "Lisans").
+Olist veri seti `python -m app.olist` komutuyla aktarılır; aktarım tekrar çalıştırılabilir. Ölçümlerde kullanılan veritabanında 98.666 sipariş ve 102.425 sipariş kalemi vardır (kaynak: `experiments/results/README.md`, Deney 2). Olist'te olmayan alanlar sentetiktir: ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok, müşteri adı ve e-postası (kaynak: README, "Olist verisi"). Veri seti CC BY-NC-SA 4.0 lisanslıdır ve depoya eklenmez (README, "Lisans"). Olist verisinde ürün fotoğrafı bulunmadığından kategori bazlı temsilî fotoğraflar kullanılmıştır; fotoğrafların kaynakları ve lisansları `frontend/public/kategori-gorselleri/KAYNAKLAR.md` dosyasındadır.
 
 ### 5.4 Akıllı stok özellikleri (PBI-45 – PBI-58)
 

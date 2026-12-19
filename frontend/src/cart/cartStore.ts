@@ -6,6 +6,8 @@ export interface CartLine {
   name: string;
   sku: string;
   imageUrl: string | null;
+  /** Görseli olmayan ürüne kategori fotoğrafı için; eski sepetlerde bulunmayabilir. */
+  categoryName?: string;
   price: string;
   availableQty: number;
   quantity: number;
@@ -78,6 +80,7 @@ export const cartStore = {
             name: product.name,
             sku: product.sku,
             imageUrl: product.image_url,
+            categoryName: product.category?.name ?? undefined,
             price: product.sale_price,
             availableQty: product.available_qty,
             quantity: Math.min(quantity, product.available_qty),
