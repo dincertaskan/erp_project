@@ -10,4 +10,4 @@ PyJWT==2.15.1
 python-dotenv==1.2.4
 SQLAlchemy==2.1.10
 tzdata==2026.6
-uvicorn==0.54.0
+uvicorn==0.58.0
