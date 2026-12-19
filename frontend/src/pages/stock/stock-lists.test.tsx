@@ -215,10 +215,7 @@ describe('CriticalStockPage', () => {
     renderPage();
 
     await screen.findByRole('link', { name: 'Kablosuz Mouse' });
-    const select = screen
-      .getByText('Kategori', { selector: '.ant-select-selection-placeholder' })
-      .closest('.ant-select') as HTMLElement;
-    fireEvent.mouseDown(within(select).getByRole('combobox'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kategori' }));
     fireEvent.click(await screen.findByTitle('Elektronik'));
 
     await waitFor(() => {

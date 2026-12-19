@@ -1,5 +1,6 @@
 ﻿# Canlı demo sırasında: demo veritabanını demo\demo.dump dökümüne geri döndürür.
-# Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders'ı çalıştırır (SEED_PASSWORD gerekir).
+# Döküm yoksa veritabanını boş açar, göçleri ve seed --with-orders --with-modules'ü çalıştırır (SEED_PASSWORD
+# gerekir); modül verisi tedarikçi, satın alma, sayım, öneri, bildirim ve denetim ekranlarını doldurur.
 # Her iki yolda da göçleri uygular (döküm eski şemayla alınmış olabilir) ve eski öneri üretiminin bıraktığı
 # kayıtları temizler (python -m app.recommendations cleanup --apply); arka uç imajında bu komut yoksa kısa bir not
 # yazıp devam eder.
@@ -61,7 +62,7 @@ if (Test-Path $Dump) {
 }
 else {
     $Mode = 'seed'
-    $Plan = "döküm yok; 'python -m app.seed --with-orders' çalıştırılacak"
+    $Plan = "döküm yok; 'python -m app.seed --with-orders --with-modules' çalıştırılacak"
     if (-not $env:SEED_PASSWORD) {
         Write-Host "Döküm bulunamadı ($Dump) ve SEED_PASSWORD tanımlı değil. Önce scripts\demo-hazirla.ps1 çalıştırın"
         Write-Host 'ya da demo hesap şifresini $env:SEED_PASSWORD ile verin.'
@@ -116,7 +117,7 @@ CREATE DATABASE "$TargetDb";
         Write-Host 'Göçler uygulanıyor ve eski stok önerisi kayıtları temizleniyor...'
     }
     else {
-        $Seed = 'python -m app.seed --with-orders && '
+        $Seed = 'python -m app.seed --with-orders --with-modules && '
         Write-Host 'Göçler, seed ve eski stok önerisi temizliği çalıştırılıyor...'
     }
 

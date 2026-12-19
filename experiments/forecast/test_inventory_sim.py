@@ -7,6 +7,7 @@ import pandas as pd
 
 from inventory_sim import (
     BASELINE_NAME,
+    LEAD_TIME_BASELINE_NAME,
     compute_interval_coverage,
     conformal_offset,
     coverage_table,
@@ -157,6 +158,29 @@ class RunSimulationTest(unittest.TestCase):
         self.assertEqual(len(perfect), 2)
         self.assertTrue((perfect["fill_rate"] == 1.0).all())
         self.assertIn(BASELINE_NAME, set(summary["policy"]))
+
+    def test_adaptive_policy_supports_both_lead_times(self):
+        detail = run_simulation(self.series, self.preds, self.costs)
+        adaptive = detail[detail["policy"] == LEAD_TIME_BASELINE_NAME]
+        self.assertEqual(set(adaptive["lead_time"]), {1, 2})
+
+    def test_adaptive_matches_fixed_at_lead_time_one(self):
+        detail = run_simulation(self.series, self.preds, self.costs)
+        group = detail[detail["lead_time"] == 1]
+        fixed = group[group["policy"] == BASELINE_NAME]
+        adaptive = group[group["policy"] == LEAD_TIME_BASELINE_NAME]
+
+        pd.testing.assert_frame_equal(
+            fixed.drop(columns="policy").reset_index(drop=True),
+            adaptive.drop(columns="policy").reset_index(drop=True),
+        )
+
+    def test_adaptive_reduces_lost_sales_at_lead_time_two(self):
+        detail = run_simulation(self.series, self.preds, self.costs)
+        group = detail[detail["lead_time"] == 2]
+        fixed = group[group["policy"] == BASELINE_NAME]
+        adaptive = group[group["policy"] == LEAD_TIME_BASELINE_NAME]
+        self.assertLess(adaptive["lost"].sum(), fixed["lost"].sum())
 
     def test_policies_see_the_same_demand(self):
         summary = summarize_simulation(run_simulation(self.series, self.preds, self.costs))

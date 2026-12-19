@@ -25,6 +25,7 @@ import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-
 import { App, Button, Card, Col, Input, Row, Select, Space, Statistic } from 'antd';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FieldLabel } from '@/components/FieldLabel';
 
 interface StockFilters {
   keyword: string;
@@ -141,25 +142,27 @@ export function StockPage() {
   return (
     <PageContainer title="Stok İşlemleri">
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <Space.Compact style={{ width: '100%' }}>
-          <Input.Search
-            size="large"
-            allowClear
-            autoFocus
-            placeholder="Ürün adı veya SKU ile arayın"
-            aria-label="Ürün adı veya SKU ile ara"
-            enterButton="Ara"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              if (!e.target.value) setFilters((f) => ({ ...f, keyword: '' }));
-            }}
-            onSearch={onSearch}
-          />
-          <Button size="large" icon={<ScanOutlined />} onClick={() => setScannerOpen(true)}>
-            Barkod Tara
-          </Button>
-        </Space.Compact>
+        <FieldLabel label="Ürün adı veya SKU ile ara" layout="stacked">
+          <Space.Compact style={{ width: '100%' }}>
+            <Input.Search
+              size="large"
+              allowClear
+              autoFocus
+              placeholder="Ürün adı veya SKU ile arayın"
+              aria-label="Ürün adı veya SKU ile ara"
+              enterButton="Ara"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                if (!e.target.value) setFilters((f) => ({ ...f, keyword: '' }));
+              }}
+              onSearch={onSearch}
+            />
+            <Button size="large" icon={<ScanOutlined />} onClick={() => setScannerOpen(true)}>
+              Barkod Tara
+            </Button>
+          </Space.Compact>
+        </FieldLabel>
 
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={8}>
@@ -207,26 +210,28 @@ export function StockPage() {
             emptyText: filters.keyword ? `'${filters.keyword}' ile eşleşen ürün yok.` : 'Ürün bulunamadı.',
           }}
           toolBarRender={() => [
-            <Select
-              key="category"
-              mode="multiple"
-              allowClear
-              placeholder="Kategori"
-              aria-label="Kategori"
-              style={{ minWidth: 200 }}
-              maxTagCount="responsive"
-              options={categories.map((c) => ({ label: c.name, value: c.id }))}
-              onChange={(categoryIds: number[]) => setFilters((f) => ({ ...f, categoryIds }))}
-            />,
-            <Select
-              key="status"
-              allowClear
-              placeholder="Stok durumu"
-              aria-label="Stok durumu"
-              style={{ width: 160 }}
-              options={Object.entries(stockStatusLabels).map(([value, label]) => ({ value, label }))}
-              onChange={(stockStatus?: StockStatus) => setFilters((f) => ({ ...f, stockStatus }))}
-            />,
+            <FieldLabel key="category" label="Kategori">
+              <Select
+                mode="multiple"
+                allowClear
+                placeholder="Tümü"
+                aria-label="Kategori"
+                style={{ minWidth: 200 }}
+                maxTagCount="responsive"
+                options={categories.map((c) => ({ label: c.name, value: c.id }))}
+                onChange={(categoryIds: number[]) => setFilters((f) => ({ ...f, categoryIds }))}
+              />
+            </FieldLabel>,
+            <FieldLabel key="status" label="Stok durumu">
+              <Select
+                allowClear
+                placeholder="Tümü"
+                aria-label="Stok durumu"
+                style={{ width: 160 }}
+                options={Object.entries(stockStatusLabels).map(([value, label]) => ({ value, label }))}
+                onChange={(stockStatus?: StockStatus) => setFilters((f) => ({ ...f, stockStatus }))}
+              />
+            </FieldLabel>,
           ]}
           request={async (params, sort) => {
             const { data } = await api.get<Page<Product>>('/products', {

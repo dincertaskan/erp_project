@@ -134,3 +134,15 @@ Not defteri `experiment.py`'yi çağırır; `predictions.parquet` (Git'e eklenme
 ## PBI-43 / PBI-44: Aralık kapsamı ve envanter politikası
 
 `inventory_sim.py` ve `inventory_policy.ipynb`; kurulum, sonuçlar ve bulgular `experiments/results/README.md` (Deney 4) dosyasındadır.
+## macOS üzerinde tahmin deneyini çalıştırma
+
+LightGBM için OpenMP kütüphanesi gerekebilir:
+
+    brew install libomp
+
+Chronos-2 aşamasında işlem takılırsa iş parçacıkları
+sınırlandırılarak deney çalıştırılabilir:
+
+    OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 python -u experiments/forecast/experiment.py
+
+Bu yöntem Apple M1 üzerinde başarıyla denenmiştir.

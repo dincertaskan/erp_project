@@ -1,4 +1,5 @@
 import { DownloadOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { useQuery } from '@tanstack/react-query';
 import { App, Button, Card, DatePicker, Empty, Select, Space, Table, Typography } from 'antd';
 import { useState } from 'react';
@@ -75,26 +76,30 @@ export function OrderReportTab() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card>
         <Space wrap size={12}>
-          <DatePicker.RangePicker
-            aria-label="Tarih aralığı"
-            placeholder={['Başlangıç', 'Bitiş']}
-            allowClear={false}
-            value={draft.range}
-            presets={getRangePresets()}
-            format="DD.MM.YYYY"
-            onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
-          />
-          <Select
-            mode="multiple"
-            allowClear
-            placeholder="Tüm durumlar"
-            aria-label="Sipariş durumu"
-            style={{ minWidth: 220 }}
-            maxTagCount="responsive"
-            value={draft.statuses}
-            options={Object.entries(orderStatusLabels).map(([value, label]) => ({ value, label }))}
-            onChange={(statuses: OrderStatus[]) => setDraft((d) => ({ ...d, statuses }))}
-          />
+          <FieldLabel label="Tarih aralığı">
+            <DatePicker.RangePicker
+              aria-label="Tarih aralığı"
+              placeholder={['Başlangıç', 'Bitiş']}
+              allowClear={false}
+              value={draft.range}
+              presets={getRangePresets()}
+              format="DD.MM.YYYY"
+              onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
+            />
+          </FieldLabel>
+          <FieldLabel label="Sipariş durumu">
+            <Select
+              mode="multiple"
+              allowClear
+              placeholder="Tüm durumlar"
+              aria-label="Sipariş durumu"
+              style={{ minWidth: 220 }}
+              maxTagCount="responsive"
+              value={draft.statuses}
+              options={Object.entries(orderStatusLabels).map(([value, label]) => ({ value, label }))}
+              onChange={(statuses: OrderStatus[]) => setDraft((d) => ({ ...d, statuses }))}
+            />
+          </FieldLabel>
           <Button
             type="primary"
             onClick={() => {
