@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import func, select
 
 from app.core import clock
@@ -23,10 +24,12 @@ from app.models import (
     User,
     UserRole,
 )
+from app.models.order import Order
 from app.schemas.purchasing import DraftItem
-from app.seed import PRODUCTS, seed
+from app.seed import PRODUCTS, SAMPLE_ORDER_MARKER, seed
 from app.seed_modules import DEMO_MARKER, OLIST_PER_CATEGORY, PURCHASE_ORDERS, STOCK_COUNTS, SUPPLIERS
 from app.services.purchase_order_service import PurchaseOrderService
+from app.services.stock_ledger import InsufficientStockError
 
 PASSWORD = "Demo1234"
 MODELS = (
@@ -199,3 +202,27 @@ def test_seed_modules_assigns_suppliers_to_olist_products_per_category(db, make_
     assert {p.id: p.supplier_id for p in db.scalars(select(Product).where(Product.source == RecordSource.OLIST))} == (
         assigned
     )
+
+
+def test_seed_modules_fills_an_existing_demo_db_without_sample_orders(db):
+    """Var olan bir demo veritabanı (örnek sipariş yok, stoklar azalmış) yalnızca modül verisiyle doldurulabilir."""
+    seed(db, PASSWORD)
+    db.commit()
+    for product in db.scalars(select(Product)):
+        product.stock = 1
+    db.commit()
+
+    # Örnek sipariş adımı bu durumda stok yetmediği için durur; demo-hazirla --seed bu yüzden onu çalıştırmaz.
+    with pytest.raises(InsufficientStockError):
+        seed(db, PASSWORD, with_orders=True)
+    db.rollback()
+
+    result = seed(db, PASSWORD, with_modules=True)
+
+    assert db.scalar(select(func.count()).select_from(Order).where(Order.note.startswith(SAMPLE_ORDER_MARKER))) == 0
+    assert result["suppliers_created"] == len(SUPPLIERS)
+    assert result["purchase_orders_created"] >= len(PURCHASE_ORDERS)
+    assert result["stock_counts_created"] == len(STOCK_COUNTS)
+    assert db.scalar(select(func.count()).select_from(Supplier)) == len(SUPPLIERS)
+    assert db.scalar(select(func.count()).select_from(StockCount)) == len(STOCK_COUNTS)
+    assert db.scalar(select(func.min(Product.stock))) >= 0

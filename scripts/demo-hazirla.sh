@@ -5,7 +5,7 @@
 #   SEED_PASSWORD=... scripts/demo-hazirla.sh --seed <veritabanı>   # önce demo verisini tamamlar
 #   COMPOSE_FILE=docker-compose.prod.yml scripts/demo-hazirla.sh erp    # üretim compose'u
 # Kaynak veritabanı adı zorunludur. --seed verilmezse kaynak yalnızca okunur. --seed ile dökümden önce kaynağa
-# 'python -m app.seed --with-orders --with-modules' çalıştırılır (tekrar çalıştırılabilir; var olan kayıtlar
+# 'python -m app.seed --with-modules' çalıştırılır (yalnızca modül verisi; örnek sipariş adımı atlanır, var olan kayıtlar
 # atlanır): tedarikçi, satın alma, sayım, öneri, bildirim ve denetim ekranları da dolu gelir. Döküm git dışındadır
 # (demo/ klasörü).
 set -euo pipefail
@@ -45,10 +45,10 @@ if [[ "$RUN_SEED" == 1 ]]; then
     echo "--seed için demo hesap şifresini SEED_PASSWORD ile verin." >&2
     exit 2
   fi
-  echo "Demo verisi tamamlanıyor: $SOURCE_DB (seed --with-orders --with-modules)"
+  echo "Demo verisi tamamlanıyor: $SOURCE_DB (seed --with-modules)"
   # Bağlantı adresi backend servisinin DATABASE_URL'inden türetilir; yalnızca veritabanı adı değişir.
   docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c \
-    "export DATABASE_URL=\"\${DATABASE_URL%/*}/$SOURCE_DB\" && python -m app.seed --with-orders --with-modules"
+    "export DATABASE_URL=\"\${DATABASE_URL%/*}/$SOURCE_DB\" && python -m app.seed --with-modules"
 fi
 
 mkdir -p demo

@@ -4,7 +4,7 @@
 #   $env:SEED_PASSWORD = '...'; .\scripts\demo-hazirla.ps1 --seed <veritabanı>   # önce demo verisini tamamlar
 #   $env:COMPOSE_FILE = 'docker-compose.prod.yml'; .\scripts\demo-hazirla.ps1 erp    # üretim compose'u
 # Kaynak veritabanı adı zorunludur. --seed (ya da -Seed) verilmezse kaynak yalnızca okunur. --seed ile dökümden önce
-# kaynağa 'python -m app.seed --with-orders --with-modules' çalıştırılır (tekrar çalıştırılabilir; var olan kayıtlar
+# kaynağa 'python -m app.seed --with-modules' çalıştırılır (yalnızca modül verisi; örnek sipariş adımı atlanır, var olan kayıtlar
 # atlanır): tedarikçi, satın alma, sayım, öneri, bildirim ve denetim ekranları da dolu gelir. Döküm git dışındadır
 # (demo\ klasörü).
 $ErrorActionPreference = 'Stop'
@@ -49,9 +49,9 @@ if ($RunSeed) {
         Write-Host '--seed için demo hesap şifresini $env:SEED_PASSWORD ile verin.'
         exit 2
     }
-    Write-Host "Demo verisi tamamlanıyor: $SourceDb (seed --with-orders --with-modules)"
+    Write-Host "Demo verisi tamamlanıyor: $SourceDb (seed --with-modules)"
     # Bağlantı adresi backend servisinin DATABASE_URL'inden türetilir; yalnızca veritabanı adı değişir.
-    Invoke-Native { docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c "export DATABASE_URL=`${DATABASE_URL%/*}/$SourceDb && python -m app.seed --with-orders --with-modules" }
+    Invoke-Native { docker compose run --rm --no-deps -e SEED_PASSWORD backend sh -c "export DATABASE_URL=`${DATABASE_URL%/*}/$SourceDb && python -m app.seed --with-modules" }
 }
 
 New-Item -ItemType Directory -Force demo | Out-Null

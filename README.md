@@ -101,7 +101,7 @@ Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
 
 Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki komut veritabanını birkaç saniyede sunum öncesindeki hâline döndürür; internet gerekmez, yalnızca çalışan `db` konteyneri ve yerel imajlar kullanılır.
 
-**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın. `--seed` verilirse dökümden önce kaynak veritabanına `python -m app.seed --with-orders --with-modules` çalıştırılır (şifre `SEED_PASSWORD` ile; var olan kayıtlar atlanır); tedarikçi, satın alma, sayım, öneri, bildirim ve işlem geçmişi ekranları da dolu gelir. `--seed` olmadan kaynak yalnızca okunur.
+**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın. `--seed` verilirse dökümden önce kaynak veritabanına `python -m app.seed --with-modules` çalıştırılır (şifre `SEED_PASSWORD` ile; var olan kayıtlar atlanır). Örnek sipariş adımı atlanır, çünkü var olan bir demo veritabanında stoklar değişmiş olabilir; yalnızca tedarikçi, satın alma, sayım, öneri, bildirim ve işlem geçmişi verisi eklenir. Boş veritabanından kurulum (`demo-sifirla`) örnek siparişleri yine ekler. `--seed` olmadan kaynak yalnızca okunur.
 
 ```bash
 SEED_PASSWORD=Demo1234 scripts/demo-hazirla.sh --seed erp   # PowerShell: $env:SEED_PASSWORD="Demo1234"; .\scripts\demo-hazirla.ps1 --seed erp
