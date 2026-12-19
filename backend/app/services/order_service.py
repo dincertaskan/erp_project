@@ -127,10 +127,11 @@ class OrderService:
                 {
                     **_order_fields(order),
                     "item_count": item_count,
+                    "stock_sufficient": stock_sufficient,
                     "allowed_actions": allowed_actions(order, viewer.role),
                 }
             )
-            for order, item_count in rows
+            for order, item_count, stock_sufficient in rows
         ]
         return OrderPage(items=items, total=total, page=page.page, page_size=page.page_size, counts_by_status=counts)
 
@@ -168,6 +169,7 @@ class OrderService:
                 "history": order.history,
                 "movements": [OrderMovementOut.model_validate(m) for m in self.orders.movements(order.id)],
                 "shortages": shortages,
+                "stock_sufficient": not shortages if order.status == OrderStatus.PENDING else None,
                 "allowed_actions": allowed_actions(order, viewer.role),
             }
         )
