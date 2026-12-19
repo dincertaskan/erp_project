@@ -141,8 +141,8 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   // Depo personeli ürünü SKU ile bulur; tek sonuç olduğu için stok işlemi penceresi açılır.
   const warehouse = await signIn(browser, WAREHOUSE);
   await warehouse.goto('/stock');
-  await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').fill(shortProduct.sku);
-  await warehouse.getByPlaceholder('Ürün adı veya SKU ile arayın').press('Enter');
+  await warehouse.getByPlaceholder('Ürün adı veya ürün kodu (SKU) ile arayın').fill(shortProduct.sku);
+  await warehouse.getByPlaceholder('Ürün adı veya ürün kodu (SKU) ile arayın').press('Enter');
   const movement = warehouse.getByRole('dialog', { name: 'Stok İşlemi' });
   await expect(movement.getByText(shortProduct.name)).toBeVisible();
   await movement.getByText('Giriş', { exact: true }).click();

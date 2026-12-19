@@ -8,6 +8,7 @@ import { renderRoutes } from '@/test/render';
 import { clickRowMenuItem } from '@/test/rowActions';
 import { CriticalStockPage } from './CriticalStockPage';
 import { StockPage } from './StockPage';
+import { termHints } from '@/utils/labels';
 
 const auth: AuthContextValue = {
   user: {
@@ -235,7 +236,7 @@ describe('StockPage', () => {
     });
     renderRoutes([{ path: '/stock', element: <StockPage /> }], '/stock');
 
-    const search = screen.getByPlaceholderText('Ürün adı veya SKU ile arayın');
+    const search = screen.getByPlaceholderText('Ürün adı veya ürün kodu (SKU) ile arayın');
     fireEvent.change(search, { target: { value: 'ELK-0001' } });
     fireEvent.keyDown(search, { key: 'Enter', code: 'Enter', keyCode: 13 });
 
@@ -251,12 +252,18 @@ describe('StockPage', () => {
     });
     renderRoutes([{ path: '/stock', element: <StockPage /> }], '/stock');
 
-    expect(screen.getByLabelText('Ürün adı veya SKU ile ara')).toHaveAttribute(
+    expect(screen.getByLabelText('Ürün adı veya ürün kodu (SKU) ile ara')).toHaveAttribute(
       'placeholder',
-      'Ürün adı veya SKU ile arayın',
+      'Ürün adı veya ürün kodu (SKU) ile arayın',
     );
     expect(await screen.findByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Stok durumu' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Min\. Stok/ })).toContainElement(
+      screen.getByRole('img', { name: termHints.minStock }),
+    );
+    expect(screen.getByRole('columnheader', { name: /^SKU/ })).toContainElement(
+      screen.getByRole('img', { name: termHints.sku }),
+    );
   });
 
   it('keeps stock in and out on the row and the history in the menu', async () => {

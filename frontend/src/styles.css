@@ -1158,6 +1158,14 @@ h5.ant-typography.pick-list__subtitle {
   width: 100%;
 }
 
+/* Sütun başlığındaki terim açıklaması simgesi */
+
+.term-title__icon {
+  color: var(--c-text-secondary, inherit);
+  font-size: 12px;
+  cursor: help;
+}
+
 .field-label__text {
   color: var(--c-text-secondary, inherit);
   font-size: 14px;
