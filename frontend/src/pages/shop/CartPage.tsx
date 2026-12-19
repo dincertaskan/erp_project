@@ -16,9 +16,11 @@ import {
   Space,
   Typography,
 } from 'antd';
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, api } from '@/api/client';
-import type { CartIssue, CartValidation, MyOrderDetail } from '@/api/shop';
+import type { CartIssue, CartValidation, MyOrderDetail, MyOrderSummary } from '@/api/shop';
+import type { Page } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
 import type { CartLine } from '@/cart/cartStore';
 import { useCart } from '@/cart/useCart';
@@ -61,6 +63,22 @@ export function CartPage() {
     enabled: lines.length > 0 && validatedKey !== '[]',
     placeholderData: (previous) => previous,
   });
+  // Son siparişte kullanılan ödeme yöntemi varsayılan seçilir; önceki sipariş yoksa seçim boş kalır.
+  const hasLines = lines.length > 0;
+  const { data: lastPaymentMethod } = useQuery({
+    queryKey: queryKeys.me.orders.list({ latest: true }),
+    queryFn: async () =>
+      (await api.get<Page<MyOrderSummary>>('/me/orders', { params: { page: 1, page_size: 1 } })).data,
+    enabled: hasLines,
+    select: (page) => page.items[0]?.payment_method,
+  });
+  useEffect(() => {
+    // Müşteri bir yöntem seçtiyse ona dokunulmaz.
+    if (hasLines && lastPaymentMethod && !form.getFieldValue('payment_method')) {
+      form.setFieldValue('payment_method', lastPaymentMethod);
+    }
+  }, [form, hasLines, lastPaymentMethod]);
+
   const issues = new Map<number, CartIssue>((validation.data?.issues ?? []).map((issue) => [issue.product_id, issue]));
   const blocked = issues.size > 0;
   const productsById = new Map((validation.data?.products ?? []).map((product) => [product.id, product]));
@@ -235,6 +253,9 @@ export function CartPage() {
                     {formatCurrency(total)}
                   </Typography.Text>
                 </Space>
+                <Typography.Text type="secondary" style={{ display: 'block', textAlign: 'right', fontSize: 12 }}>
+                  Fiyatlara KDV dahildir
+                </Typography.Text>
               </Space>
               <Form.Item
                 name="payment_method"
