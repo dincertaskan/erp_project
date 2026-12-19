@@ -171,6 +171,8 @@ describe('OrdersPage', () => {
     renderRoutes([{ path: '/orders', element: <OrdersPage /> }], '/orders');
 
     expect(await screen.findByRole('columnheader', { name: 'Stok' })).toBeInTheDocument();
+    // Başlık satırı veriden önce çizilir; satırların gelmesi beklenir.
+    await screen.findByRole('link', { name: 'SIP-2026-000043' });
     const cellOf = (code: string) => screen.getByRole('link', { name: code }).closest('tr') as HTMLElement;
     expect(within(cellOf('SIP-2026-000041')).getByText('Eksik')).toBeInTheDocument();
     expect(within(cellOf('SIP-2026-000042')).getByText('Yeterli')).toBeInTheDocument();
