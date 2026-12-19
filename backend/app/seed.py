@@ -65,6 +65,9 @@ PRODUCTS = [
     ("YDK-0002", "Laptop Şarj Adaptörü 65W", "Yedek Parça", "899.00", "540.00", 0, 5),
 ]
 
+# Demo ürünlerinin kendi fotoğrafları; dosyalar frontend/public/urun-gorselleri/ altında.
+DEMO_PRODUCT_IMAGES = {sku: f"/urun-gorselleri/{sku.lower()}.webp" for sku, *_ in PRODUCTS}
+
 SAMPLE_ORDER_MARKER = "[Demo]"
 APPROVED_STATUSES = frozenset({OrderStatus.PREPARING, OrderStatus.SHIPPED, OrderStatus.COMPLETED})
 
@@ -310,11 +313,16 @@ def seed(
 
     admin = users["yonetici@example.com"]
     for sku, name, category_name, sale_price, cost_price, stock, min_stock in PRODUCTS:
-        if db.scalar(select(Product).where(Product.sku == sku)) is not None:
+        existing = db.scalar(select(Product).where(Product.sku == sku))
+        if existing is not None:
+            # Var olan demo veritabanı yeniden doldurulduğunda eksik fotoğraf tamamlanır.
+            if existing.image_url is None:
+                existing.image_url = DEMO_PRODUCT_IMAGES[sku]
             continue
         product = Product(
             sku=sku,
             name=name,
+            image_url=DEMO_PRODUCT_IMAGES[sku],
             category=categories[category_name],
             sale_price=Decimal(sale_price),
             cost_price=Decimal(cost_price),

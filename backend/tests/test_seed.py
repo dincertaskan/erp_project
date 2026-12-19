@@ -229,3 +229,27 @@ def test_seed_does_not_cleanup_pilot_by_default(db):
     seed(db, PASSWORD)
 
     assert db.scalar(select(Category).where(Category.name == "Deney 1")) is not None
+
+
+def test_seed_gives_demo_products_their_own_photo(db):
+    seed(db, PASSWORD)
+
+    images = dict(db.execute(select(Product.sku, Product.image_url)).all())
+    assert images["ELK-0004"] == "/urun-gorselleri/elk-0004.webp"
+    assert all(images[sku] == f"/urun-gorselleri/{sku.lower()}.webp" for sku, *_ in PRODUCTS)
+
+
+def test_seed_fills_missing_photo_on_existing_demo_products(db):
+    seed(db, PASSWORD)
+    monitor = db.scalar(select(Product).where(Product.sku == "ELK-0004"))
+    mouse = db.scalar(select(Product).where(Product.sku == "ELK-0001"))
+    monitor.image_url = None
+    mouse.image_url = "https://example.com/kendi-gorselim.jpg"
+    db.commit()
+
+    seed(db, PASSWORD)
+
+    db.refresh(monitor)
+    db.refresh(mouse)
+    assert monitor.image_url == "/urun-gorselleri/elk-0004.webp"
+    assert mouse.image_url == "https://example.com/kendi-gorselim.jpg"

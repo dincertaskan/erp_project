@@ -283,7 +283,18 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
                     ? Promise.resolve()
                     : Promise.reject(new Error('Görsel adresi https:// ile başlamalıdır.')),
               },
-              { type: 'url', message: 'Geçerli bir adres girin.' },
+              {
+                // Demo ürünlerinin uygulamayla gelen fotoğraf yolları (/urun-gorselleri/...) değiştirilmedikçe geçerlidir.
+                validator: (_, value?: string) => {
+                  if (!value || value.trim() === product?.image_url) return Promise.resolve();
+                  try {
+                    new URL(value);
+                    return Promise.resolve();
+                  } catch {
+                    return Promise.reject(new Error('Geçerli bir adres girin.'));
+                  }
+                },
+              },
               { max: 500, message: 'Adres en fazla 500 karakter olabilir.' },
             ]}
           />
