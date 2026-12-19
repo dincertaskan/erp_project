@@ -42,6 +42,25 @@ describe('navigationForRole', () => {
   });
 });
 
+describe('group titles by role', () => {
+  const titleOf = (role: 'admin' | 'warehouse', key: string) =>
+    navigationForRole(adminNavigation, role).find((group) => group.key === key)?.title;
+
+  it('shows orders under "Sevkiyat" for warehouse staff without changing the items', () => {
+    expect(titleOf('warehouse', 'sales')).toBe('Sevkiyat');
+    expect(
+      navigationForRole(adminNavigation, 'warehouse')
+        .find((group) => group.key === 'sales')
+        ?.items.map((item) => item.path),
+    ).toEqual(['/orders']);
+  });
+
+  it('keeps the "Satış" title for admins', () => {
+    expect(titleOf('admin', 'sales')).toBe('Satış');
+    expect(titleOf('admin', 'stock')).toBe('Stok');
+  });
+});
+
 describe('selectedMenuKey', () => {
   it('picks the longest matching menu path', () => {
     expect(selectedMenuKey(adminNavigation, '/stock/movements')).toBe('/stock/movements');
