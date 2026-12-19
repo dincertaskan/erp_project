@@ -232,6 +232,7 @@ class RecommendationService:
             product_id=rec.product_id,
             product_name=prod.name if prod else f"\u00dcr\u00fcn #{rec.product_id}",
             product_sku=prod.sku if prod else "-",
+            image_url=prod.image_url if prod else None,
             category_id=rec.category_id,
             category_name=cat.name if cat else None,
             forecast_week=rec.forecast_week,

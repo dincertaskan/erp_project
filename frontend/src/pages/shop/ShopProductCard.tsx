@@ -1,42 +1,36 @@
 import { availabilityColor, availabilityText, darkAvailabilityColor, type CatalogProduct } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
 import { CategoryTag } from '@/components/CategoryTag';
+import { useProductImage } from '@/components/useProductImage';
 import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/utils/format';
-import { PictureOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { ShoppingCartOutlined } from '@ant-design/icons';
 import { App, Button, Card, Typography } from 'antd';
-import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
-/** Ürün görseli; adres yoksa ya da görsel yüklenemezse yer tutucu ikon gösterilir. */
-export function ProductImage({ src, alt, height }: { src: string | null; alt: string; height: number }) {
-  // Hangi adresin yüklenemediği tutulur; adres değişince görsel yeniden denenir.
-  const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  return src && failedSrc !== src ? (
+/** Ürün görseli: kendi görseli, yoksa kategorisinin fotoğrafı, o da yoksa genel ürün fotoğrafı. */
+export function ProductImage({
+  src,
+  alt,
+  height,
+  categoryName,
+}: {
+  src: string | null;
+  alt: string;
+  height: number;
+  categoryName: string | null | undefined;
+}) {
+  const image = useProductImage({ name: alt, image_url: src, category_name: categoryName });
+  return (
     <img
-      src={src}
+      src={image.src}
       alt={alt}
       height={height}
       loading="lazy"
       decoding="async"
-      onError={() => setFailedSrc(src)}
+      onError={image.onError}
       style={{ width: '100%', height, objectFit: 'cover', display: 'block' }}
     />
-  ) : (
-    <div
-      aria-hidden
-      style={{
-        height,
-        background: 'var(--c-page-bg)',
-        color: 'var(--c-text-subtle)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 32,
-      }}
-    >
-      <PictureOutlined />
-    </div>
   );
 }
 
@@ -62,7 +56,9 @@ export function ShopProductCard({ product }: { product: CatalogProduct }) {
       hoverable
       styles={{ body: { padding: 16, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 } }}
       style={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-      cover={<ProductImage src={product.image_url} alt={product.name} height={180} />}
+      cover={
+        <ProductImage src={product.image_url} alt={product.name} height={180} categoryName={product.category.name} />
+      }
       onClick={() => navigate(`/shop/products/${product.id}`)}
     >
       <div>

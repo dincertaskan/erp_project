@@ -102,29 +102,49 @@ describe('ShopProductCard stock availability', () => {
 });
 describe('ProductImage', () => {
   it('loads lazily with a fixed height', () => {
-    render(<ProductImage src="https://example.com/mouse.jpg" alt="Kablosuz Mouse" height={180} />);
+    render(
+      <ProductImage src="https://example.com/mouse.jpg" alt="Kablosuz Mouse" height={180} categoryName="Elektronik" />,
+    );
 
     const image = screen.getByRole('img', { name: 'Kablosuz Mouse' });
     expect(image).toHaveAttribute('loading', 'lazy');
     expect(image).toHaveAttribute('height', '180');
   });
 
-  it('falls back to the placeholder when the image cannot be loaded', () => {
-    const { container } = render(
-      <ProductImage src="https://example.com/broken.jpg" alt="Kablosuz Mouse" height={180} />,
+  it('shows the category photo when the product has no image', () => {
+    render(<ProductImage src={null} alt="Kablosuz Mouse" height={180} categoryName="Elektronik" />);
+
+    expect(screen.getByRole('img', { name: 'Kablosuz Mouse' })).toHaveAttribute(
+      'src',
+      '/kategori-gorselleri/elektronik.webp',
+    );
+  });
+
+  it('falls back to the category photo, then the generic photo, when images cannot be loaded', () => {
+    render(
+      <ProductImage src="https://example.com/broken.jpg" alt="Kablosuz Mouse" height={180} categoryName="Elektronik" />,
     );
 
     fireEvent.error(screen.getByRole('img', { name: 'Kablosuz Mouse' }));
+    expect(screen.getByRole('img', { name: 'Kablosuz Mouse' })).toHaveAttribute(
+      'src',
+      '/kategori-gorselleri/elektronik.webp',
+    );
 
-    expect(screen.queryByRole('img', { name: 'Kablosuz Mouse' })).not.toBeInTheDocument();
-    expect(container.querySelector('.anticon-picture')).toBeInTheDocument();
+    fireEvent.error(screen.getByRole('img', { name: 'Kablosuz Mouse' }));
+    expect(screen.getByRole('img', { name: 'Kablosuz Mouse' })).toHaveAttribute(
+      'src',
+      '/kategori-gorselleri/genel.webp',
+    );
   });
 
   it('tries again when the address changes', () => {
-    const { rerender } = render(<ProductImage src="https://example.com/a.jpg" alt="Mouse" height={120} />);
+    const { rerender } = render(
+      <ProductImage src="https://example.com/a.jpg" alt="Mouse" height={120} categoryName={null} />,
+    );
     fireEvent.error(screen.getByRole('img', { name: 'Mouse' }));
 
-    rerender(<ProductImage src="https://example.com/b.jpg" alt="Mouse" height={120} />);
+    rerender(<ProductImage src="https://example.com/b.jpg" alt="Mouse" height={120} categoryName={null} />);
 
     expect(screen.getByRole('img', { name: 'Mouse' })).toHaveAttribute('src', 'https://example.com/b.jpg');
   });

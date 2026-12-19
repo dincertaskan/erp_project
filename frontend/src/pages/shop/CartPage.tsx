@@ -165,7 +165,12 @@ export function CartPage() {
                     <List.Item.Meta
                       avatar={
                         <div style={{ width: 64, borderRadius: 6, overflow: 'hidden' }}>
-                          <ProductImage src={line.imageUrl} alt={line.name} height={64} />
+                          <ProductImage
+                            src={line.imageUrl}
+                            alt={line.name}
+                            height={64}
+                            categoryName={line.categoryName}
+                          />
                         </div>
                       }
                       title={<Link to={`/shop/products/${line.productId}`}>{line.name}</Link>}

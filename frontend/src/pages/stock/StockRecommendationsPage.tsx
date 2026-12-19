@@ -24,6 +24,7 @@ import {
 } from '@/api/recommendations';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDate, formatDecimal, formatNumber } from '@/utils/format';
+import { ProductThumb } from '@/components/ProductThumb';
 const { Title, Text } = Typography;
 const STATUS_MAP: Record<string, { label: string; color: string }> = {
   pending: { label: 'Beklemede', color: 'gold' },
@@ -124,12 +125,18 @@ export function StockRecommendationsPage() {
       title: 'Ürün',
       key: 'p',
       render: (_, r) => (
-        <div>
-          <Text strong>{r.product_name}</Text>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <ProductThumb
+            product={{ name: r.product_name, image_url: r.image_url, category_name: r.category_name }}
+            size={32}
+          />
           <div>
-            <Text type="secondary">
-              {r.product_sku} {r.category_name ? `· ${r.category_name}` : ''}
-            </Text>
+            <Text strong>{r.product_name}</Text>
+            <div>
+              <Text type="secondary">
+                {r.product_sku} {r.category_name ? `· ${r.category_name}` : ''}
+              </Text>
+            </div>
           </div>
         </div>
       ),

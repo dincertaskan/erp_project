@@ -17,6 +17,7 @@ export interface StockRecommendationItem {
   product_id: number;
   product_name: string;
   product_sku: string;
+  image_url: string | null;
   category_id: number | null;
   category_name: string | null;
   forecast_week: string;

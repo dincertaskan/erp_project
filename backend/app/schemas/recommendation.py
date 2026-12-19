@@ -56,6 +56,7 @@ class RecommendationOut(BaseModel):
     product_id: int
     product_name: str
     product_sku: str
+    image_url: str | None = None
     category_id: int | None
     category_name: str | None
     forecast_week: date

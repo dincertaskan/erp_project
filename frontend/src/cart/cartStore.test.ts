@@ -35,6 +35,7 @@ describe('cartStore', () => {
         name: 'Kablosuz Mouse',
         sku: 'ELK-0001',
         imageUrl: null,
+        categoryName: 'Elektronik',
         price: '100.00',
         availableQty: 5,
         quantity: 2,
