@@ -668,10 +668,67 @@ body {
   font-weight: 600;
 }
 
+.auth-column--wide {
+  max-width: 560px;
+}
+
+/* Kayıt kartı tek ekrana sığsın (1366x768): başlık ve alan aralıkları daha sıkı */
+.auth-card--compact {
+  padding: 28px 32px 24px;
+}
+
+.auth-card--compact .auth-card__head {
+  margin-bottom: 20px;
+}
+
+.auth-card--compact .ant-typography.auth-card__title {
+  margin-top: 16px;
+}
+
+.auth-card--compact .ant-form-item {
+  margin-bottom: 16px;
+}
+
 @media (max-width: 575.98px) {
-  .auth-card {
+  .auth-card,
+  .auth-card--compact {
     padding: 28px 20px 24px;
   }
+}
+
+/* Şifre kuralları: alanın altında, yazarken her kural işaretlenir */
+.password-rules {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px 16px;
+  margin: -8px 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-secondary);
+}
+
+.password-rules__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.password-rules__item.is-met {
+  color: var(--c-success);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---------- Sayfa başlıkları (PageContainer) ---------- */

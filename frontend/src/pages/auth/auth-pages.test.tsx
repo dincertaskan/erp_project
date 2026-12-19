@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { AuthContextValue } from '@/auth/context';
@@ -82,6 +82,48 @@ describe('RegisterPage', () => {
     type('Şifre Tekrarı', 'Demo1234');
     fireEvent.click(screen.getByRole('checkbox'));
   }
+
+  it('marks each password rule as the user types', () => {
+    renderRoutes(routes, '/register');
+    const rules = () =>
+      within(screen.getByRole('list', { name: 'Şifre kuralları' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+
+    expect(rules()).toEqual([
+      'En az 8 karakter(sağlanmadı)',
+      'Büyük harf(sağlanmadı)',
+      'Küçük harf(sağlanmadı)',
+      'Rakam(sağlanmadı)',
+    ]);
+
+    type('Şifre', 'demo12');
+    expect(rules()).toEqual([
+      'En az 8 karakter(sağlanmadı)',
+      'Büyük harf(sağlanmadı)',
+      'Küçük harf(sağlandı)',
+      'Rakam(sağlandı)',
+    ]);
+
+    type('Şifre', 'Demo1234');
+    expect(rules()).toEqual([
+      'En az 8 karakter(sağlandı)',
+      'Büyük harf(sağlandı)',
+      'Küçük harf(sağlandı)',
+      'Rakam(sağlandı)',
+    ]);
+  });
+
+  it('marks optional fields and puts the consent box right above the submit button', () => {
+    renderRoutes(routes, '/register');
+
+    expect(screen.getByLabelText('Telefon (isteğe bağlı)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Davet kodu (isteğe bağlı)')).toBeInTheDocument();
+
+    const consent = screen.getByRole('checkbox').closest('.ant-form-item');
+    const submit = screen.getByRole('button', { name: 'Hesap Oluştur' });
+    expect(consent?.nextElementSibling).toBe(submit);
+  });
 
   it('rejects mismatched passwords', async () => {
     const post = vi.spyOn(api, 'post');
