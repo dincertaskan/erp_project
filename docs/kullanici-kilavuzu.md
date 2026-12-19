@@ -341,6 +341,10 @@ Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası
 
 Onay sırasında bir kalemde bile stok yetmezse sipariş onaylanmaz ve hiçbir stok değiştirilmez.
 
+Onay bekleyen bir siparişte stoğu yetmeyen ürün varsa sipariş detayında sarı bir uyarı çıkar; "Güncel Stok" sütununda eksik miktar kırmızıyla gösterilir.
+
+![Yetersiz stoklu sipariş detayı](images/36-yonetici-siparis-detayi-eksik-stok.jpg)
+
 1. "Stok yetersiz, sipariş onaylanamadı" penceresi açılır; eksik ürünler "İstenen" ve "Mevcut" miktarlarıyla listelenir.
 2. "Stok İşlemlerine Git" butonuyla "Stok İşlemleri" sayfasına geçin ve eksik ürünler için "Giriş" yapın.
 3. "Siparişler" sayfasına dönüp siparişi yeniden "Onayla".
