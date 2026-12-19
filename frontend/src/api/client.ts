@@ -32,7 +32,16 @@ export class ApiError extends Error {
   }
 }
 
-export const api = axios.create({ baseURL: '/api' });
+/**
+ * API adresi. Yayında `VITE_API_URL` derleme sırasında verilir (ör. https://amberp-api.onrender.com);
+ * verilmezse önyüzle aynı kökendeki `/api` kullanılır (geliştirme sunucusu ve nginx bunu arka uca iletir).
+ */
+export function apiBaseUrl(url: string | undefined = import.meta.env.VITE_API_URL): string {
+  const trimmed = url?.trim();
+  return trimmed ? trimmed.replace(/\/+$/, '') : '/api';
+}
+
+export const api = axios.create({ baseURL: apiBaseUrl() });
 
 api.interceptors.request.use((config) => {
   const token = tokenStorage.get();
