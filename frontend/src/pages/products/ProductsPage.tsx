@@ -21,6 +21,7 @@ import { RowActionButton, RowActions } from '@/components/RowActions';
 import { statusActionItem } from '@/components/statusActionItem';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { isPhoneViewport } from '@/utils/viewport';
 
 interface ProductFilters {
   keyword?: string;
@@ -220,13 +221,16 @@ export function ProductsPage() {
     },
   ];
 
+  // Telefonda (md altı) filtreler kapalı açılır; masaüstünde hepsi görünür. Yalnızca ilk açılışta okunur.
+  const [isPhone] = useState(isPhoneViewport);
+
   return (
     <PageContainer title="Ürünler">
       <ProTable<Product, ProductFilters>
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
-        search={{ labelWidth: 'auto', defaultCollapsed: false, searchText: 'Ara', resetText: 'Temizle' }}
+        search={{ labelWidth: 'auto', defaultCollapsed: isPhone, searchText: 'Ara', resetText: 'Temizle' }}
         options={{ density: true, setting: true, reload: true }}
         pagination={tablePaginationOf('ürün')}
         locale={{ emptyText: 'Aramanıza uygun ürün bulunamadı.' }}

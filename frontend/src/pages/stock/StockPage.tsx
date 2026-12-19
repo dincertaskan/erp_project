@@ -158,8 +158,8 @@ export function StockPage() {
               }}
               onSearch={onSearch}
             />
-            <Button size="large" icon={<ScanOutlined />} onClick={() => setScannerOpen(true)}>
-              Barkod Tara
+            <Button size="large" icon={<ScanOutlined />} aria-label="Barkod Tara" onClick={() => setScannerOpen(true)}>
+              <span className="hide-below-sm">Barkod Tara</span>
             </Button>
           </Space.Compact>
         </FieldLabel>
