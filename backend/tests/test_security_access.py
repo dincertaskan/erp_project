@@ -275,6 +275,7 @@ ACCESS_MATRIX: dict[tuple[str, str], object] = {
     ("POST", "/auth/logout"): ANY,
     ("POST", "/auth/me/password"): ANY,
     # Asistan: uç noktada personel; satış raporu ve tahmin araçları ayrıca serviste yalnızca yönetici.
+    ("GET", "/assistant/sample-queries"): STAFF,
     ("POST", "/assistant/query"): STAFF,
     ("POST", "/assistant/confirm"): STAFF,
     ("POST", "/assistant/validate"): ADMIN,
