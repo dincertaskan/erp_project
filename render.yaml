@@ -1,0 +1,29 @@
+# Render arka uç tanımı (ücretsiz plan). Değeri olmayan değişkenler Render panelinde girilir.
+services:
+  - type: web
+    name: amberp-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Ücretsiz planda ayrı göç adımı yoktur; göçler sunucu açılmadan önce uygulanır. Render bir vekil arkasında
+    # çalıştığı için istemci adresi (kayıt ve giriş sınırları) X-Forwarded-For başlığından alınır.
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: ENABLE_DOCS
+        value: "false"
+      # Supabase'in ücretsiz bağlantı havuzu küçüktür; tek süreçte en fazla 5 bağlantı açılır.
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"

@@ -262,6 +262,30 @@ docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend pyth
 - HTTPS için önüne TLS sonlandıran bir ters vekil (ör. sunucudaki nginx ya da Caddy) koyun.
 - Geliştirme kurulumu (`docker-compose.yml`) değişmeden kullanılabilir; iki dosya aynı dizinde farklı proje adlarıyla da çalışabilir (`-p`).
 
+## Yayına alma (Supabase, Render, Vercel)
+
+Ücretsiz planlarla yayın: veritabanı Supabase (PostgreSQL), arka uç Render web servisi, önyüz Vercel. Şifre, anahtar ve bağlantı adresleri depoya yazılmaz; hepsi ilgili servisin panelinde ortam değişkeni olarak girilir.
+
+1. **Supabase:** Proje açın ve demo verisini yükleyin (yüklenmiş bir veritabanı varsa bu adımı atlayın). Bağlantı adresini **Connect → Session pooler** bölümünden alın; adresin sonuna `?sslmode=require` ekleyin.
+2. **Render:** **New → Blueprint** ile bu depoyu seçin; kökteki `render.yaml` arka ucu (`backend/` klasörü, Python, ücretsiz plan) tanımlar. Servis açılırken önce `alembic upgrade head`, sonra `uvicorn` çalışır; sağlık kontrolü `/health` ucudur. Panelde girilecek değişkenler:
+   - `DATABASE_URL`: Supabase Session pooler adresi (`sslmode=require` ile)
+   - `CORS_ORIGINS`: önyüzün Vercel adresi (ör. `https://amberp.vercel.app`; birden fazlaysa virgülle)
+   - `SECRET_KEY`: Render rastgele üretir; elle girmeye gerek yoktur
+3. **Vercel:** **Add New → Project** ile depoyu seçin. Ayarlar:
+   - Root Directory: `frontend`
+   - Framework: Vite; derleme komutu `npm run build`, çıktı klasörü `dist` (`frontend/vercel.json`)
+   - Ortam değişkeni `VITE_API_URL`: Render servisinin adresi (ör. `https://amberp-api.onrender.com`, sonunda `/api` olmadan)
+
+   `vercel.json` bütün yolları `index.html`'e yönlendirir; sayfa yenilenince 404 alınmaz.
+4. Vercel adresi belli olunca Render'daki `CORS_ORIGINS` değerini güncelleyip servisi yeniden başlatın.
+
+Notlar:
+- Yayında seed ve Olist aktarımı kendiliğinden çalışmaz; veri yalnızca Supabase'deki veritabanından gelir.
+- Kayıt sayfası (`/register`) açıktır; isteyen herkes müşteri hesabı açabilir.
+- Render'ın ücretsiz servisi 15 dakika istek gelmezse uykuya geçer; ilk istek servisi uyandırırken 30–60 saniye sürebilir.
+- Supabase'in ücretsiz projesi bir hafta kullanılmazsa duraklatılır; panelden yeniden başlatılır.
+- `frontend/nginx-security-headers.conf` içindeki güvenlik başlıkları (CSP dahil) yalnızca Docker'daki nginx kurulumunda uygulanır; Vercel'de uygulanmaz.
+
 ## Dokümantasyon
 
 - [API özeti](docs/api.md): uç noktalar, roller ve hata kodları
