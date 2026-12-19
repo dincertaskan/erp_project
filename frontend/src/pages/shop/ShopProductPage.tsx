@@ -5,22 +5,24 @@ import { CategoryTag } from '@/components/CategoryTag';
 import { DetailState } from '@/components/DetailState';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
-import { ShoppingCartOutlined } from '@ant-design/icons';
+import { MinusOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { App, Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
+import { Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlsoBoughtSection } from './AlsoBoughtSection';
 import { DemandRequestButton } from './DemandRequestButton';
 import { AvailabilityText, ProductImage, ShopProductCard } from './ShopProductCard';
+import { CartLinkButton } from './CartLinkButton';
+import { useAddToCart } from './useAddToCart';
 import { queryKeys } from '@/api/queryKeys';
 
 /** E-31 Ürün Detayı (müşteri) */
 export function ShopProductPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const { add, lines } = useCart();
+  const { lines } = useCart();
+  const addToCart = useAddToCart();
   const [quantity, setQuantity] = useState(1);
 
   const {
@@ -59,6 +61,7 @@ export function ShopProductPage() {
   const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const remaining = Math.max(product.available_qty - inCart, 0);
   const outOfStock = product.availability === 'out_of_stock';
+  const cannotAdd = outOfStock || remaining === 0;
   // Aynı ürün iki listede birden görünmesin; öneri listesi önceliklidir. Öneriler gelene kadar liste
   // gösterilmez, yoksa önerilen ürünler bir an iki listede birden görünürdü.
   const suggested = new Set(alsoBought.map((item) => item.id));
@@ -93,31 +96,54 @@ export function ShopProductPage() {
               </Typography.Text>
               <AvailabilityText product={product} />
               {product.description ? <Typography.Paragraph>{product.description}</Typography.Paragraph> : null}
-              <Space wrap>
-                <InputNumber
-                  min={1}
-                  max={Math.max(remaining, 1)}
-                  precision={0}
-                  value={quantity}
-                  disabled={outOfStock || remaining === 0}
-                  onChange={(value) => setQuantity(value ?? 1)}
-                  aria-label="Adet"
-                />
-                <Button
-                  type="primary"
-                  size="large"
-                  icon={<ShoppingCartOutlined />}
-                  disabled={outOfStock || remaining === 0}
-                  onClick={() => {
-                    add(product, Math.min(quantity, remaining));
-                    message.success('Sepete eklendi.');
-                    setQuantity(1);
-                  }}
-                >
-                  {outOfStock ? 'Stokta Yok' : 'Sepete Ekle'}
-                </Button>
-                <Link to="/shop/cart">Sepete Git</Link>
-              </Space>
+              <div>
+                <Typography.Text strong style={{ display: 'block', marginBottom: 6 }}>
+                  <label htmlFor="product-quantity">Adet</label>
+                </Typography.Text>
+                <Space wrap size={12}>
+                  {/* Adet stoktan fazla seçilemez; - ve + düğmeleri de bu sınırlara uyar. */}
+                  <Space.Compact size="large">
+                    <Button
+                      icon={<MinusOutlined />}
+                      aria-label="Adedi azalt"
+                      className="qty-step"
+                      disabled={cannotAdd || quantity <= 1}
+                      onClick={() => setQuantity((value) => Math.max(value - 1, 1))}
+                    />
+                    <InputNumber
+                      id="product-quantity"
+                      className="qty-input"
+                      controls={false}
+                      min={1}
+                      max={Math.max(remaining, 1)}
+                      precision={0}
+                      value={quantity}
+                      disabled={cannotAdd}
+                      onChange={(value) => setQuantity(value ?? 1)}
+                    />
+                    <Button
+                      icon={<PlusOutlined />}
+                      aria-label="Adedi artır"
+                      className="qty-step"
+                      disabled={cannotAdd || quantity >= remaining}
+                      onClick={() => setQuantity((value) => Math.min(value + 1, remaining))}
+                    />
+                  </Space.Compact>
+                  <Button
+                    type="primary"
+                    size="large"
+                    icon={<ShoppingCartOutlined />}
+                    disabled={cannotAdd}
+                    onClick={() => {
+                      addToCart(product, Math.min(quantity, remaining));
+                      setQuantity(1);
+                    }}
+                  >
+                    {outOfStock ? 'Stokta Yok' : 'Sepete Ekle'}
+                  </Button>
+                  <CartLinkButton size="large" />
+                </Space>
+              </div>
               {inCart > 0 ? <Typography.Text type="secondary">Sepetinizde {inCart} adet var.</Typography.Text> : null}
               {outOfStock ? <DemandRequestButton product={product} /> : null}
             </Space>
