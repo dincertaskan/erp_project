@@ -2,7 +2,7 @@ import { App, AutoComplete, Form, Input, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import { CARRIERS, CARRIER_MAX_LENGTH, type ShipmentInput } from '@/api/orders';
 import { applyServerErrors } from '@/utils/forms';
-import { toShipment, trackingNumberRules } from '@/utils/shipment';
+import { lastCarrier, toShipment, trackingNumberRules } from '@/utils/shipment';
 
 const carrierOptions = CARRIERS.map((value) => ({ value }));
 
@@ -45,7 +45,9 @@ function ShipmentDialog({ title, okText, description, initial, onSubmit, onClose
   const onFinish = async (values: ShipmentInput) => {
     setSaving(true);
     try {
-      await onSubmit(toShipment(values));
+      const shipment = toShipment(values);
+      await onSubmit(shipment);
+      lastCarrier.remember(shipment.carrier);
       onClose();
     } catch (err) {
       const rest = applyServerErrors(form, err);
@@ -70,7 +72,11 @@ function ShipmentDialog({ title, okText, description, initial, onSubmit, onClose
       <Form
         form={form}
         layout="vertical"
-        initialValues={{ tracking_number: initial?.tracking_number ?? '', carrier: initial?.carrier ?? undefined }}
+        initialValues={{
+          tracking_number: initial?.tracking_number ?? '',
+          // Var olan kargo bilgisi düzeltilirken siparişin firması; yeni kargoda son kullanılan firma
+          carrier: initial ? (initial.carrier ?? undefined) : lastCarrier.get(),
+        }}
         onFinish={onFinish}
       >
         <Form.Item name="tracking_number" label="Takip Numarası" rules={trackingNumberRules(true)}>

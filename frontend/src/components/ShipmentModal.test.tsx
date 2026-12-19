@@ -4,8 +4,9 @@ import { api, ApiError } from '@/api/client';
 import type { OrderListItem } from '@/api/orders';
 import { renderRoutes } from '@/test/render';
 import { OrderActions } from './OrderActions';
-import { formatDeliveryRange } from '@/utils/shipment';
+import { formatDeliveryRange, lastCarrier } from '@/utils/shipment';
 import { ShipmentInfo } from './ShipmentInfo';
+import { ShipmentModal } from './ShipmentModal';
 
 const order: OrderListItem = {
   id: 41,
@@ -91,6 +92,66 @@ describe('ship dialog', () => {
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith('/orders/41/ship', { tracking_number: '1234567', carrier: null }),
     );
+  });
+
+  it('opens with the carrier used for the last shipment', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { ...order, status: 'shipped' } });
+    renderShip();
+    let dialog = await openShipDialog();
+    expect(within(dialog).getByLabelText('Kargo Firması')).toHaveValue('');
+
+    fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-123456789' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'Aras Kargo' } });
+    submit(dialog);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    dialog = await openShipDialog();
+    expect(within(dialog).getByLabelText('Kargo Firması')).toHaveValue('Aras Kargo');
+    fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-987654321' } });
+    submit(dialog);
+    await waitFor(() =>
+      expect(post).toHaveBeenLastCalledWith('/orders/41/ship', {
+        tracking_number: 'YK-987654321',
+        carrier: 'Aras Kargo',
+      }),
+    );
+  });
+
+  it('does not remember the carrier when shipping fails', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(new ApiError(409, 'INVALID_TRANSITION', 'Olmadı.'));
+    renderShip();
+    const dialog = await openShipDialog();
+
+    fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-123456789' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'MNG Kargo' } });
+    submit(dialog);
+
+    expect(await screen.findByText('Olmadı.')).toBeInTheDocument();
+    expect(lastCarrier.get()).toBeUndefined();
+  });
+
+  it('keeps the order carrier when editing existing shipment details', async () => {
+    lastCarrier.remember('PTT Kargo');
+    renderRoutes(
+      [
+        {
+          path: '/',
+          element: (
+            <ShipmentModal
+              open
+              title="Kargo Bilgisi"
+              okText="Kaydet"
+              initial={{ tracking_number: 'YK-123456789', carrier: 'Yurtiçi Kargo' }}
+              onSubmit={vi.fn()}
+              onClose={vi.fn()}
+            />
+          ),
+        },
+      ],
+      '/',
+    );
+
+    expect(await screen.findByLabelText('Kargo Firması')).toHaveValue('Yurtiçi Kargo');
   });
 
   it('keeps the dialog open and shows the server error under the field', async () => {

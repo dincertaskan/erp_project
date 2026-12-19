@@ -253,6 +253,7 @@ Doğal dil ERP asistanı (PBI-49) personel aracıdır. Sorgu ve onay uçları ya
 
 | Yöntem | Yol | Rol | Amaç | Önemli hatalar |
 |---|---|---|---|---|
+| GET | `/assistant/sample-queries` | Yönetici, Depo Personeli | Asistan ekranındaki hazır sorulardan kullanıcının rolüyle yanıt alabileceklerini döner (`items`); her sorunun yönlendirildiği aracın rol yetkisine göre süzülür (depo personeli satış raporu ve tahmin sorularını görmez) | `FORBIDDEN` (403, müşteri) |
 | POST | `/assistant/query` | Yönetici, Depo Personeli | Doğal dil sorgusunu (`query`, 1–500 karakter) okuma aracına yönlendirir ve sonucu döner | `FORBIDDEN` (403, müşteri ya da rol araca yetkili değilse) |
 | POST | `/assistant/confirm` | Yönetici, Depo Personeli | Onay isteyen niyeti (`tool`, `query`) onaylar. İşlem çalıştırılmaz; yanıtta `data.executed: false` döner ve kullanıcı işlemi ilgili ekrandan tamamlar | `FORBIDDEN` (403, müşteri), `VALIDATION_ERROR` (422, `tool` bilinen bir işlem değilse) |
 | POST | `/assistant/validate` | Yönetici | Dahili doğrulama seti: 30 örnek sorgunun yönlendirme doğruluğu ve rol/onay kontrolleri | `FORBIDDEN` (403, yönetici dışı) |
@@ -273,6 +274,6 @@ Müşteri arayüzünün uçları. Sepet tarayıcıda tutulur; sunucu sipariş an
 | POST | `/me/demand-requests/seen` | Müşteri | Stoğa giren ürün bildirimlerini kapatır (204); kapatılanlar bir daha listelenmez | `NO_CUSTOMER_PROFILE` (403) |
 | POST | `/me/cart/validate` | Müşteri | Sepeti güncel fiyat, satış durumu ve stokla karşılaştırır | |
 | POST | `/me/orders` | Müşteri | Sipariş verir (Onay Bekliyor) | `CART_CHANGED` (409, `details` içinde sorunlu kalemler), `NO_CUSTOMER_PROFILE`, `CUSTOMER_INACTIVE` (403) |
-| GET | `/me/orders` | Müşteri | Kendi siparişleri (sayfalı; `status_group`, `search`, `from`, `to`) | |
+| GET | `/me/orders` | Müşteri | Kendi siparişleri, en yenisi önce (sayfalı; `status_group`, `search`, `from`, `to`). Her siparişte `payment_method` döner; sepet, son siparişin ödeme yöntemini varsayılan seçer | |
 | GET | `/me/orders/{order_id}` | Müşteri | Kendi sipariş detayı; kargolanmışsa `tracking_number`, `carrier` ve `estimated_delivery` dahil | `NOT_FOUND` (404) |
 | POST | `/me/orders/{order_id}/cancel` | Müşteri | Onay bekleyen siparişini iptal eder | `CANNOT_CANCEL` (409) |

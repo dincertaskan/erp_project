@@ -1,4 +1,4 @@
-import { passwordProblem, passwordScore } from './password';
+import { passwordProblem, passwordRuleStatus } from './password';
 
 describe('password rules', () => {
   it('reports the first unmet rule in Turkish', () => {
@@ -13,9 +13,19 @@ describe('password rules', () => {
     expect(passwordProblem('ŞİFREçok1')).toBeNull();
   });
 
-  it('counts met rules for the strength bar', () => {
-    expect(passwordScore('')).toBe(0);
-    expect(passwordScore('abcdefgh')).toBe(2);
-    expect(passwordScore('Demo1234')).toBe(4);
+  it('marks each rule as met or unmet for the checklist', () => {
+    const met = (value: string) =>
+      passwordRuleStatus(value)
+        .filter((rule) => rule.met)
+        .map((rule) => rule.label);
+    expect(passwordRuleStatus('').map((rule) => rule.label)).toEqual([
+      'En az 8 karakter',
+      'Büyük harf',
+      'Küçük harf',
+      'Rakam',
+    ]);
+    expect(met('')).toEqual([]);
+    expect(met('abcdefgh')).toEqual(['En az 8 karakter', 'Küçük harf']);
+    expect(met('Demo1234')).toEqual(['En az 8 karakter', 'Büyük harf', 'Küçük harf', 'Rakam']);
   });
 });
