@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api } from '@/api/client';
 import { renderRoutes } from '@/test/render';
 import { ReportsPage } from './ReportsPage';
+import * as shared from './reportShared';
 
 vi.mock('@ant-design/plots', () => ({
   Column: ({ data }: { data: unknown[] }) => <div data-testid="column-chart">{data.length} dönem</div>,
@@ -50,10 +51,21 @@ describe('ReportsPage', () => {
     const salesCalls = () => get.mock.calls.filter(([url]) => url === '/reports/sales').length;
     const before = salesCalls();
 
-    expect(screen.getByText('Gruplama:')).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Gruplama' }));
-    fireEvent.click(await screen.findByTitle('Kategori'));
+    expect(screen.getByText('Gruplama')).toBeInTheDocument();
+    const grouping = screen.getByRole('radiogroup', { name: 'Gruplama' });
+    expect(
+      within(grouping)
+        .getAllByRole('radio')
+        .map((r) => r.parentElement?.textContent),
+    ).toEqual(['Gün', 'Hafta', 'Ay', 'Ürün', 'Kategori']);
+    expect(screen.getByText(/^Güne göre, /)).toBeInTheDocument();
+    expect(screen.queryByText(/Filtreler değişti/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(grouping).getByText('Kategori'));
     expect(salesCalls()).toBe(before);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /Filtreler değişti\. Tablo ve Excel dosyası son listelenen raporu gösteriyor \(Güne göre, /,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Listele' }));
 
     await waitFor(() =>
@@ -61,6 +73,41 @@ describe('ReportsPage', () => {
         params: expect.objectContaining({ group_by: 'category' }),
       }),
     );
+    expect(await screen.findByText(/^Kategoriye göre, \d{2}\.\d{2}\.\d{4} – \d{2}\.\d{2}\.\d{4}$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Filtreler değişti/)).not.toBeInTheDocument();
+  });
+
+  it('exports the last listed report and says so when the filters changed since', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/categories') return { data: [] };
+      return { data: report };
+    });
+    const download = vi.spyOn(shared, 'downloadReport').mockResolvedValue(undefined);
+    renderRoutes([{ path: '/reports', element: <ReportsPage /> }], '/reports');
+    await screen.findByText('Toplam');
+
+    fireEvent.click(screen.getByRole('button', { name: "Excel'e Aktar" }));
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
+    expect(download).toHaveBeenLastCalledWith(
+      '/reports/sales',
+      expect.objectContaining({ group_by: 'day' }),
+      'satis-raporu.xlsx',
+    );
+    expect(screen.queryByText(/Son listelenen rapor indirildi/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Gruplama' })).getByText('Ay'));
+    fireEvent.click(screen.getByRole('button', { name: "Excel'e Aktar" }));
+    await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
+    expect(download).toHaveBeenLastCalledWith(
+      '/reports/sales',
+      expect.objectContaining({ group_by: 'day' }),
+      'satis-raporu.xlsx',
+    );
+    expect(
+      await screen.findByText(
+        /Son listelenen rapor indirildi \(Güne göre, .*\)\. Yeni filtreler için önce Listele'ye basın\./,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('shows an empty state when the range has no sales', async () => {
@@ -83,7 +130,7 @@ describe('ReportsPage', () => {
     await screen.findByText('Toplam');
     expect(screen.getAllByLabelText('Tarih aralığı')).toHaveLength(2);
     expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Gruplama' })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Gruplama' })).toBeInTheDocument();
     expect(screen.getByText('Tümü')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Excel'e Aktar" })).toHaveTextContent('Excel');
   });

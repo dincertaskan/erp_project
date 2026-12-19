@@ -3,7 +3,23 @@ import { FieldLabel } from '@/components/FieldLabel';
 import { Column } from '@ant-design/plots';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { App, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statistic, Table, Tabs, Tooltip } from 'antd';
+import {
+  App,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Empty,
+  Row,
+  Segmented,
+  Select,
+  Space,
+  Statistic,
+  Table,
+  Tabs,
+  Tooltip,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 import { useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
@@ -48,11 +64,26 @@ const groupOptions: { value: GroupBy; label: string }[] = [
   { value: 'category', label: 'Kategori' },
 ];
 
+/** Tablonun ve Excel dosyasının başlığında kullanılan gruplama ifadesi */
+const groupPhrases: Record<GroupBy, string> = {
+  day: 'Güne göre',
+  week: 'Haftaya göre',
+  month: 'Aya göre',
+  product: 'Ürüne göre',
+  category: 'Kategoriye göre',
+};
+
+/** Ör. "Kategoriye göre, 01.11.2026 – 30.11.2026" */
+const reportCaption = (filters: ReportFilters) =>
+  `${groupPhrases[filters.groupBy]}, ${filters.range[0].format('DD.MM.YYYY')} – ${filters.range[1].format('DD.MM.YYYY')}`;
+
 const toParams = (filters: ReportFilters) => ({
   ...rangeParams(filters.range),
   group_by: filters.groupBy,
   category_id: filters.categoryId,
 });
+
+const sameFilters = (a: ReportFilters, b: ReportFilters) => JSON.stringify(toParams(a)) === JSON.stringify(toParams(b));
 
 const money = (value: string) => <span className="tabular-nums">{formatCurrency(value)}</span>;
 
@@ -74,10 +105,17 @@ export function ReportsPage() {
     queryFn: async () => (await api.get<SalesReport>('/reports/sales', { params: toParams(applied) })).data,
   });
 
+  const stale = !sameFilters(draft, applied);
+
   const download = async () => {
     setDownloading(true);
     try {
       await downloadReport('/reports/sales', toParams(applied), 'satis-raporu.xlsx');
+      if (stale) {
+        message.warning(
+          `Son listelenen rapor indirildi (${reportCaption(applied)}). Yeni filtreler için önce Listele'ye basın.`,
+        );
+      }
     } catch (err) {
       message.error(errorMessage(err));
     } finally {
@@ -93,8 +131,8 @@ export function ReportsPage() {
   const salesTab = (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card>
-        <Space wrap size={8}>
-          <FieldLabel label="Tarih aralığı">
+        <Space wrap size={[12, 8]} align="end" className="report-filters">
+          <FieldLabel label="Tarih aralığı" layout="stacked">
             <DatePicker.RangePicker
               aria-label="Tarih aralığı"
               placeholder={['Başlangıç', 'Bitiş']}
@@ -106,7 +144,7 @@ export function ReportsPage() {
               onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
             />
           </FieldLabel>
-          <FieldLabel label="Kategori">
+          <FieldLabel label="Kategori" layout="stacked">
             <Select
               allowClear
               placeholder="Tümü"
@@ -118,13 +156,12 @@ export function ReportsPage() {
               onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
             />
           </FieldLabel>
-          <FieldLabel label="Gruplama">
-            <Select
+          <FieldLabel label="Gruplama" layout="stacked">
+            <Segmented<GroupBy>
               aria-label="Gruplama"
-              style={{ width: 105 }}
               value={draft.groupBy}
               options={groupOptions}
-              onChange={(groupBy: GroupBy) => setDraft((d) => ({ ...d, groupBy }))}
+              onChange={(groupBy) => setDraft((d) => ({ ...d, groupBy }))}
             />
           </FieldLabel>
           <Button type="primary" onClick={() => setApplied(draft)}>
@@ -140,6 +177,12 @@ export function ReportsPage() {
             Excel
           </Button>
         </Space>
+        {stale ? (
+          <Typography.Paragraph type="warning" role="status" style={{ margin: '12px 0 0' }}>
+            Filtreler değişti. Tablo ve Excel dosyası son listelenen raporu gösteriyor ({reportCaption(applied)}).
+            Güncellemek için Listele&apos;ye basın.
+          </Typography.Paragraph>
+        ) : null}
       </Card>
 
       <Row gutter={[16, 16]}>
@@ -196,7 +239,10 @@ export function ReportsPage() {
       ) : null}
 
       {report.isError ? null : (
-        <Card styles={{ body: { padding: 0 } }}>
+        <Card
+          title={<span style={{ whiteSpace: 'normal' }}>{reportCaption(applied)}</span>}
+          styles={{ body: { padding: 0 } }}
+        >
           <Table<SalesRow>
             rowKey={(row) => row.period ?? row.label}
             loading={report.isPending}

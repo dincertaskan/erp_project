@@ -1244,6 +1244,11 @@ h5.ant-typography.pick-list__subtitle {
   width: 100%;
 }
 
+/* Satış raporu filtreleri: etiketler üstte, denetimler tek satırda yan yana */
+.report-filters .field-label--stacked {
+  width: auto;
+}
+
 .field-label__text {
   color: var(--c-text-secondary, inherit);
   font-size: 14px;
