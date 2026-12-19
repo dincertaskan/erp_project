@@ -37,6 +37,7 @@ BASELINE_WINDOW = 26
 BASELINE_REORDER_WEEKS = 2
 BASELINE_ORDER_UP_TO_WEEKS = 4
 BASELINE_NAME = "Sabit min_stock kuralı"
+LEAD_TIME_BASELINE_NAME = "Tedarik süresine uyarlanmış sabit kural"
 
 _NORMAL = NormalDist()
 _Z90 = _NORMAL.inv_cdf(0.9)
@@ -323,6 +324,16 @@ def run_simulation(series: pd.DataFrame, preds: pd.DataFrame, costs: pd.DataFram
             base_s = np.where(decided, math.ceil(BASELINE_REORDER_WEEKS * avg), np.nan)
             base_S = np.where(decided, math.ceil(BASELINE_ORDER_UP_TO_WEEKS * avg), np.nan)
             policies[BASELINE_NAME] = (base_s, base_S)
+
+            adaptive_s = np.where(
+                decided,
+                math.ceil((REVIEW_PERIOD + lead_time) * avg),
+                np.nan,
+            )
+            policies[LEAD_TIME_BASELINE_NAME] = (
+                adaptive_s, np.maximum(base_S, adaptive_s)
+            )
+
 
             for policy, (reorder, order_up_to) in policies.items():
                 sim = simulate_inventory(demand, reorder, order_up_to, lead_time, initial)

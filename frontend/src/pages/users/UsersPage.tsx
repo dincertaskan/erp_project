@@ -1,4 +1,3 @@
-import { StatusToggle } from '@/components/StatusToggle';
 import {
   ModalForm,
   PageContainer,
@@ -15,8 +14,9 @@ import { useAuth } from '@/auth/useAuth';
 import { ActiveTag, RoleTag } from '@/components/StatusTag';
 import { formatDate, formatDateTime } from '@/utils/format';
 import { roleLabels, type UserRole } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
-import { ActionLink } from '@/components/ActionLink';
+import { tablePaginationOf } from '@/utils/table';
+import { RowActionButton, RowActions } from '@/components/RowActions';
+import { statusActionItem } from '@/components/statusActionItem';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -29,8 +29,6 @@ interface UserFilters {
 }
 
 const SELF_HINT = 'Kendi hesabınızda bu işlem yapılamaz.';
-// Kendi hesabındaki işlemler: ipucu klavyeyle de okunabilsin diye odaklanabilir, metin AA kontrastında.
-const disabledActionStyle = { color: 'var(--c-text-subtle)', cursor: 'not-allowed' } as const;
 
 /** E-26 Kullanıcılar (yalnızca yönetici). Personel hesapları kayıt + rol atama ile oluşur (karar 10). */
 export function UsersPage() {
@@ -59,13 +57,12 @@ export function UsersPage() {
 
   const columns: ProColumns<User>[] = [
     { title: 'Arama', dataIndex: 'keyword', hideInTable: true, fieldProps: { placeholder: 'Ad veya e-posta' } },
-    { title: 'Ad Soyad', dataIndex: 'full_name', search: false, width: 200 },
+    { title: 'Ad Soyad', dataIndex: 'full_name', search: false },
     { title: 'E-posta', dataIndex: 'email', search: false, width: 240, ellipsis: true },
     {
       title: 'Rol',
       dataIndex: 'role',
       valueType: 'select',
-      width: 140,
       fieldProps: { placeholder: 'Tümü' },
       valueEnum: Object.fromEntries(Object.entries(roleLabels).map(([key, label]) => [key, { text: label }])),
       render: (_, row) => <RoleTag role={row.role} />,
@@ -74,7 +71,6 @@ export function UsersPage() {
       title: 'Durum',
       dataIndex: 'is_active',
       valueType: 'select',
-      width: 100,
       fieldProps: { placeholder: 'Tümü' },
       valueEnum: { true: { text: 'Aktif' }, false: { text: 'Pasif' } },
       render: (_, row) => <ActiveTag active={row.is_active} />,
@@ -83,54 +79,48 @@ export function UsersPage() {
       title: 'Kayıt Tarihi',
       dataIndex: 'created_at',
       search: false,
-      width: 120,
       render: (_, row) => formatDate(row.created_at),
     },
     {
       title: 'Son Giriş',
       dataIndex: 'last_login_at',
       search: false,
-      width: 150,
       render: (_, row) => formatDateTime(row.last_login_at),
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: 170,
-      render: (_, row) => {
-        const self = row.id === me?.id;
-        const roleLink = self ? (
-          <Tooltip key="role" title={SELF_HINT}>
-            <span tabIndex={0} aria-disabled="true" style={disabledActionStyle}>
-              Rol Ata
-            </span>
-          </Tooltip>
-        ) : (
-          <ActionLink key="role" onClick={() => setRoleTarget(row)}>
-            Rol Ata
-          </ActionLink>
-        );
-        const statusLink = self ? (
-          <Tooltip key="status" title={SELF_HINT}>
-            <span tabIndex={0} aria-disabled="true" style={disabledActionStyle}>
-              Pasife Al
-            </span>
-          </Tooltip>
-        ) : (
-          <StatusToggle
-            key="status"
-            isActive={row.is_active}
-            title="Hesap pasife alınsın mı?"
-            description="Kullanıcı giriş yapamaz."
-            onChange={async (active) => {
-              await setStatus(row, active);
-            }}
-            variant="link"
+      render: (_, row) =>
+        row.id === me?.id ? (
+          // Kendi hesabında rol ve durum değiştirilemez; ipucu düğmenin üzerinde gösterilir
+          <RowActions
+            primary={
+              <Tooltip title={SELF_HINT}>
+                <RowActionButton disabled>Rol Ata</RowActionButton>
+              </Tooltip>
+            }
+            items={[
+              {
+                key: 'status',
+                label: <Tooltip title={SELF_HINT}>Pasife Al</Tooltip>,
+                disabled: true,
+              },
+            ]}
           />
-        );
-        return [roleLink, statusLink];
-      },
+        ) : (
+          <RowActions
+            primary={<RowActionButton onClick={() => setRoleTarget(row)}>Rol Ata</RowActionButton>}
+            items={[
+              statusActionItem({
+                isActive: row.is_active,
+                title: 'Hesap pasife alınsın mı?',
+                description: 'Kullanıcı giriş yapamaz.',
+                onChange: (active) => setStatus(row, active),
+              }),
+            ]}
+          />
+        ),
     },
   ];
 
@@ -146,10 +136,9 @@ export function UsersPage() {
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
-        scroll={{ x: 1100 }}
         search={{ labelWidth: 'auto', searchText: 'Ara', resetText: 'Temizle' }}
         options={{ reload: true, density: false, setting: false }}
-        pagination={tablePagination}
+        pagination={tablePaginationOf('kullanıcı')}
         locale={{ emptyText: 'Kullanıcı bulunamadı.' }}
         request={async (params) => {
           const { data } = await api.get<Page<User>>('/users', {

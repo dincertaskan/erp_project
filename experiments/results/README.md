@@ -185,7 +185,7 @@ Veritabanı ilk ölçümdeki temiz `erp_deney2`'dir (seed ve Olist, tarih kaydı
 
 ## Deney 3 (SUS)
 
-Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir.
+Materyaller `experiments/sus/` klasöründedir (görevler, SUS formu, onam metni, yanıt şablonu ve puanlama betiği). Oturumlar henüz yapılmamıştır; sonuçlar `results/sus.csv` olarak eklenecektir. Planlanan katılımcı sayısı yaklaşık 10'dur; bu örneklemle 68 eşiğine karşı tek örneklem t-testinin gücü sınırlıdır. Bu nedenle sonuç, ortalama SUS puanı ve %95 güven aralığıyla raporlanacak; t-testi yalnızca ek bilgi olarak verilecektir. H3 başarı ölçütleri: ortalama SUS > 68 (%95 güven aralığıyla raporlanır), n ≥ 10 ve görev tamamlama oranı > %90 (tamamlanan görev / denenen görev, rol bazında ve genel; ayrıntı `experiments/sus/README.md`).
 
 ## Deney 4: Tahmin aralıkları ve envanter politikası (`deney4-*.csv`)
 
@@ -245,11 +245,40 @@ Maliyetler ürün fiyatlarıyla aynı para birimindedir (Olist fiyatları).
 ### Bulgular
 
 - **Tahmine dayalı politikaların hepsi sabit `min_stock` kuralından ucuz.** L = 1'de en iyi politika (Chronos-2) toplam maliyeti %43 düşürüyor (39.551 → 22.610), stoksuz kalınan kategori-hafta sayısı 69'dan 19'a iniyor ve bunu daha az stokla yapıyor (ortalama 38,6 → 27,9 adet). Sabit kural, talebi yüksek kategorilerde stoksuz kalırken talebi düşen kategorilerde fazla stok tutuyor.
-- **Sabit kural teslim süresine uyum sağlamıyor.** L = 2'de yeniden sipariş noktası (2 haftalık talep) koruma döneminden (3 hafta) kısa kalıyor; fill rate %78,8'e düşüyor, maliyetin %89'u stoksuz kalma. Tahmin politikasında hedef stok R + L'ye göre kurulduğu için bu sorun yok. Kural L'ye göre ayarlansaydı (ör. yeniden sipariş noktası (L + 1) x m) fark küçülürdü; bu karşılaştırma yapılmadı.
+- **Sabit kural teslim süresine uyum sağlamıyor.** L = 2'de
+  yeniden sipariş noktası (2 haftalık talep) koruma döneminden
+  (3 hafta) kısa kalıyor; fill rate %78,8'e düşüyor.
+  Tahmin politikasında hedef stok R + L'ye göre kuruluyor.
+  ARA-85 kapsamında teslim süresine uyarlanmış sabit politika
+  da değerlendirilmiştir. Sonuçları aşağıda raporlanmıştır.
 - **Kritik kantil yüksek (0,971), bu yüzden maliyetin çoğu elde tutma.** Chronos-2'de toplam maliyetin %86'sı (L = 1) ve %89'u (L = 2) elde tutma maliyeti. Ufuk kantillerinin toplanması (tam bağımlılık) koruma dönemi aralığını genişletiyor; L = 2'de bu etki büyüyor ve hareketli ortalama, daha dar aralığıyla Chronos-2'yi geçiyor (31.521'e 35.638). Sıralama, aralık genişliği ile stoksuz kalma maliyeti arasındaki dengeye bağlı.
 - **Aralık kalibrasyonu ile politika sonucu tutarlı.** Ham aralığı en iyi kalibre olan Chronos-2 en az stoksuz kalan politika; aralıkları dar olan referans modeller daha sık stoksuz kalıyor. LightGBM'in L = 1'de hareketli ortalamadan pahalı olması, q90 pinball kaybındaki zayıflığıyla (PBI-42) uyumlu.
 - **Duyarlılık:** Stoksuz kalma maliyeti 0,5-4 kat değiştirildiğinde tahmin politikaları her durumda sabit kuraldan ucuz. L = 1'de Chronos-2 bütün çarpanlarda en ucuz; L = 2'de hareketli ortalama bütün çarpanlarda en ucuz, Chronos-2 ikinci.
+### Tedarik süresine uyarlanmış sabit politika (ARA-85)
 
+Mevcut sabit stok politikasına ek olarak yeniden sipariş eşiği,
+koruma dönemine göre (R + L) x m olarak belirlenen bir sabit
+politika değerlendirilmiştir. Hedef stok 4 x m olarak korunmuştur.
+
+| Teslim süresi | Toplam maliyet | Stoksuz kategori-hafta | Ortalama stok | Fill rate |
+|---|---:|---:|---:|---:|
+| 1 hafta | 39.551 | 69 | 38,63 | %96,71 |
+| 2 hafta | 59.475 | 102 | 28,25 | %91,03 |
+
+- Bir haftalık teslim süresinde mevcut sabit politikayla aynı
+  sonuçlar elde edilmiştir.
+- İki haftalık teslim süresinde toplam maliyet yaklaşık %51
+  azalmış, stoksuz kategori-hafta sayısı 146'dan 102'ye düşmüştür.
+- Hareketli ortalama politikası, uyarlanmış sabit politikaya
+  göre yaklaşık %47 daha düşük toplam maliyet sağlamıştır.
+- Farklı stoksuz kalma maliyeti çarpanlarında da tahmine dayalı
+  politikaların maliyet avantajı korunmuştur.
+
+Sonuçlar, tahmin politikalarının avantajının yalnızca sabit
+politikanın teslim süresine uyum sağlayamamasından
+kaynaklanmadığını göstermektedir. Ancak uyarlanmış sabit
+politika optimize edilmemiştir ve bulgular incelenen test
+dönemiyle sınırlıdır.
 ### Sınırlamalar
 
 - Tek test dönemi ve 8 haftalık ortak pencere; sonuçlar için güven aralığı verilmedi.

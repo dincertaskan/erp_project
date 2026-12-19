@@ -1,4 +1,5 @@
 import { RobotOutlined, SendOutlined, WarningOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { Alert, Button, Card, Col, Input, Row, Space, Statistic, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
@@ -10,7 +11,17 @@ import {
   type AssistantValidationReport,
 } from '@/api/assistant';
 import { ApiError } from '@/api/client';
+import { useAuth } from '@/auth/useAuth';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
+import {
+  assistantStatusLabels,
+  assistantToolLabels,
+  movementTypeLabels,
+  stockStatusLabels,
+  type StockMovementType,
+  type StockStatus,
+} from '@/utils/labels';
 
 const SAMPLE_QUERIES = [
   'Genel stok özeti nedir?',
@@ -112,19 +123,67 @@ function formatAssistantValue(val: unknown): unknown {
   return val;
 }
 
+// Tutar alanları API'den ondalık metin olarak gelir; para birimiyle gösterilir.
+const MONEY_KEYS = new Set([
+  'revenue',
+  'cost',
+  'gross_profit',
+  'profit',
+  'sale_price',
+  'cost_price',
+  'unit_price',
+  'total_amount',
+  'stock_value',
+]);
+// Tabloda yer kaplayan ama soruyu yanıtlamayan alanlar gösterilmez.
+const HIDDEN_COLUMNS = new Set(['id', 'description', 'image_url', 'is_active', 'created_at', 'updated_at']);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T/;
+
+function isIdKey(key: string): boolean {
+  return key === 'id' || key.endsWith('_id') || key === 'page' || key === 'page_size';
+}
+
+/** Yanıttaki bir değeri Türkçe biçimde metne çevirir: iç içe kayıtlar adıyla, sayılar ve tutarlar tr-TR. */
+function formatAssistantCell(key: string, val: unknown): string {
+  if (val === null || val === undefined || val === '') return '-';
+  if (Array.isArray(val)) return val.map((v) => formatAssistantCell(key, v)).join(', ') || '-';
+  if (typeof val === 'object') {
+    const obj = val as Record<string, unknown>;
+    const name = obj.name ?? obj.full_name ?? obj.label ?? obj.code;
+    if (typeof name === 'string') return typeof obj.sku === 'string' ? `${name} (${obj.sku})` : name;
+    return Object.entries(obj)
+      .map(([k, v]) => `${formatAssistantLabel(k)}: ${formatAssistantCell(k, v)}`)
+      .join(', ');
+  }
+  if (typeof val === 'boolean') return val ? 'Evet' : 'Hayır';
+  if (MONEY_KEYS.has(key) && (typeof val === 'number' || typeof val === 'string')) return formatCurrency(val);
+  if (typeof val === 'number') return isIdKey(key) ? String(val) : formatNumber(val);
+  const text = String(val);
+  if (key === 'stock_status' && text in stockStatusLabels) return stockStatusLabels[text as StockStatus];
+  if (key === 'movement_type' && text in movementTypeLabels) return movementTypeLabels[text as StockMovementType];
+  if (assistantToolLabels[text]) return assistantToolLabels[text];
+  if (DATE_RE.test(text)) return formatDate(text);
+  if (DATETIME_RE.test(text)) return formatDateTime(text);
+  return String(formatAssistantValue(text));
+}
+
 function buildDynamicColumns(rows: Array<Record<string, unknown>>): ColumnsType<Record<string, unknown>> {
-  const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r)))).slice(0, 6);
+  const allKeys = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
+  const visible = allKeys.filter((key) => !HIDDEN_COLUMNS.has(key));
+  const keys = (visible.length > 0 ? visible : allKeys).slice(0, 8);
   return keys.map((key) => ({
     title: formatAssistantLabel(key),
     dataIndex: key,
     key,
-    render: (val: unknown) =>
-      val === null || val === undefined ? '-' : typeof val === 'object' ? JSON.stringify(val) : String(val),
+    render: (val: unknown) => formatAssistantCell(key, val),
   }));
 }
 
 export function AssistantPage() {
   usePageTitle('ERP Asistanı');
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
 
   const [query, setQuery] = useState('');
   const [lastQuery, setLastQuery] = useState('');
@@ -208,9 +267,11 @@ export function AssistantPage() {
               Doğal Dil ERP Asistanı
             </Typography.Title>
             <Tag color="blue">Salt Okunur Sorgu + Onay Koruması</Tag>
-            <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>
-              Sistem Doğrulama
-            </Button>
+            {isAdmin && (
+              <Button type="default" size="small" loading={validating} onClick={() => void handleRunValidation()}>
+                Sistem Doğrulama
+              </Button>
+            )}
           </Space>
 
           <Typography.Text type="secondary">
@@ -218,24 +279,27 @@ export function AssistantPage() {
             sorabilirsiniz. Veri değiştiren işlemler doğrudan çalıştırılmaz ve onay ister.
           </Typography.Text>
 
-          <Space.Compact style={{ width: '100%' }}>
-            <Input
-              placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onPressEnter={() => void handleAsk()}
-              disabled={loading || confirming}
-            />
-            <Button
-              type="primary"
-              icon={<SendOutlined />}
-              loading={loading}
-              disabled={confirming}
-              onClick={() => void handleAsk()}
-            >
-              Sor
-            </Button>
-          </Space.Compact>
+          <FieldLabel label="Asistana sorunuz" layout="stacked">
+            <Space.Compact style={{ width: '100%' }}>
+              <Input
+                placeholder="Örn: Gelecek ay hangi kategoride stoksuz kalabiliriz?"
+                aria-label="Asistana sorunuz"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onPressEnter={() => void handleAsk()}
+                disabled={loading || confirming}
+              />
+              <Button
+                type="primary"
+                icon={<SendOutlined />}
+                loading={loading}
+                disabled={confirming}
+                onClick={() => void handleAsk()}
+              >
+                Sor
+              </Button>
+            </Space.Compact>
+          </FieldLabel>
 
           <Space wrap size={[8, 8]}>
             {SAMPLE_QUERIES.map((sample) => (
@@ -262,9 +326,9 @@ export function AssistantPage() {
           title={
             <Space>
               <span>Yanıt</span>
-              <Tag>{result.tool}</Tag>
+              <Tag>{assistantToolLabels[result.tool] ?? result.tool}</Tag>
               <Tag color={result.requires_confirmation ? 'gold' : result.status === 'confirmed' ? 'blue' : 'green'}>
-                {result.status}
+                {assistantStatusLabels[result.status] ?? result.status}
               </Tag>
             </Space>
           }
@@ -296,7 +360,8 @@ export function AssistantPage() {
                     <Card size="small">
                       <Statistic
                         title={formatAssistantLabel(String(label))}
-                        value={formatAssistantValue(val) as string | number}
+                        value={val}
+                        formatter={() => formatAssistantCell(String(label), val)}
                       />
                     </Card>
                   </Col>
@@ -311,7 +376,6 @@ export function AssistantPage() {
                 dataSource={tableRows}
                 columns={tableColumns}
                 pagination={{ pageSize: 8 }}
-                scroll={{ x: true }}
               />
             )}
           </Space>
@@ -369,8 +433,18 @@ export function AssistantPage() {
                 columns={[
                   { title: '#', dataIndex: 'index', key: 'index' },
                   { title: 'Soru', dataIndex: 'query', key: 'query' },
-                  { title: 'Beklenen Araç', dataIndex: 'expected_tool', key: 'expected_tool' },
-                  { title: 'Gelen Araç', dataIndex: 'actual_tool', key: 'actual_tool' },
+                  {
+                    title: 'Beklenen Araç',
+                    dataIndex: 'expected_tool',
+                    key: 'expected_tool',
+                    render: (tool: string) => assistantToolLabels[tool] ?? tool,
+                  },
+                  {
+                    title: 'Gelen Araç',
+                    dataIndex: 'actual_tool',
+                    key: 'actual_tool',
+                    render: (tool: string) => assistantToolLabels[tool] ?? tool,
+                  },
                 ]}
               />
             )}

@@ -126,7 +126,7 @@ describe('StockMovementsPage', () => {
     expect(screen.getAllByRole('link', { name: /Kablosuz Mouse/ })[0]).toHaveAttribute('href', '/products/7');
     expect(screen.getByText('Sayım farkı')).toBeInTheDocument();
     expect(screen.getByText('−3')).toBeInTheDocument();
-    expect(document.title).toBe('Stok Hareketleri · Akıllı ERP');
+    expect(document.title).toBe('Stok Hareketleri · Amberp');
 
     const params = lastMovementParams(get);
     expect(params).toMatchObject({ page: 1, page_size: 20 });
@@ -197,7 +197,8 @@ describe('CriticalStockPage', () => {
     expect(within(row).getByText('8')).toBeInTheDocument();
     expect(within(row).getByText('1.200')).toBeInTheDocument();
     expect(within(row).getByText('Kritik')).toBeInTheDocument();
-    expect(document.title).toBe('Kritik Stok · Akıllı ERP');
+    expect(document.title).toBe('Kritik Stok · Amberp');
+    expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
   });
 
   it('shows an empty message when a category filter has no critical products', async () => {
@@ -214,10 +215,7 @@ describe('CriticalStockPage', () => {
     renderPage();
 
     await screen.findByRole('link', { name: 'Kablosuz Mouse' });
-    const select = screen
-      .getByText('Kategori', { selector: '.ant-select-selection-placeholder' })
-      .closest('.ant-select') as HTMLElement;
-    fireEvent.mouseDown(within(select).getByRole('combobox'));
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kategori' }));
     fireEvent.click(await screen.findByTitle('Elektronik'));
 
     await waitFor(() => {
@@ -231,7 +229,7 @@ describe('CriticalStockPage', () => {
     mockGet(1);
     renderPage();
 
-    fireEvent.click(await screen.findByRole('button', { name: /Stok Girişi/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Giriş/ }));
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('Kablosuz Mouse');

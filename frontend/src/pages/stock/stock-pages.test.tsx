@@ -1,10 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
 import { StockMovementModal, type MovementProduct } from '@/components/StockMovementModal';
 import { renderRoutes } from '@/test/render';
+import { clickRowMenuItem } from '@/test/rowActions';
 import { CriticalStockPage } from './CriticalStockPage';
 import { StockPage } from './StockPage';
 
@@ -240,6 +241,46 @@ describe('StockPage', () => {
 
     expect(await screen.findByRole('dialog')).toHaveTextContent('Kablosuz Mouse');
   });
+
+  it('names the search box and filters for screen readers', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/categories') return { data: [] };
+      if (url === '/stock/summary') return { data: { active_products: 8, critical_count: 2, today_movements: 3 } };
+      if (url === '/products') return { data: { items: [mouse], total: 1, page: 1, page_size: 20 } };
+      throw new Error(`unexpected GET ${url}`);
+    });
+    renderRoutes([{ path: '/stock', element: <StockPage /> }], '/stock');
+
+    expect(screen.getByLabelText('Ürün adı veya SKU ile ara')).toHaveAttribute(
+      'placeholder',
+      'Ürün adı veya SKU ile arayın',
+    );
+    expect(await screen.findByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Stok durumu' })).toBeInTheDocument();
+  });
+
+  it('keeps stock in and out on the row and the history in the menu', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/categories') return { data: [] };
+      if (url === '/stock/summary') return { data: { active_products: 8, critical_count: 2, today_movements: 3 } };
+      if (url === '/products') return { data: { items: [mouse], total: 1, page: 1, page_size: 20 } };
+      throw new Error(`unexpected GET ${url}`);
+    });
+    const { router } = renderRoutes(
+      [
+        { path: '/stock', element: <StockPage /> },
+        { path: '/products/7', element: <p>Ürün detayı</p> },
+      ],
+      '/stock',
+    );
+
+    const row = (await screen.findByText('Kablosuz Mouse')).closest('tr') as HTMLElement;
+    fireEvent.click(within(row).getByRole('button', { name: /Çıkış/ }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Kablosuz Mouse');
+
+    await clickRowMenuItem(row, 'Hareket geçmişi');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/products/7'));
+  });
 });
 
 describe('CriticalStockPage', () => {
@@ -247,6 +288,8 @@ describe('CriticalStockPage', () => {
     vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
       if (url === '/categories') return { data: [] };
       if (url === '/stock/critical/count') return { data: { count: 0 } };
+      // Sayım yavaş gelirse tablo isteği de çıkabilir; boş sayfa döner.
+      if (url === '/stock/critical') return { data: { items: [], total: 0, page: 1, page_size: 20 } };
       throw new Error(`unexpected GET ${url}`);
     });
     renderRoutes([{ path: '/stock/critical', element: <CriticalStockPage /> }], '/stock/critical');

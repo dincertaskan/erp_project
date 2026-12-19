@@ -6,13 +6,14 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { invalidateStock } from '@/api/stock';
-import { MAX_COUNTED_QTY, type StockCountDetail, type StockCountLine } from '@/api/stockCounts';
+import type { StockCountDetail, StockCountLine } from '@/api/stockCounts';
 import type { Page, Product } from '@/api/types';
 import { StockCountStatusTag } from '@/components/StatusTag';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
+import { MAX_QUANTITY } from '@/utils/limits';
 import { DetailState } from '@/components/DetailState';
 import { queryKeys } from '@/api/queryKeys';
 
@@ -55,7 +56,7 @@ function CountedInput({ line, onSave }: { line: StockCountLine; onSave: (qty: nu
     <InputNumber
       size="small"
       min={0}
-      max={MAX_COUNTED_QTY}
+      max={MAX_QUANTITY}
       precision={0}
       value={value}
       onChange={setValue}
@@ -242,7 +243,7 @@ export function StockCountDetailPage() {
               />
               <InputNumber
                 min={0}
-                max={MAX_COUNTED_QTY}
+                max={MAX_QUANTITY}
                 precision={0}
                 placeholder="Sayılan"
                 value={quantity}
@@ -274,10 +275,9 @@ export function StockCountDetailPage() {
           size="middle"
           dataSource={count.lines}
           pagination={false}
-          scroll={{ x: 980 }}
           locale={{ emptyText: isDraft ? 'Henüz ürün sayılmadı.' : 'Bu sayımda ürün yok.' }}
           columns={[
-            { title: 'SKU', dataIndex: ['product', 'sku'], width: 120 },
+            { title: 'SKU', dataIndex: ['product', 'sku'] },
             {
               title: 'Ürün',
               dataIndex: ['product', 'name'],
@@ -287,7 +287,6 @@ export function StockCountDetailPage() {
               title: 'Sistem Stoğu',
               dataIndex: 'system_qty',
               align: 'right',
-              width: 120,
               render: (_, line) => <span className="tabular-nums">{formatNumber(line.system_qty)}</span>,
             },
             {
@@ -300,21 +299,18 @@ export function StockCountDetailPage() {
               ),
               dataIndex: 'reserved_qty',
               align: 'right',
-              width: 190,
               render: (_, line) => <span className="tabular-nums">{formatNumber(line.reserved_qty)}</span>,
             },
             {
               title: 'Beklenen',
               dataIndex: 'expected_qty',
               align: 'right',
-              width: 110,
               render: (_, line) => <strong className="tabular-nums">{formatNumber(line.expected_qty)}</strong>,
             },
             {
               title: 'Sayılan',
               dataIndex: 'counted_qty',
               align: 'right',
-              width: 140,
               render: (_, line) =>
                 isDraft ? (
                   <CountedInput
@@ -330,7 +326,6 @@ export function StockCountDetailPage() {
               title: 'Fark',
               dataIndex: 'difference',
               align: 'right',
-              width: 100,
               render: (_, line) => <DifferenceText value={line.difference} />,
             },
             ...(isDraft
@@ -338,7 +333,6 @@ export function StockCountDetailPage() {
                   {
                     title: '',
                     key: 'actions',
-                    width: 60,
                     render: (_: unknown, line: StockCountLine) => (
                       <Button
                         type="text"

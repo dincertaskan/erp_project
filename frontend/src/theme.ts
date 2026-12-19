@@ -1,13 +1,14 @@
 import { theme as antdTheme, type ThemeConfig } from 'antd';
 
 export const colors = {
-  primary: '#2563EB',
-  primaryHover: '#1D4ED8',
-  primaryActive: '#1E40AF',
-  primarySoft: '#EFF6FF',
-  primarySoftBorder: '#BFDBFE',
-  /** Logo yazısı gibi koyu lacivert vurgular */
-  brand: '#1E3A8A',
+  // Amberp logo paletinin amber tonu; beyaz yazıyla ve beyaz/gri zeminde yazı olarak AA (≥ 4,5:1).
+  primary: '#9A5628',
+  primaryHover: '#8C4A26',
+  primaryActive: '#6E3A1C',
+  primarySoft: '#FBF3EC',
+  primarySoftBorder: '#EBCFB5',
+  /** Logodaki koyu kahve */
+  brand: '#562B1A',
   pageBg: '#F1F5F9',
   surface: '#FFFFFF',
   /** Menü ve tablo satırlarının üzerine gelindiğinde */
@@ -16,13 +17,40 @@ export const colors = {
   borderStrong: '#CBD5E1',
   tableHeaderBg: '#F8FAFC',
   text: '#0F172A',
-  /** Logo alt satırı gibi koyu ikincil metin */
+  /** Koyu ikincil metin */
   textStrong: '#334155',
   textSecondary: '#475569',
   // Yalnızca süsleyici ikonlar için; metinde AA kontrastı (4,5:1) sağlamaz.
   textMuted: '#94A3B8',
   // Soluk metinler (ör. pasif işlem): beyaz zeminde AA kontrastında (4,8:1); gri sayfa zemininde textSecondary kullanılır.
   textSubtle: '#64748B',
+} as const;
+
+/** Koyu tema: birincil düğme zemini beyaz yazıyla, yazı tonu koyu yüzeylerde AA kontrastındadır */
+export const darkColors = {
+  primary: '#A8622F',
+  primaryHover: '#9A5628',
+  primaryActive: '#8C4A26',
+  /** Bağlantı, seçili menü ve grafik gibi koyu zemindeki amber yazılar */
+  primaryText: '#E0A870',
+  primaryTextHover: '#ECC291',
+  primaryTextActive: '#CC8A58',
+  primarySoft: '#333940',
+  // Uygulama ikonunun arduvaz grisinin (#677281) koyu tonları: ton ~213°, doygunluk ~%8–14; amber yalnızca vurguda
+  pageBg: '#1A1D21',
+  surface: '#23272C',
+  /** Açılır menü, tablo başlığı gibi yükseltilmiş yüzeyler */
+  elevated: '#2C3137',
+  surfaceHover: '#323840',
+  /** Ayırıcı ve kart kenarları (süsleyici) */
+  border: '#3B4148',
+  /** Giriş alanı ve düğme kenarları: yüzeyde ≥ 3:1 */
+  borderStrong: '#7A838E',
+  text: '#E9EBEE',
+  textStrong: '#DDE1E5',
+  textSecondary: '#B4BAC2',
+  /** Soluk metin; tüm koyu yüzeylerde ≥ 4,5:1 */
+  textSubtle: '#A0A7B0',
 } as const;
 
 export const fontFamily =
@@ -36,7 +64,8 @@ export const theme: ThemeConfig = {
     colorSuccess: '#059669',
     colorError: '#DC2626',
     colorWarning: '#D97706',
-    colorInfo: colors.primary,
+    // Bilgi rengi durum anlamını korur (mavi); birincil renkten ayrıdır.
+    colorInfo: '#2563EB',
     colorLink: colors.primary,
     colorLinkHover: colors.primaryHover,
     colorLinkActive: colors.primaryActive,
@@ -68,6 +97,8 @@ export const theme: ThemeConfig = {
       rowHoverBg: colors.surfaceHover,
       rowSelectedBg: colors.primarySoft,
       borderColor: colors.border,
+      cellFontSize: 13,
+      cellPaddingInline: 8,
     },
     Layout: {
       headerBg: colors.surface,
@@ -103,25 +134,32 @@ export const darkTheme: ThemeConfig = {
   algorithm: antdTheme.darkAlgorithm,
   token: {
     ...theme.token,
-    colorPrimary: '#93C5FD',
-    colorPrimaryHover: '#BFDBFE',
-    colorPrimaryActive: '#60A5FA',
-    colorTextLightSolid: '#0F172A',
-    colorTextTertiary: '#94A3B8',
-    colorTextQuaternary: '#94A3B8',
-    colorTextPlaceholder: '#94A3B8',
+    colorPrimary: darkColors.primary,
+    colorPrimaryHover: darkColors.primaryHover,
+    colorPrimaryActive: darkColors.primaryActive,
+    colorPrimaryText: darkColors.primaryText,
+    colorPrimaryTextHover: darkColors.primaryTextHover,
+    colorPrimaryTextActive: darkColors.primaryTextActive,
+    // Açık renkli durum zeminleri (ör. hata rozeti) üzerindeki yazı koyu kalır; birincil düğme Button'da beyaz yazılır.
+    colorTextLightSolid: darkColors.pageBg,
+    colorTextTertiary: darkColors.textSubtle,
+    colorTextQuaternary: darkColors.textSubtle,
+    colorTextPlaceholder: darkColors.textSubtle,
     colorError: '#FCA5A5',
     colorSuccess: '#6EE7B7',
     colorWarning: '#FCD34D',
-    colorLink: '#93C5FD',
-    colorText: '#F1F5F9',
-    colorTextSecondary: '#CBD5E1',
-    colorTextDescription: '#94A3B8',
-    colorBgLayout: '#0F172A',
-    colorBgContainer: '#1E293B',
-    colorBgElevated: '#1E293B',
-    colorBorder: '#475569',
-    colorBorderSecondary: '#334155',
+    colorLink: darkColors.primaryText,
+    colorLinkHover: darkColors.primaryTextHover,
+    colorLinkActive: darkColors.primaryTextActive,
+    colorText: darkColors.text,
+    colorTextSecondary: darkColors.textSecondary,
+    colorTextDescription: darkColors.textSubtle,
+    colorBgBase: darkColors.pageBg,
+    colorBgLayout: darkColors.pageBg,
+    colorBgContainer: darkColors.surface,
+    colorBgElevated: darkColors.elevated,
+    colorBorder: darkColors.borderStrong,
+    colorBorderSecondary: darkColors.border,
   },
   components: {
     ...theme.components,
@@ -130,24 +168,40 @@ export const darkTheme: ThemeConfig = {
       colorWarning: '#FCD34D',
     },
     Table: {
-      headerBg: '#253449',
-      headerColor: '#CBD5E1',
-      rowHoverBg: '#334155',
-      rowSelectedBg: '#1E3A5F',
-      borderColor: '#334155',
+      headerBg: darkColors.elevated,
+      headerColor: darkColors.textSecondary,
+      rowHoverBg: darkColors.surfaceHover,
+      rowSelectedBg: darkColors.primarySoft,
+      borderColor: darkColors.border,
+      cellFontSize: 13,
+      cellPaddingInline: 8,
     },
     Layout: {
-      headerBg: '#1E293B',
-      bodyBg: '#0F172A',
-      siderBg: '#0F172A',
+      headerBg: darkColors.surface,
+      bodyBg: darkColors.pageBg,
+      siderBg: darkColors.pageBg,
     },
     Card: {
       borderRadiusLG: 12,
-      colorBorderSecondary: '#334155',
+      colorBorderSecondary: darkColors.border,
+    },
+    Button: {
+      ...theme.components?.Button,
+      primaryColor: '#FFFFFF',
     },
     Menu: {
-      itemSelectedBg: '#1E3A5F',
-      itemSelectedColor: '#93C5FD',
+      itemSelectedBg: darkColors.primarySoft,
+      itemSelectedColor: darkColors.primaryText,
+    },
+    Tabs: {
+      itemSelectedColor: darkColors.primaryText,
+      itemHoverColor: darkColors.primaryTextHover,
+      itemActiveColor: darkColors.primaryTextActive,
+      inkBarColor: darkColors.primaryText,
+    },
+    Pagination: {
+      itemActiveColor: darkColors.primaryText,
+      itemActiveColorHover: darkColors.primaryTextHover,
     },
   },
 };

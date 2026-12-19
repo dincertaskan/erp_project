@@ -1,4 +1,4 @@
-import type { StockMovement } from './types';
+import type { CategoryRef, StockMovement } from './types';
 import type { OrderStatus, PaymentMethod } from '@/utils/labels';
 
 export type OrderAction = 'approve' | 'ship' | 'complete' | 'cancel';
@@ -34,7 +34,7 @@ export interface OrderPage {
 
 export interface OrderItem {
   id: number;
-  product: { id: number; sku: string; name: string; image_url: string | null; stock: number };
+  product: { id: number; sku: string; name: string; image_url: string | null; stock: number; category: CategoryRef };
   quantity: number;
   unit_price: string;
   line_total: string;

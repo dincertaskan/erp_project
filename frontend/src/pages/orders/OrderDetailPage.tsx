@@ -118,17 +118,13 @@ export function OrderDetailPage() {
                 rowKey="id"
                 pagination={false}
                 dataSource={order.items}
-                scroll={{ x: 640 }}
                 columns={[
                   {
                     title: 'Ürün',
                     key: 'product',
                     render: (_, row) => (
                       <Space>
-                        <ProductThumb
-                          product={{ name: row.product.name, image_url: row.product.image_url }}
-                          size={32}
-                        />
+                        <ProductThumb product={row.product} size={32} />
                         <Link to={`/products/${row.product.id}`}>
                           <Typography.Text type="secondary">{row.product.sku}</Typography.Text> {row.product.name}
                         </Link>

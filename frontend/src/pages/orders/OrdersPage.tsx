@@ -12,7 +12,7 @@ import { OrderStatusTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
-import { tablePagination } from '@/utils/table';
+import { tablePaginationOf } from '@/utils/table';
 
 type Tab = OrderStatus | 'all';
 
@@ -79,23 +79,28 @@ export function OrdersPage() {
       dataIndex: 'created_at',
       valueType: 'dateRange',
       hideInTable: true,
-      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'] },
+      fieldProps: { placeholder: ['Başlangıç', 'Bitiş'], 'aria-label': 'Tarih aralığı' },
     },
     {
       title: 'Sipariş Kodu',
+      className: 'cell-nowrap',
       dataIndex: 'order_code',
       search: false,
-      width: 170,
       render: (_, row) => <Link to={`/orders/${row.id}`}>{row.order_code}</Link>,
     },
-    { title: 'Tarih', key: 'date', search: false, width: 150, render: (_, row) => formatDateTime(row.created_at) },
+    {
+      title: 'Tarih',
+      className: 'cell-nowrap',
+      key: 'date',
+      search: false,
+      render: (_, row) => formatDateTime(row.created_at),
+    },
     ...(isAdmin
       ? [
           {
             title: 'Müşteri',
             dataIndex: ['customer', 'full_name'],
             search: false,
-            width: 180,
             render: (_, row) => <Link to={`/customers/${row.customer.id}`}>{row.customer.full_name}</Link>,
           } satisfies ProColumns<OrderListItem>,
         ]
@@ -104,41 +109,40 @@ export function OrdersPage() {
       title: 'Kalem',
       dataIndex: 'item_count',
       search: false,
-      width: 90,
       render: (_, row) => `${formatNumber(row.item_count)} ürün`,
     },
     {
       title: 'Toplam Tutar',
+      className: 'cell-nowrap',
       dataIndex: 'total_amount',
       search: false,
       align: 'right',
-      width: 140,
       render: (_, row) => <span className="tabular-nums">{formatCurrency(row.total_amount)}</span>,
     },
     {
       title: 'Ödeme',
+      className: 'cell-nowrap',
       dataIndex: 'payment_method',
       search: false,
-      width: 130,
       render: (_, row) => paymentMethodLabels[row.payment_method],
     },
     {
       title: 'Durum',
       dataIndex: 'status',
       search: false,
-      width: 140,
       render: (_, row) => <OrderStatusTag status={row.status} />,
     },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
-      fixed: 'right',
-      width: 270,
       render: (_, row) => (
-        <Space size={8}>
-          <OrderActions order={row} size="small" onDone={() => actionRef.current?.reload()} />
-          <Link to={`/orders/${row.id}`}>Detay</Link>
-        </Space>
+        <OrderActions
+          order={row}
+          size="small"
+          detailTo={`/orders/${row.id}`}
+          onDone={() => actionRef.current?.reload()}
+        />
       ),
     },
   ];
@@ -176,7 +180,6 @@ export function OrdersPage() {
         rowKey="id"
         actionRef={actionRef}
         columns={columns}
-        scroll={{ x: 1300 }}
         params={{ tab }}
         rowSelection={
           selectable
@@ -214,7 +217,7 @@ export function OrdersPage() {
         search={{ labelWidth: 'auto', searchText: 'Ara', resetText: 'Temizle' }}
         options={{ reload: true, density: false, setting: false }}
         pagination={{
-          ...tablePagination,
+          ...tablePaginationOf('sipariş'),
           current: page,
           pageSize,
           onChange: (current, size) => updateParams({ page: size === pageSize ? current : 1, size }),

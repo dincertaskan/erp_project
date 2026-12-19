@@ -1,8 +1,10 @@
 import dayjs from 'dayjs';
 import {
+  formatAxisCurrency,
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDecimal,
   formatNumber,
   formatRelative,
   formatWithMonthName,
@@ -46,5 +48,27 @@ describe('locale-sensitive formats', () => {
     dayjs.locale('en');
     expect(formatWithMonthName('2026-11-21', 'D MMM')).toBe('21 Kas');
     expect(formatRelative(dayjs().subtract(5, 'minute').toDate())).toBe('5 dakika önce');
+  });
+});
+
+describe('formatDecimal', () => {
+  it('uses Turkish separators and at most two decimals', () => {
+    expect(formatDecimal(10.25)).toBe('10,25');
+    expect(formatDecimal(44.6549)).toBe('44,65');
+    expect(formatDecimal(1250.5)).toBe('1.250,5');
+    expect(formatDecimal(0)).toBe('0');
+    expect(formatDecimal(null)).toBe('–');
+  });
+});
+
+describe('formatAxisCurrency', () => {
+  it('writes full Turkish numbers and spells out large units instead of "B"', () => {
+    expect(formatAxisCurrency(0)).toBe('0 ₺');
+    expect(formatAxisCurrency(1200)).toBe('1.200 ₺');
+    expect(formatAxisCurrency(85000)).toBe('85.000 ₺');
+    expect(formatAxisCurrency(250000)).toBe('250 bin ₺');
+    expect(formatAxisCurrency(1250000)).toBe('1,3 mn ₺');
+    expect(formatAxisCurrency(12000000)).toBe('12 mn ₺');
+    expect(formatAxisCurrency(1200)).not.toMatch(/B/);
   });
 });

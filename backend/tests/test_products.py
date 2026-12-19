@@ -193,6 +193,9 @@ def test_manual_sku_is_uppercased_and_must_be_unique(client, admin, make_categor
         ({"cost_price": "1.999"}, "cost_price"),
         ({"min_stock": -1}, "min_stock"),
         ({"initial_stock": -5}, "initial_stock"),
+        ({"min_stock": 1_000_001}, "min_stock"),
+        ({"initial_stock": 1_000_001}, "initial_stock"),
+        ({"initial_stock": 2**31}, "initial_stock"),
         ({"sku": "boşluk var"}, "sku"),
         ({"image_url": "javascript:alert(1)"}, "image_url"),
     ],
@@ -203,7 +206,164 @@ def test_create_validation(client, admin, make_category, overrides, field):
     response = client.post("/products", headers=auth_headers(admin), json=product_payload(category.id, **overrides))
 
     assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
     assert field in {d["field"] for d in response.json()["details"]}
+
+
+def test_stock_fields_accept_the_upper_limit(client, admin, make_category):
+    category = make_category()
+
+    response = client.post(
+        "/products",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, min_stock=1_000_000, initial_stock=1_000_000),
+    )
+
+    assert response.status_code == 201
+    assert (response.json()["min_stock"], response.json()["stock"]) == (1_000_000, 1_000_000)
+
+
+@pytest.mark.parametrize("min_stock", [1_000_001, 2**31])
+def test_update_rejects_min_stock_above_limit(client, admin, make_product, min_stock):
+    product = make_product()
+
+    response = client.put(
+        f"/products/{product.id}",
+        headers=auth_headers(admin),
+        json=product_payload(product.category_id, sku=product.sku, min_stock=min_stock),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+    assert "min_stock" in {d["field"] for d in response.json()["details"]}
+
+
+# --- Görsel adresi yalnızca https:// (CSP yalnızca https görsellere izin verir) ---
+
+HTTPS_ONLY_MESSAGE = "Görsel adresi https:// ile başlamalıdır."
+NON_HTTPS_IMAGE_URLS = [
+    "http://cdn.example.com/a.jpg",
+    "//cdn.example.com/a.jpg",
+    "javascript:alert(1)",
+    "data:image/png;base64,iVBORw0KGgo=",
+    "ftp://cdn.example.com/a.jpg",
+    "cdn.example.com/a.jpg",
+    "https://",
+]
+
+
+def _image_url_errors(response) -> list[str]:
+    return [d["message"] for d in response.json()["details"] if d["field"] == "image_url"]
+
+
+@pytest.mark.parametrize("image_url", NON_HTTPS_IMAGE_URLS)
+def test_create_rejects_non_https_image_url(client, admin, make_category, image_url):
+    category = make_category()
+
+    response = client.post(
+        "/products", headers=auth_headers(admin), json=product_payload(category.id, image_url=image_url)
+    )
+
+    assert response.status_code == 422
+    assert HTTPS_ONLY_MESSAGE in _image_url_errors(response)
+
+
+@pytest.mark.parametrize("image_url", NON_HTTPS_IMAGE_URLS)
+def test_update_rejects_non_https_image_url(client, admin, make_product, image_url):
+    product = make_product()
+
+    response = client.put(
+        f"/products/{product.id}",
+        headers=auth_headers(admin),
+        json=product_payload(product.category_id, sku=product.sku, image_url=image_url),
+    )
+
+    assert response.status_code == 422
+    assert HTTPS_ONLY_MESSAGE in _image_url_errors(response)
+
+
+def test_https_image_url_is_saved_on_create_and_update(client, admin, make_category):
+    category = make_category()
+    created = client.post(
+        "/products",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, image_url="https://cdn.example.com/a.jpg"),
+    )
+    assert created.status_code == 201
+    assert created.json()["image_url"] == "https://cdn.example.com/a.jpg"
+
+    updated = client.put(
+        f"/products/{created.json()['id']}",
+        headers=auth_headers(admin),
+        json=product_payload(category.id, sku=created.json()["sku"], image_url="https://cdn.example.com/b.png"),
+    )
+    assert updated.status_code == 200
+    assert updated.json()["image_url"] == "https://cdn.example.com/b.png"
+
+
+# --- Kural öncesi kaydedilmiş http:// görsel adresi: değişmedikçe düzenlemeyi engellemez ---
+
+LEGACY_IMAGE_URL = "http://cdn.example.com/legacy.jpg"
+
+
+@pytest.fixture
+def legacy_product(db, make_product):
+    product = make_product()
+    product.image_url = LEGACY_IMAGE_URL
+    db.flush()
+    return product
+
+
+def _update_legacy(client, admin, product, **overrides):
+    payload = product_payload(product.category_id, sku=product.sku, image_url=LEGACY_IMAGE_URL)
+    return client.put(f"/products/{product.id}", headers=auth_headers(admin), json={**payload, **overrides})
+
+
+@pytest.mark.parametrize("image_url", [LEGACY_IMAGE_URL, f"  {LEGACY_IMAGE_URL}  "])
+def test_update_keeps_unchanged_legacy_http_image_url(client, admin, legacy_product, image_url):
+    response = _update_legacy(client, admin, legacy_product, name="Yeni Ad", image_url=image_url)
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Yeni Ad"
+    assert response.json()["image_url"] == LEGACY_IMAGE_URL
+
+
+@pytest.mark.parametrize("image_url", ["http://cdn.example.com/other.jpg", "//cdn.example.com/legacy.jpg", "https://"])
+def test_update_rejects_changed_non_https_image_url_on_legacy_product(client, db, admin, legacy_product, image_url):
+    response = _update_legacy(client, admin, legacy_product, name="Yeni Ad", image_url=image_url)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "VALIDATION_ERROR",
+        "message": "Girilen bilgileri kontrol edin.",
+        "details": [{"field": "image_url", "message": HTTPS_ONLY_MESSAGE}],
+    }
+    db.expire_all()
+    assert legacy_product.name != "Yeni Ad"
+    assert legacy_product.image_url == LEGACY_IMAGE_URL
+
+
+@pytest.mark.parametrize(
+    ("image_url", "expected"),
+    [("https://cdn.example.com/new.jpg", "https://cdn.example.com/new.jpg"), (None, None), ("", None), ("   ", None)],
+)
+def test_update_changes_legacy_image_url_to_https_or_clears_it(client, admin, legacy_product, image_url, expected):
+    response = _update_legacy(client, admin, legacy_product, image_url=image_url)
+
+    assert response.status_code == 200
+    assert response.json()["image_url"] == expected
+
+
+@pytest.mark.parametrize("image_url", [None, ""])
+def test_image_url_is_optional(client, admin, make_category, image_url):
+    category = make_category()
+
+    response = client.post(
+        "/products", headers=auth_headers(admin), json=product_payload(category.id, image_url=image_url)
+    )
+
+    assert response.status_code == 201
+    assert response.json()["image_url"] is None
 
 
 def test_cannot_add_product_to_inactive_category(client, admin, make_category):

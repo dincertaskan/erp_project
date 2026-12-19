@@ -75,6 +75,7 @@ export interface MyOrderItem {
   sku: string;
   name: string;
   image_url: string | null;
+  category_name: string;
   quantity: number;
   unit_price: string;
   line_total: string;
@@ -116,9 +117,9 @@ export const availabilityColor: Record<Availability, string> = {
   out_of_stock: '#64748B',
 };
 
-// Koyu kart zemininde (#1E293B) metin olarak AA kontrastında.
+// Koyu kart zemininde (#23272C) metin olarak AA kontrastında.
 export const darkAvailabilityColor: Record<Availability, string> = {
   in_stock: '#6EE7B7',
   low_stock: '#FCD34D',
-  out_of_stock: '#94A3B8',
+  out_of_stock: '#A0A7B0',
 };

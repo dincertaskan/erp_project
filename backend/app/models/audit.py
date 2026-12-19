@@ -18,21 +18,28 @@ class AuditEvent(StrEnum):
     ORDER_CANCELLED = "order_cancelled"
     ORDER_SHIPMENT_UPDATED = "order_shipment_updated"
     STOCK_COUNT_COMPLETED = "stock_count_completed"
+    STOCK_COUNT_CANCELLED = "stock_count_cancelled"
     SUPPLIER_CREATED = "supplier_created"
     SUPPLIER_UPDATED = "supplier_updated"
     PURCHASE_ORDER_CREATED = "purchase_order_created"
+    PURCHASE_ORDER_UPDATED = "purchase_order_updated"
     PURCHASE_ORDER_SENT = "purchase_order_sent"
     PURCHASE_ORDER_RECEIVED = "purchase_order_received"
     PURCHASE_ORDER_CANCELLED = "purchase_order_cancelled"
+    RECOMMENDATIONS_GENERATED = "recommendations_generated"
+    RECOMMENDATION_DECIDED = "recommendation_decided"
+    RECOMMENDATIONS_CLEANED = "recommendations_cleaned"
     LOGIN_FAILED = "login_failed"
     LOGIN_THROTTLED = "login_throttled"
+    PASSWORD_CHANGE_FAILED = "password_change_failed"
 
 
 class AuditLog(Base):
     """Yönetim işlemleri ve başarısız girişler için denetim günlüğü (OWASP A09).
 
     Kayıtlar değiştirilmez. Yönetim işlemlerinin kayıtları silinmez; saldırganın üretebildiği başarısız ve
-    engellenen giriş kayıtları AUDIT_LOGIN_FAILED_RETENTION_DAYS gün sonra silinir (app.services.login_throttle).
+    engellenen giriş kayıtları ile hatalı mevcut şifreyle yapılan şifre değiştirme denemeleri
+    AUDIT_LOGIN_FAILED_RETENTION_DAYS gün sonra silinir (app.services.login_throttle).
     entity_label, kaydın o anki okunur adıdır (e-posta, SKU, sipariş kodu); kayıt sonradan değişse de günlük okunur
     kalır. Başarısız ve engellenen girişlerde işlemi yapan bilinmez (actor_id boş); denenen e-posta entity_label'da,
     istemci adresi ip_address'te tutulur.

@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { Category, CurrentUser, Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
 import { CategoriesPage } from '@/pages/categories/CategoriesPage';
+import { clickRowMenuItem } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import type { UserRole } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
@@ -110,6 +111,32 @@ describe('ProductsPage', () => {
     const call = get.mock.calls.find(([url]) => url === '/products');
     expect(call?.[1]?.params).toMatchObject({ page: 1, page_size: 20, is_active: 'true', sort: 'name' });
   });
+
+  it('shows the SKU under the product name instead of a separate column', async () => {
+    signIn('admin');
+    mockGet([mouse]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+
+    const name = await screen.findByRole('link', { name: 'Kablosuz Mouse' });
+    expect(name.closest('td')).toHaveTextContent('ELK-0001');
+    expect(screen.queryByRole('columnheader', { name: /^SKU$/ })).not.toBeInTheDocument();
+  });
+
+  it('sorts by SKU when chosen in the Sıralama field', async () => {
+    signIn('admin');
+    const get = mockGet([]);
+    renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/products', expect.anything()));
+
+    fireEvent.mouseDown(screen.getByLabelText('Sıralama'));
+    fireEvent.click(await screen.findByText('SKU (Z–A)'));
+    fireEvent.click(screen.getByRole('button', { name: /Ara/ }));
+
+    await waitFor(() => {
+      const last = get.mock.calls.filter(([url]) => url === '/products').at(-1);
+      expect(last?.[1]?.params).toMatchObject({ sort: '-sku' });
+    });
+  });
 });
 
 describe('ProductFormModal', () => {
@@ -180,6 +207,144 @@ describe('ProductFormModal', () => {
     expect(await screen.findByTitle('Eski Tedarikçi (pasif)')).toBeInTheDocument();
   });
 
+  it.each(['http://cdn.example.com/a.jpg', '//cdn.example.com/a.jpg'])(
+    'blocks saving a non-https image address (%s)',
+    async (imageUrl) => {
+      signIn('admin');
+      mockGet([]);
+      const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+      renderModal(mouse);
+
+      fireEvent.change(await screen.findByLabelText('Görsel Adresi'), { target: { value: imageUrl } });
+      fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+      expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+      expect(put).not.toHaveBeenCalled();
+    },
+  );
+
+  it('saves an https image address', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    const onSaved = renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'https://cdn.example.com/a.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Görsel adresi https:// ile başlamalıdır.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ image_url: 'https://cdn.example.com/a.jpg' });
+  });
+
+  it('keeps an unchanged legacy http image address editable', async () => {
+    signIn('admin');
+    mockGet([]);
+    const legacy = { ...mouse, image_url: 'http://cdn.example.com/legacy.jpg' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: legacy });
+    const onSaved = renderModal(legacy);
+
+    fireEvent.change(await screen.findByLabelText('Ürün Adı'), { target: { value: 'Yeni Mouse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Görsel adresi https:// ile başlamalıdır.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({
+      name: 'Yeni Mouse',
+      image_url: 'http://cdn.example.com/legacy.jpg',
+    });
+  });
+
+  it('keeps a bundled demo photo path editable', async () => {
+    signIn('admin');
+    mockGet([]);
+    const demo = { ...mouse, image_url: '/urun-gorselleri/elk-0001.webp' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: demo });
+    const onSaved = renderModal(demo);
+
+    fireEvent.change(await screen.findByLabelText('Ürün Adı'), { target: { value: 'Yeni Mouse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Geçerli bir adres girin.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ image_url: '/urun-gorselleri/elk-0001.webp' });
+  });
+
+  it('blocks changing a legacy http image address to another http address', async () => {
+    signIn('admin');
+    mockGet([]);
+    const legacy = { ...mouse, image_url: 'http://cdn.example.com/legacy.jpg' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: legacy });
+    renderModal(legacy);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'http://cdn.example.com/other.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('blocks a non-https image address when adding', async () => {
+    signIn('admin');
+    mockGet([]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: mouse });
+    renderModal(null);
+
+    fireEvent.change(await screen.findByLabelText('Görsel Adresi'), {
+      target: { value: 'http://cdn.example.com/a.jpg' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText('Görsel adresi https:// ile başlamalıdır.')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('blocks a minimum stock above the server limit', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    const fieldError = await screen.findByText('En fazla 1.000.000 olabilir.');
+    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Minimum Stok');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('accepts a minimum stock at the server limit', async () => {
+    signIn('admin');
+    mockGet([]);
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
+    const onSaved = renderModal(mouse);
+
+    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('En fazla 1.000.000 olabilir.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ min_stock: 1_000_000 });
+  });
+
+  it('blocks an initial stock above the server limit when adding', async () => {
+    signIn('admin');
+    mockGet([]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: mouse });
+    renderModal(null);
+
+    fireEvent.change(await screen.findByLabelText('Başlangıç Stoğu'), { target: { value: '1000001' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    const fieldError = await screen.findByText('En fazla 1.000.000 olabilir.');
+    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Başlangıç Stoğu');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('asks for the initial stock only when adding', async () => {
     signIn('admin');
     mockGet([]);
@@ -197,7 +362,7 @@ describe('CategoriesPage', () => {
     renderRoutes([{ path: '/categories', element: <CategoriesPage /> }], '/categories');
 
     const row = (await screen.findByText('Elektronik')).closest('tr') as HTMLElement;
-    fireEvent.click(within(row).getByText('Pasife Al'));
+    await clickRowMenuItem(row, 'Pasife Al');
 
     expect(
       await screen.findByText('Bu kategoride 12 aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.'),

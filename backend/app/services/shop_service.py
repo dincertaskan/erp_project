@@ -67,6 +67,7 @@ def _item(item: OrderItem) -> MyOrderItem:
         sku=item.product.sku,
         name=item.product.name,
         image_url=item.product.image_url,
+        category_name=item.product.category.name,
         quantity=item.quantity,
         unit_price=item.unit_price,
         line_total=item.line_total,

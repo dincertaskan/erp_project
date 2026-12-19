@@ -54,7 +54,7 @@ def create_app() -> FastAPI:
     """Uygulamayı geçerli ayarlarla kurar. Testler farklı ayarlarla ayrı bir örnek oluşturabilir."""
     # ENABLE_DOCS kapalıyken belge yolları hiç kaydedilmez; /docs, /redoc ve /openapi.json 404 döner.
     docs = {} if settings.ENABLE_DOCS else {"docs_url": None, "redoc_url": None, "openapi_url": None}
-    application = FastAPI(title="Akıllı ERP API", lifespan=lifespan, **docs)
+    application = FastAPI(title="Amberp API", lifespan=lifespan, **docs)
 
     application.add_middleware(
         CORSMiddleware,

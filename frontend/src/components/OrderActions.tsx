@@ -16,6 +16,7 @@ import {
 import { invalidateStock } from '@/api/stock';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { formatNumber } from '@/utils/format';
+import { RowActionButton, RowActions, type RowActionItem } from './RowActions';
 import { ShipmentModal } from './ShipmentModal';
 
 const isShortageList = (value: unknown): value is Shortage[] =>
@@ -42,10 +43,12 @@ interface OrderActionsProps {
   order: ActionOrder;
   size?: 'small' | 'middle';
   onDone?: (order: OrderDetail) => void;
+  /** Tablo satırında (size="small") "Detay" işleminin gideceği adres */
+  detailTo?: string;
 }
 
 /** Sunucunun izin verdiği (allowed_actions) durum geçişlerini onay penceresiyle gösterir. */
-export function OrderActions({ order, size = 'middle', onDone }: OrderActionsProps) {
+export function OrderActions({ order, size = 'middle', onDone, detailTo }: OrderActionsProps) {
   const { modal } = App.useApp();
   const queryClient = useQueryClient();
   const [shortages, setShortages] = useState<Shortage[] | null>(null);
@@ -92,24 +95,8 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
     });
   };
 
-  if (order.allowed_actions.length === 0) return null;
-
-  return (
+  const modals = (
     <>
-      <Space size={8} wrap={size !== 'small'}>
-        {order.allowed_actions.map((action) => (
-          <Button
-            key={action}
-            size={size}
-            type={action === 'cancel' ? 'default' : 'primary'}
-            danger={action === 'cancel'}
-            ghost={action !== 'cancel' && size === 'small'}
-            onClick={() => confirm(action)}
-          >
-            {orderActionLabels[action]}
-          </Button>
-        ))}
-      </Space>
       <ShortageModal shortages={shortages} onClose={() => setShortages(null)} />
       <ShipmentModal
         open={shipping}
@@ -119,6 +106,55 @@ export function OrderActions({ order, size = 'middle', onDone }: OrderActionsPro
         onSubmit={ship}
         onClose={() => setShipping(false)}
       />
+    </>
+  );
+
+  if (size === 'small') {
+    // Tablo satırında: ilk asıl işlem görünür; iptal ve detay "⋯" menüsünde
+    const [main, ...rest] = order.allowed_actions.filter((action) => action !== 'cancel');
+    const items: RowActionItem[] = [
+      ...rest.map((action) => ({ key: action, label: orderActionLabels[action], onClick: () => confirm(action) })),
+      ...(detailTo && main ? [{ key: 'detail', label: 'Detay', to: detailTo }] : []),
+      ...(order.allowed_actions.includes('cancel')
+        ? [{ key: 'cancel', label: orderActionLabels.cancel, danger: true, onClick: () => confirm('cancel') }]
+        : []),
+    ];
+    if (!main && !detailTo && items.length === 0) return null;
+    return (
+      <>
+        <RowActions
+          primary={
+            main ? (
+              <RowActionButton onClick={() => confirm(main)}>{orderActionLabels[main]}</RowActionButton>
+            ) : detailTo ? (
+              <RowActionButton to={detailTo}>Detay</RowActionButton>
+            ) : undefined
+          }
+          items={items}
+        />
+        {modals}
+      </>
+    );
+  }
+
+  if (order.allowed_actions.length === 0) return null;
+
+  return (
+    <>
+      <Space size={8} wrap>
+        {order.allowed_actions.map((action) => (
+          <Button
+            key={action}
+            size={size}
+            type={action === 'cancel' ? 'default' : 'primary'}
+            danger={action === 'cancel'}
+            onClick={() => confirm(action)}
+          >
+            {orderActionLabels[action]}
+          </Button>
+        ))}
+      </Space>
+      {modals}
     </>
   );
 }

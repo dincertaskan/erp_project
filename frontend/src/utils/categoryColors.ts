@@ -1,3 +1,4 @@
+import { darkColors } from '@/theme';
 import { AA_TEXT_RATIO, contrastRatio, mix, parseHex, readableTextColor, tintOnWhite, toHex } from './contrast';
 
 export const CATEGORY_BACKGROUND_ALPHA = 0x14 / 255;
@@ -7,7 +8,7 @@ export function categoryTagColors(color: string, dark = false) {
     const rgb = parseHex(color);
 
     if (rgb) {
-      const surface = parseHex('#1E293B')!;
+      const surface = parseHex(darkColors.surface)!;
       const background = toHex(mix(surface, rgb, CATEGORY_BACKGROUND_ALPHA));
 
       const bg = parseHex(background)!;

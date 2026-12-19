@@ -12,6 +12,8 @@ from app.schemas.report import SalesGroupBy, SalesReport, SalesRow, SalesTotals
 from app.services.xlsx import build_xlsx
 
 MAX_RANGE_DAYS = 3 * 366
+# Bitiş + 1 gün 9999-12-31'de taşar; makul bir üst yıl bu durumu da kapsar.
+MAX_REPORT_YEAR = 2100
 MONTHS_TR = [
     "Ocak",
     "Şubat",
@@ -35,6 +37,8 @@ def local_bounds(date_from: date, date_to: date) -> tuple[datetime, datetime]:
         raise AppError("Başlangıç tarihi bitiş tarihinden sonra olamaz.", code="INVALID_RANGE")
     if (date_to - date_from).days > MAX_RANGE_DAYS:
         raise AppError("Rapor aralığı en fazla 3 yıl olabilir.", code="INVALID_RANGE")
+    if date_to.year > MAX_REPORT_YEAR:
+        raise AppError(f"Rapor tarihi {MAX_REPORT_YEAR} yılından sonra olamaz.", code="INVALID_RANGE")
     start = datetime.combine(date_from, time.min, tzinfo=clock.BUSINESS_TZ)
     end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=clock.BUSINESS_TZ)
     return start, end
@@ -79,16 +83,12 @@ class ReportService:
     def sales(
         self, date_from: date, date_to: date, group_by: SalesGroupBy, category_id: int | None = None
     ) -> SalesReport:
-        if isinstance(group_by, str):
-            group_by = SalesGroupBy(group_by)
         start, end = local_bounds(date_from, date_to)
         rows = self.reports.sales_rows(start, end, group_by, category_id)
 
         report_rows: list[SalesRow] = []
         if group_by in TIME_GROUPS:
-            found = {
-                (date.fromisoformat(row[0][:10]) if isinstance(row[0], str) else row[0].date()): row[1:] for row in rows
-            }
+            found = {row[0].date(): row[1:] for row in rows}
             for period in _periods(date_from, date_to, group_by):
                 count, qty, rev, cst = found.get(period, (0, 0, ZERO, ZERO))
                 report_rows.append(self._row(period, _period_label(period, group_by), count, qty, rev, cst))

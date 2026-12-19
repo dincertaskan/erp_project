@@ -1,5 +1,4 @@
 import { queryKeys } from '@/api/queryKeys';
-import { StatusToggle } from '@/components/StatusToggle';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   ModalForm,
@@ -19,7 +18,8 @@ import type { Category } from '@/api/types';
 import { ColorDot } from '@/components/CategoryTag';
 import { ActiveTag } from '@/components/StatusTag';
 import { formatDate, formatNumber } from '@/utils/format';
-import { ActionLink } from '@/components/ActionLink';
+import { RowActionButton, RowActions } from '@/components/RowActions';
+import { statusActionItem } from '@/components/statusActionItem';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -86,27 +86,25 @@ export function CategoriesPage() {
     { title: 'Oluşturma Tarihi', dataIndex: 'created_at', render: (_, row) => formatDate(row.created_at) },
     {
       title: 'İşlemler',
+      className: 'table-actions',
       valueType: 'option',
       width: 180,
-      render: (_, row) => [
-        <ActionLink key="edit" onClick={() => openModal(row)}>
-          Düzenle
-        </ActionLink>,
-        <StatusToggle
-          key="status"
-          isActive={row.is_active}
-          title="Kategori pasife alınsın mı?"
-          description={
-            row.product_count > 0
-              ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
-              : 'Pasif kategoriye yeni ürün eklenemez.'
-          }
-          onChange={async (active) => {
-            await setStatus(row, active);
-          }}
-          variant="link"
-        />,
-      ],
+      render: (_, row) => (
+        <RowActions
+          primary={<RowActionButton onClick={() => openModal(row)}>Düzenle</RowActionButton>}
+          items={[
+            statusActionItem({
+              isActive: row.is_active,
+              title: 'Kategori pasife alınsın mı?',
+              description:
+                row.product_count > 0
+                  ? `Bu kategoride ${formatNumber(row.product_count)} aktif ürün var. Ürünleri müşteri kataloğunda görünmez olur.`
+                  : 'Pasif kategoriye yeni ürün eklenemez.',
+              onChange: (active) => setStatus(row, active),
+            }),
+          ]}
+        />
+      ),
     },
   ];
 

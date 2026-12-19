@@ -1,4 +1,4 @@
-# Akıllı ERP Sistemi
+# Amberp
 
 Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş ve müşteri yönetimi sunan web tabanlı ERP sistemi. YM 491 Araştırma Projesi kapsamında geliştirilmektedir.
 
@@ -11,9 +11,10 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 
 ## Özellikler
 
-- **Müşteri:** kayıt olma, ürün kataloğunda arama ve filtreleme, sepet, sipariş verme, siparişleri izleme ve onay beklerken iptal etme.
-- **Depo Personeli:** stok girişi ve çıkışı, stok hareketleri, kritik stok listesi, hazırlanan siparişleri kargoya verme.
-- **Yönetici:** dashboard, ürün ve kategori yönetimi, sipariş onayı ve durum takibi, müşteri adına sipariş, müşteri yönetimi, satış/stok/sipariş raporları ve Excel'e aktarma, kullanıcı rolü atama, işlem geçmişi (denetim günlüğü).
+- **Müşteri:** kayıt olma, ürün kataloğunda arama ve filtreleme, sepet, sipariş verme, siparişleri izleme (kargo firması, takip numarası, tahmini teslim aralığı), onay beklerken iptal etme, stokta olmayan ürün için "Stoğa gelince haber ver" talebi, ürün sayfasında "Bunu alanlar bunları da aldı" önerileri.
+- **Depo Personeli:** stok girişi ve çıkışı (kamera ile barkod okuma dahil), stok hareketleri, kritik stok listesi, stok sayımı, satın alma siparişini teslim alma, siparişleri takip numarasıyla kargoya verme, yazdırılabilir toplama listesi ve toplu kargo.
+- **Yönetici:** dashboard, ürün ve kategori yönetimi, tedarikçiler ve satın alma siparişleri (kritik stoktan satın alma taslağı), sipariş onayı ve durum takibi, müşteri adına sipariş, müşteri yönetimi ve davet kodu, satış/stok/sipariş raporları ve Excel'e aktarma, kullanıcı rolü atama, işlem geçmişi (denetim günlüğü).
+- **Akıllı stok:** kategori bazlı haftalık talep tahmini, stok önerileri ekranı, dinamik yeniden sipariş noktası (varsayılan kapalı), stok hareketi anomali tespiti, uygulama içi bildirim merkezi (kritik stok, geciken satın alma, onay bekleyen öneri) ve personel için stok ve raporlarla ilgili Türkçe soruları yanıtlayan, veri değiştirmeyen ERP asistanı.
 
 ## Gereksinimler
 
@@ -25,8 +26,10 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 ```bash
 cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
 docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
-docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed
+docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed --with-orders --with-modules
 ```
+
+`--with-orders` son 60 güne yayılmış örnek siparişleri ekler. `--with-modules` tedarikçi, satın alma siparişi, stok sayımı, stok önerisi, bildirim ve işlem geçmişi verisini ekler (bkz. "Demo hesaplar"). Bu seçenekler olmadan yalnızca hesaplar, kategoriler ve ürünler oluşur; dashboard, raporlar ve bu ekranlar boş açılır.
 
 `backend/.env.example` içindeki `SECRET_KEY` yalnızca örnektir; en az 32 karakterlik rastgele bir değerle değiştirin. Üretmek için:
 
@@ -62,7 +65,7 @@ uvicorn app.main:app --reload
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev          # http://localhost:5173
 ```
 
@@ -78,13 +81,13 @@ alembic revision --autogenerate -m "kısa açıklama"   # üretilen dosyayı gö
 alembic upgrade head
 ```
 
-Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alembic downgrade 0001`, geri almak için `alembic upgrade head`.
+Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alembic downgrade 0001` kullanmayın: bu komut `0002` ile birlikte sonraki bütün göçleri de geri alır ve şemayı ilk hâline döndürür. Deney 2 aracı indeksleri ayrı ölçüm veritabanında doğrudan kaldırıp geri ekler (`experiments/README.md`, Deney 2).
 
 ## Demo hesaplar
 
 Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırken `SEED_PASSWORD` ile verilir; yukarıdaki komutlarda `Demo1234` kullanılmıştır.
 
-`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--with-modules` önce Olist ürünlerinin kritik stok eşiğini satış adedine göre ayarlar (toplam satılan adet / 5, aşağı yuvarlanır; az satan ürünlerde 0); böylece yalnızca gerçekten satışı olan ürünler kritik stoğa ve öneri listesine girer (Olist demosunda yaklaşık %1,5). Ardından son 6 haftaya yayılmış modül verisini uygulamanın servisleriyle oluşturur (`backend/app/seed_modules.py`): 8 tedarikçi (2'si pasif); demo ürünlerine ve Olist verisi varsa kategori başına birkaç Olist ürününe (önce kritik stoktakiler, en fazla 400) varsayılan tedarikçi; her durumda satın alma siparişi (taslak, sipariş verildi, kısmen teslim alındı, teslim alındı, iptal; teslim alımlar "Satın alma siparişi" stok hareketi yazar, ikisi gecikmiş); biri tamamlanmış (fazla ve eksik farklı), biri açık iki stok sayımı; öneri üretimi (biri onaylanıp taslak siparişe dönüşür, kalanlar bekler); kritik stok, geciken satın alma ve öneri bildirimleri; fiyat değişikliği, geçici rol değişikliği ve hatalı giriş denemesi gibi denetim kayıtları. Kayıtların zamanı son 6 haftaya çekilir; komut tekrar çalıştırılabilir, var olanlar atlanır. `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
 
 | Rol | E-posta | Şifre |
 |---|---|---|
@@ -93,6 +96,32 @@ Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırk
 | Müşteri | musteri@example.com | Demo1234 |
 
 Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
+
+## Canlı demo
+
+Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki komut veritabanını birkaç saniyede sunum öncesindeki hâline döndürür; internet gerekmez, yalnızca çalışan `db` konteyneri ve yerel imajlar kullanılır.
+
+**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın. `--seed` verilirse dökümden önce kaynak veritabanına `python -m app.seed --with-modules` çalıştırılır (şifre `SEED_PASSWORD` ile; var olan kayıtlar atlanır). Örnek sipariş adımı atlanır, çünkü var olan bir demo veritabanında stoklar değişmiş olabilir; yalnızca tedarikçi, satın alma, sayım, öneri, bildirim ve işlem geçmişi verisi eklenir. Boş veritabanından kurulum (`demo-sifirla`) örnek siparişleri yine ekler. `--seed` olmadan kaynak yalnızca okunur.
+
+```bash
+SEED_PASSWORD=Demo1234 scripts/demo-hazirla.sh --seed erp   # PowerShell: $env:SEED_PASSWORD="Demo1234"; .\scripts\demo-hazirla.ps1 --seed erp
+scripts/demo-hazirla.sh erp                                 # yalnızca döküm
+```
+
+**Sunum sırasında (gerektiğinde):** veritabanını dökümdeki hâline döndürün.
+
+```bash
+scripts/demo-sifirla.sh --yes erp    # PowerShell: .\scripts\demo-sifirla.ps1 --yes erp
+```
+
+Kaynak ve hedef veritabanı adı her iki komutta da zorunludur (varsayılan yoktur); ad verilmezse komut kullanım bilgisini yazar ve 2 koduyla çıkar.
+
+Komut arka ucu durdurur, hedef veritabanına açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler, göçleri (`alembic upgrade head`) uygular ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Göçler geri yüklemeden sonra her durumda çalışır; döküm daha eski bir şemayla alınmış olsa ve arka uç açılışta göç çalıştırmasa da (`RUN_MIGRATIONS`, üretim) şema günceldir. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders --with-modules` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes erp`). Göçlerle aynı konteynerde, geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
+
+- Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~2–4 sn; geri yükleme, göçler ve öneri temizliği birlikte ~7–9 sn (arka uç yeniden başlatması hariç; ölçüm 0010'dan 0019'a dokuz göç uygulanan bir dökümle); dökümsüz seed yolu ~7–8 sn ve temizlik süresi. Eski hatayla alınmış ~33 bin ürünlük dökümde öneri temizliği (~131 bin kayıt silinir) ~10 sn sürer.
+- Hata durumu: arka uç durdurulduktan sonra bir adım başarısız olursa (bozuk döküm, göç hatası, Ctrl+C) arka uç yine de yeniden başlatılır, `db` konteynerindeki geçici döküm silinir ve komut sıfırdan farklı bir kodla çıkar; ekrana veritabanının yarım kalmış olabileceği ve komutun yeniden nasıl çalıştırılacağı yazılır. Arka uç 60 sn içinde sağlıklı duruma geçmezse komut "Tamamlandı" yazmaz, `docker compose logs` önerir ve 4 koduyla çıkar.
+- Üretim compose'u: komutlar `docker compose`'un `COMPOSE_FILE` değişkenine uyar; ör. `COMPOSE_FILE=docker-compose.prod.yml scripts/demo-sifirla.sh --yes erp` (PowerShell: `$env:COMPOSE_FILE = 'docker-compose.prod.yml'; .\scripts\demo-sifirla.ps1 --yes erp`). Göç, seed ve temizlik `docker compose run --rm --no-deps backend` ile çalışır; üretim tanımında `DATABASE_URL` ve `SECRET_KEY` backend servisinde tanımlı olduğundan aynı komut çalışır, ancak üretim yığını için gereken `POSTGRES_PASSWORD` ve `SECRET_KEY` (kökteki `.env` ya da ortam) bu sırada da tanımlı olmalıdır. Tek seferlik `migrate` servisi çalıştırılmaz; göçleri betik kendisi uygular.
+- Güvenlik: `--yes` verilmezse komut yalnızca ne yapacağını yazar ve çıkar. `erp_deney*`, `erp_w*`, `erp_x*`, `erp_demo` ve `*_test` adlı deney, ölçüm ve test veritabanları her durumda reddedilir; veritabanı adı yalnızca küçük harf, rakam ve alt çizgi içerebilir.
 
 ## Olist verisi
 
@@ -138,6 +167,18 @@ Kritik stok bildirimleri stok hareketiyle birlikte kendiliğinden oluşur. Bekle
 ```bash
 docker compose exec backend python -m app.notifications
 ```
+
+## Stok önerisi temizliği
+
+Düzeltilmeden önceki "Öneri Üret" her basışta her aktif ürüne bekleyen öneri ve her öneri için yöneticilere ayrı bildirim yazıyordu. Bu sürümden önce öneri üretilmiş veritabanlarında kalan kayıtlar komutla temizlenir. Komut varsayılan olarak yalnızca neyin silineceğini sayar; `--apply` ile tek işlemde siler ve denetim günlüğüne `recommendations_cleaned` olarak yazar:
+
+```bash
+docker compose exec backend python -m app.recommendations cleanup            # deneme: sayıları gösterir
+docker compose exec backend python -m app.recommendations cleanup --apply    # siler
+docker compose exec backend python -m app.recommendations cleanup --apply --before 2026-12-01   # yalnızca eski kayıtlar
+```
+
+Silinenler: ürünü bugünkü kurala uymayan (pasif ya da stoğu kritik eşiğin altında olmayan) bekleyen öneriler — **ne zaman oluşturulduklarına bakılmaz**; eski koddan kalanlar kadar, dün üretilip bugün stoğu yükselen ürünün bekleyen önerisi de silinir —, aynı ürünün en yenisi dışındaki bekleyen önerileri ve eski öneri başına bildirimlerden okunmamış olup önerisi artık olmayanlar. Karar verilmiş öneriler, satın alma siparişleri, denetim kayıtları ve yeni özet bildirimler silinmez. Ayrıntılar `docs/api.md` "Stok önerileri" bölümündedir. Yalnızca eski kayıtları temizlemek için `--before YYYY-MM-DD` verin: o zaman yalnızca `created_at`'i bu tarihten (İstanbul saatiyle günün başı) önce olan öneri ve bildirimler sayılır ve silinir. Komut tekrar çalıştırılabilir.
 
 ## Birlikte alınan ürünler
 
@@ -229,6 +270,8 @@ docker compose -f docker-compose.prod.yml exec -e SEED_PASSWORD=... backend pyth
 - [Güvenlik kontrolü](docs/guvenlik-kontrolu.md): OWASP Top 10 incelemesi ve sonuçları
 - [Üçüncü taraf lisansları](docs/lisanslar.md)
 - [Deneyler](experiments/README.md) ve [deney sonuçları](experiments/results/README.md)
+- [Uçtan uca testler](e2e/README.md): Playwright senaryoları ve yerelde çalıştırma
+- Teslim belgeleri (`docs/teslim/`): final raporu, sunum taslağı ve demo videosu senaryosu
 
 ## Proje yapısı
 
@@ -239,7 +282,10 @@ backend/tests/    pytest testleri
 frontend/         React + TypeScript önyüzü (Ant Design, TanStack Query)
 docker/           Docker Compose yardımcı dosyaları
 docs/             Proje dokümantasyonu
+docs/teslim/      Final raporu, sunum taslağı ve demo videosu senaryosu
+e2e/              Playwright uçtan uca testleri (çalıştırma: e2e/README.md)
 experiments/      Ölçüm deneyleri ve sonuçları
+scripts/          Demo hazırlama ve sıfırlama betikleri, ekran görüntüsü betiği
 ```
 
 ## Lisans

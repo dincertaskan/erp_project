@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { api } from '@/api/client';
 import type { Category, Product } from '@/api/types';
 import type { AuthContextValue } from '@/auth/context';
+import { clickRowMenuItem, confirmDialog } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import { ProductFormModal } from './ProductFormModal';
 import { ProductsPage } from './ProductsPage';
@@ -78,12 +79,12 @@ describe('ProductsPage actions', () => {
     renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
 
     const row = await productRow();
-    for (const name of ['Düzenle', 'Pasife Al']) {
+    for (const name of ['Düzenle', 'Diğer işlemler']) {
       const button = within(row).getByRole('button', { name });
       button.focus();
       expect(button).toHaveFocus();
     }
-    expect(document.title).toBe('Ürünler · Akıllı ERP');
+    expect(document.title).toBe('Ürünler · Amberp');
   });
 
   it('deactivates after confirmation and refreshes the critical stock count', async () => {
@@ -92,9 +93,9 @@ describe('ProductsPage actions', () => {
     const { queryClient } = renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    fireEvent.click(within(await productRow()).getByRole('button', { name: 'Pasife Al' }));
-    const popup = (await screen.findByText('Ürün pasife alınsın mı?')).closest('.ant-popover') as HTMLElement;
-    fireEvent.click(within(popup).getByRole('button', { name: 'Pasife Al' }));
+    await clickRowMenuItem(await productRow(), 'Pasife Al');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Ürün pasife alınsın mı?');
+    await confirmDialog('Pasife Al');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/products/7/status', { is_active: false }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['stock'] }));
@@ -106,7 +107,7 @@ describe('ProductsPage actions', () => {
     const { queryClient } = renderRoutes([{ path: '/products', element: <ProductsPage /> }], '/products');
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
-    fireEvent.click(within(await productRow()).getByRole('button', { name: 'Aktifleştir' }));
+    await clickRowMenuItem(await productRow(), 'Aktifleştir');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/products/7/status', { is_active: true }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['stock'] }));

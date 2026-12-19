@@ -106,7 +106,6 @@ export function MyOrderDetailPage() {
               rowKey="product_id"
               pagination={false}
               dataSource={order.items}
-              scroll={{ x: 520 }}
               columns={[
                 {
                   title: 'Ürün',

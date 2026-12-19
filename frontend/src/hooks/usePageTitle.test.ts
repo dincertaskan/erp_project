@@ -9,7 +9,7 @@ describe('usePageTitle', () => {
   it('sets the page name before the app name', () => {
     renderHook(() => usePageTitle('Ürünler'));
 
-    expect(document.title).toBe('Ürünler · Akıllı ERP');
+    expect(document.title).toBe('Ürünler · Amberp');
   });
 
   it('follows title changes and restores the previous title on unmount', () => {
@@ -17,7 +17,7 @@ describe('usePageTitle', () => {
       initialProps: { title: 'Ürün Detayı' },
     });
     rerender({ title: 'Kablosuz Mouse' });
-    expect(document.title).toBe('Kablosuz Mouse · Akıllı ERP');
+    expect(document.title).toBe('Kablosuz Mouse · Amberp');
 
     unmount();
     expect(document.title).toBe(APP_NAME);

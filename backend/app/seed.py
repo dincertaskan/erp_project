@@ -5,11 +5,15 @@ ortam değişkeninden okunur (bkz. README, "Demo hesaplar").
 
     python -m app.seed
     python -m app.seed --with-orders      # son 60 güne yayılmış örnek siparişler
+    python -m app.seed --with-modules     # tedarikçi, satın alma, sayım, öneri, bildirim ve denetim kayıtları
     python -m app.seed --cleanup-pilot    # Deney 1 pilotundan kalan ürün ve siparişleri siler
 
 Örnek siparişler gerçek sıradan kod alır (SIP-YYYY-NNNNNN) ve notları SAMPLE_ORDER_MARKER ile başlar.
 Demo müşterinin aynı notlu bir siparişi varsa o örnek yeniden oluşturulmaz. Onaylanmış durumdaki
 örneklerin (Hazırlanıyor, Kargolandı, Tamamlandı) stoğu, gerçek onaydaki gibi stok defterinden düşülür.
+
+--with-modules ile yüklenen modül verisi app/seed_modules.py belgesindedir; uygulamanın servisleriyle oluşturulur.
+Demo ortamı (scripts/demo-sifirla) --with-orders --with-modules ile çalıştırır.
 """
 
 import argparse
@@ -27,6 +31,7 @@ from app.models import Category, Customer, Product, StockMovement, StockMovement
 from app.models.enums import OrderStatus, PaymentMethod, RecordSource
 from app.models.order import Order, OrderItem, OrderStatusHistory
 from app.repositories.order_repository import OrderRepository
+from app.seed_modules import seed_modules
 from app.services import customer_stats
 from app.services.order_service import compose_address
 from app.services.stock_ledger import apply_movement, record_initial_stock
@@ -59,6 +64,9 @@ PRODUCTS = [
     ("YDK-0001", "USB-C Hub Multiport", "Yedek Parça", "750.00", "420.00", 6, 10),
     ("YDK-0002", "Laptop Şarj Adaptörü 65W", "Yedek Parça", "899.00", "540.00", 0, 5),
 ]
+
+# Demo ürünlerinin kendi fotoğrafları; dosyalar frontend/public/urun-gorselleri/ altında.
+DEMO_PRODUCT_IMAGES = {sku: f"/urun-gorselleri/{sku.lower()}.webp" for sku, *_ in PRODUCTS}
 
 SAMPLE_ORDER_MARKER = "[Demo]"
 APPROVED_STATUSES = frozenset({OrderStatus.PREPARING, OrderStatus.SHIPPED, OrderStatus.COMPLETED})
@@ -264,8 +272,17 @@ def seed_orders(db: Session, users: dict[str, User]) -> int:
     return created_count
 
 
-def seed(db: Session, password: str, with_orders: bool = False, cleanup_pilot: bool = False) -> dict[str, int]:
-    """Demo verisini tek işlemde yükler. Sonuç: yeni örnek sipariş sayısı ve istenirse pilot temizliği özeti."""
+def seed(
+    db: Session,
+    password: str,
+    with_orders: bool = False,
+    cleanup_pilot: bool = False,
+    with_modules: bool = False,
+) -> dict[str, int]:
+    """Demo verisini tek işlemde yükler. Sonuç: yeni örnek sipariş sayısı ve istenirse pilot temizliği özeti.
+
+    with_modules ise ardından modül verisi servislerle yüklenir (servisler adım adım commit eder).
+    """
     result = {"orders_created": 0}
     if cleanup_pilot:
         result.update({f"pilot_{key}": value for key, value in cleanup_pilot_data(db).items()})
@@ -296,11 +313,16 @@ def seed(db: Session, password: str, with_orders: bool = False, cleanup_pilot: b
 
     admin = users["yonetici@example.com"]
     for sku, name, category_name, sale_price, cost_price, stock, min_stock in PRODUCTS:
-        if db.scalar(select(Product).where(Product.sku == sku)) is not None:
+        existing = db.scalar(select(Product).where(Product.sku == sku))
+        if existing is not None:
+            # Var olan demo veritabanı yeniden doldurulduğunda eksik fotoğraf tamamlanır.
+            if existing.image_url is None:
+                existing.image_url = DEMO_PRODUCT_IMAGES[sku]
             continue
         product = Product(
             sku=sku,
             name=name,
+            image_url=DEMO_PRODUCT_IMAGES[sku],
             category=categories[category_name],
             sale_price=Decimal(sale_price),
             cost_price=Decimal(cost_price),
@@ -314,15 +336,25 @@ def seed(db: Session, password: str, with_orders: bool = False, cleanup_pilot: b
     if with_orders:
         result["orders_created"] = seed_orders(db, users)
     db.commit()
+    if with_modules:
+        result.update(seed_modules(db))
     return result
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Akıllı ERP demo verisi yükleyici")
+    parser = argparse.ArgumentParser(description="Amberp demo verisi yükleyici")
     parser.add_argument(
         "--with-orders",
         action="store_true",
         help="Son 60 güne yayılmış örnek siparişleri de oluşturur.",
+    )
+    parser.add_argument(
+        "--with-modules",
+        action="store_true",
+        help=(
+            "Tedarikçiler, satın alma siparişleri, stok sayımları, stok önerileri, bildirimler ve denetim kayıtlarını "
+            "da oluşturur (son 6 haftaya yayılmış)."
+        ),
     )
     parser.add_argument(
         "--cleanup-pilot",
@@ -335,7 +367,13 @@ def main() -> None:
     if not password:
         sys.exit("SEED_PASSWORD tanımlı değil. README'deki 'Demo hesaplar' bölümüne bakın.")
     with SessionLocal() as db:
-        result = seed(db, password, with_orders=args.with_orders, cleanup_pilot=args.cleanup_pilot)
+        result = seed(
+            db,
+            password,
+            with_orders=args.with_orders,
+            cleanup_pilot=args.cleanup_pilot,
+            with_modules=args.with_modules,
+        )
 
     if args.cleanup_pilot:
         print(
@@ -346,6 +384,14 @@ def main() -> None:
         print(f"Demo verisi yüklendi ({result['orders_created']} yeni örnek sipariş eklendi).")
     else:
         print("Demo verisi yüklendi.")
+    if args.with_modules:
+        print(
+            f"Modül verisi: {result['thresholds_calibrated']} Olist ürününün kritik eşiği ayarlandı, "
+            f"{result['suppliers_created']} tedarikçi, {result['products_assigned']} ürüne tedarikçi "
+            f"atandı, {result['purchase_orders_created']} satın alma siparişi, {result['stock_counts_created']} sayım, "
+            f"{result['recommendations_created']} öneri, {result['late_purchase_notifications']} geciken satın alma "
+            f"bildirimi, {result['audit_actions']} ek denetim işlemi."
+        )
 
 
 if __name__ == "__main__":

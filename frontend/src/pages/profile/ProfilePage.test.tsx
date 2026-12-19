@@ -90,6 +90,30 @@ describe('ChangePasswordPage', () => {
     expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Mevcut Şifre');
   });
 
+  it('shows the throttle message above the form and keeps the form usable', async () => {
+    auth.user = baseUser;
+    const message = 'Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin.';
+    const post = vi
+      .spyOn(api, 'post')
+      .mockRejectedValue(new ApiError(429, 'TOO_MANY_REQUESTS', message, { retry_after: 900 }));
+    renderRoutes(routes, '/profile/password');
+
+    fireEvent.change(screen.getByLabelText('Mevcut Şifre'), { target: { value: 'Eski1234' } });
+    fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'Yeni1234' } });
+    fireEvent.change(screen.getByLabelText('Yeni Şifre Tekrarı'), { target: { value: 'Yeni1234' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(message);
+    // Mesaj bir alana bağlanmaz; girilen değerler kalır ve form yeniden gönderilebilir.
+    expect(alert.closest('.ant-form-item')).toBeNull();
+    expect(screen.getByLabelText('Mevcut Şifre')).toHaveValue('Eski1234');
+    const submit = screen.getByRole('button', { name: 'Şifreyi Güncelle' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+  });
+
   it('keeps this session with the new token after changing the password', async () => {
     auth.user = baseUser;
     tokenStorage.set('eski-token');

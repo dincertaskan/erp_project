@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { CustomerDetail } from '@/api/customers';
@@ -6,6 +6,7 @@ import type { AuthContextValue } from '@/auth/context';
 import { CustomerFormModal } from '@/components/CustomerFormModal';
 import { NewOrderPage } from '@/pages/orders/NewOrderPage';
 import { renderRoutes } from '@/test/render';
+import { findRowMenuItem } from '@/test/rowActions';
 import { CustomerDetailPage } from './CustomerDetailPage';
 import { CustomersPage } from './CustomersPage';
 
@@ -69,6 +70,29 @@ describe('CustomersPage', () => {
     expect(await screen.findByText('Can Demir')).toBeInTheDocument();
     expect(screen.getByText('1.500,00 ₺')).toBeInTheDocument();
     expect(screen.getByText('Demir Ticaret')).toBeInTheDocument();
+  });
+
+  it('shows the ⋯ menu on imported customers too, with editing disabled', async () => {
+    const olist = {
+      ...can,
+      id: 9,
+      full_name: 'Müşteri 00001',
+      email: 'olist-00001@example.com',
+      source: 'olist' as const,
+      has_account: false,
+    };
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/customers/cities') return { data: ['İstanbul'] };
+      return { data: { items: [can, olist], total: 2, page: 1, page_size: 20 } };
+    });
+    renderRoutes([{ path: '/customers', element: <CustomersPage /> }], '/customers');
+
+    const appRow = (await screen.findByText('Can Demir')).closest('tr') as HTMLElement;
+    const olistRow = screen.getByText('Müşteri 00001').closest('tr') as HTMLElement;
+    expect(within(appRow).getByRole('button', { name: 'Diğer işlemler' })).toBeInTheDocument();
+    expect(within(olistRow).getByText('Detay')).toBeInTheDocument();
+    const edit = await findRowMenuItem(olistRow, 'Düzenle');
+    expect(edit).toHaveAttribute('aria-disabled', 'true');
   });
 });
 

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError } from '@/api/client';
 import type { Category } from '@/api/types';
+import { clickRowMenuItem, confirmDialog } from '@/test/rowActions';
 import { renderRoutes } from '@/test/render';
 import { CategoriesPage } from './CategoriesPage';
 
@@ -57,7 +58,7 @@ describe('CategoriesPage list', () => {
     expect(within(row).getByText('Aktif')).toBeInTheDocument();
     expect(within(row).getByText('01.11.2026')).toBeInTheDocument();
     expect(within(await rowOf('Bahçe')).getByText('Pasif')).toBeInTheDocument();
-    expect(document.title).toBe('Kategoriler · Akıllı ERP');
+    expect(document.title).toBe('Kategoriler · Amberp');
   });
 
   it('shows an empty state', async () => {
@@ -71,7 +72,7 @@ describe('CategoriesPage list', () => {
     mockGet([{ ...electronics, product_count: 0 }]);
     renderPage();
 
-    fireEvent.click(within(await rowOf('Elektronik')).getByRole('button', { name: 'Pasife Al' }));
+    await clickRowMenuItem(await rowOf('Elektronik'), 'Pasife Al');
 
     expect(await screen.findByText('Pasif kategoriye yeni ürün eklenemez.')).toBeInTheDocument();
   });
@@ -81,9 +82,9 @@ describe('CategoriesPage list', () => {
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} });
     renderPage();
 
-    fireEvent.click(within(await rowOf('Elektronik')).getByRole('button', { name: 'Pasife Al' }));
-    const popup = (await screen.findByText('Kategori pasife alınsın mı?')).closest('.ant-popover') as HTMLElement;
-    fireEvent.click(within(popup).getByRole('button', { name: 'Pasife Al' }));
+    await clickRowMenuItem(await rowOf('Elektronik'), 'Pasife Al');
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Kategori pasife alınsın mı?');
+    await confirmDialog('Pasife Al');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/categories/1/status', { is_active: false }));
     expect(await screen.findByText('Kategori pasife alındı.')).toBeInTheDocument();
@@ -95,7 +96,7 @@ describe('CategoriesPage list', () => {
     const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: {} });
     renderPage();
 
-    fireEvent.click(within(await rowOf('Bahçe')).getByRole('button', { name: 'Aktifleştir' }));
+    await clickRowMenuItem(await rowOf('Bahçe'), 'Aktifleştir');
 
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/categories/2/status', { is_active: true }));
     expect(await screen.findByText('Kategori aktifleştirildi.')).toBeInTheDocument();
@@ -106,7 +107,7 @@ describe('CategoriesPage list', () => {
     vi.spyOn(api, 'patch').mockRejectedValue(new ApiError(500, 'ERROR', 'İşlem tamamlanamadı.'));
     renderPage();
 
-    fireEvent.click(within(await rowOf('Bahçe')).getByRole('button', { name: 'Aktifleştir' }));
+    await clickRowMenuItem(await rowOf('Bahçe'), 'Aktifleştir');
 
     expect(await screen.findByText('İşlem tamamlanamadı.')).toBeInTheDocument();
   });

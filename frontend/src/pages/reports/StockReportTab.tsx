@@ -1,4 +1,5 @@
 import { DownloadOutlined } from '@ant-design/icons';
+import { FieldLabel } from '@/components/FieldLabel';
 import { useQuery } from '@tanstack/react-query';
 import { App, Button, Card, Col, DatePicker, Empty, Row, Select, Space, Statistic, Table } from 'antd';
 import { useState } from 'react';
@@ -74,21 +75,28 @@ export function StockReportTab() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card>
         <Space wrap size={12}>
-          <DatePicker.RangePicker
-            allowClear={false}
-            value={draft.range}
-            presets={getRangePresets()}
-            format="DD.MM.YYYY"
-            onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
-          />
-          <Select
-            allowClear
-            placeholder="Tüm kategoriler"
-            style={{ width: 200 }}
-            value={draft.categoryId}
-            options={categories.map((c) => ({ value: c.id, label: c.name }))}
-            onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
-          />
+          <FieldLabel label="Tarih aralığı">
+            <DatePicker.RangePicker
+              aria-label="Tarih aralığı"
+              placeholder={['Başlangıç', 'Bitiş']}
+              allowClear={false}
+              value={draft.range}
+              presets={getRangePresets()}
+              format="DD.MM.YYYY"
+              onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
+            />
+          </FieldLabel>
+          <FieldLabel label="Kategori">
+            <Select
+              allowClear
+              placeholder="Tüm kategoriler"
+              aria-label="Kategori"
+              style={{ width: 200 }}
+              value={draft.categoryId}
+              options={categories.map((c) => ({ value: c.id, label: c.name }))}
+              onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
+            />
+          </FieldLabel>
           <Button type="primary" onClick={() => setApplied(draft)}>
             Listele
           </Button>
@@ -125,16 +133,15 @@ export function StockReportTab() {
             loading={report.isPending}
             dataSource={rows}
             pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
-            scroll={{ x: 1000 }}
             locale={{ emptyText: <Empty description="Seçilen aralıkta kayıt yok." /> }}
             columns={[
-              { title: 'SKU', dataIndex: 'sku', width: 110 },
+              { title: 'SKU', dataIndex: 'sku' },
               {
                 title: 'Ürün',
                 dataIndex: 'name',
                 render: (_, row) => <Link to={`/products/${row.product_id}`}>{row.name}</Link>,
               },
-              { title: 'Kategori', dataIndex: 'category', width: 150 },
+              { title: 'Kategori', dataIndex: 'category' },
               { title: 'Dönem Başı', dataIndex: 'opening_stock', align: 'right', render: formatNumber },
               { title: 'Giriş', dataIndex: 'stock_in', align: 'right', render: formatNumber },
               { title: 'Çıkış', dataIndex: 'stock_out', align: 'right', render: formatNumber },

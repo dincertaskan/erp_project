@@ -49,12 +49,7 @@ def sales_report(
     Maliyet ürünlerin güncel maliyetiyle hesaplanır."""
     report = ReportService(db).sales(date_from, date_to, group_by, category_id)
     if format == ReportFormat.XLSX:
-        filename = f"satis-raporu-{date_from:%Y-%m-%d}_{date_to:%Y-%m-%d}.xlsx"
-        return Response(
-            content=sales_report_xlsx(report),
-            media_type=XLSX,
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
+        return _xlsx(sales_report_xlsx(report), "satis-raporu", date_from, date_to)
     return report
 
 

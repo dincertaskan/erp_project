@@ -46,7 +46,7 @@ function OrderCard({ order }: { order: MyOrderSummary }) {
         <Space size={8}>
           {order.preview.map((item) => (
             <div key={item.product_id} title={item.name} style={{ width: 40, borderRadius: 4, overflow: 'hidden' }}>
-              <ProductImage src={item.image_url} alt={item.name} height={40} />
+              <ProductImage src={item.image_url} alt={item.name} height={40} categoryName={item.category_name} />
             </div>
           ))}
           {more > 0 ? <Avatar shape="square" size={40}>{`+${more}`}</Avatar> : null}

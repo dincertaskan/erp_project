@@ -67,7 +67,15 @@ def logout(user: User = Depends(get_current_user), db: Session = Depends(get_db)
 
 
 @router.post("/me/password", response_model=TokenOut)
-def change_password(data: PasswordChangeRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Şifre değişince öteki oturumlar sonlanır; bu oturum yanıttaki yeni token'la sürer."""
-    token = AuthService(db).change_password(user, data)
+def change_password(
+    data: PasswordChangeRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Şifre değişince öteki oturumlar sonlanır; bu oturum yanıttaki yeni token'la sürer.
+
+    Hatalı mevcut şifre girişteki sayaca yazılır (aynı sınırlar); sınır dolunca 429 döner.
+    """
+    token = AuthService(db).change_password(user, data, client_ip(request))
     return TokenOut(access_token=token, user=CurrentUserOut.model_validate(user))

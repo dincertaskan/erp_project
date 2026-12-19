@@ -1,5 +1,6 @@
+from collections import defaultdict
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import Date, cast, func, select
@@ -19,37 +20,65 @@ class ForecastRepository:
         return list(self.db.scalars(select(Category.id).where(Category.is_active).order_by(Category.id)))
 
     def weekly_sales(self, start: datetime, end: datetime) -> dict[tuple[int, date], int]:
-        """[start, end) aralığında kategori ve hafta (İstanbul saatiyle Pazartesi) başına satılan adet.
+        if self.db.get_bind().dialect.name == "postgresql":
+            week = cast(func.date_trunc("week", func.timezone(clock.BUSINESS_TZ.key, Order.created_at)), Date)
+            rows = self.db.execute(
+                select(Product.category_id, week, func.sum(OrderItem.quantity))
+                .join(OrderItem, OrderItem.product_id == Product.id)
+                .join(Order, Order.id == OrderItem.order_id)
+                .where(is_revenue(), Order.created_at >= start, Order.created_at < end)
+                .group_by(Product.category_id, week)
+            ).all()
+            return {(category_id, week_start): int(quantity) for category_id, week_start, quantity in rows}
 
-        Ciroya giren siparişler sayılır (Hazırlanıyor, Kargolandı, Tamamlandı); tahmin deneyindeki seriyle aynı.
-        """
-        week = cast(func.date_trunc("week", func.timezone(clock.BUSINESS_TZ.key, Order.created_at)), Date)
         rows = self.db.execute(
-            select(Product.category_id, week, func.sum(OrderItem.quantity))
+            select(Product.category_id, Order.created_at, OrderItem.quantity)
             .join(OrderItem, OrderItem.product_id == Product.id)
             .join(Order, Order.id == OrderItem.order_id)
             .where(is_revenue(), Order.created_at >= start, Order.created_at < end)
-            .group_by(Product.category_id, week)
         ).all()
-        return {(category_id, week_start): int(quantity) for category_id, week_start, quantity in rows}
+        totals: dict[tuple[int, date], int] = defaultdict(int)
+        for category_id, created_at, quantity in rows:
+            dt = created_at.replace(tzinfo=UTC) if created_at.tzinfo is None else created_at
+            week_start = clock.start_of_week(dt).date()
+            totals[(int(category_id), week_start)] += int(quantity)
+        return dict(totals)
 
     def upsert(self, rows: Sequence[dict[str, Any]]) -> None:
-        """Aynı kategori, hafta, ufuk ve model için var olan tahminin üzerine yazar; tekrar çalıştırmak kayıt
-        çoğaltmaz. Satırlar sabit sırayla yazılır; eşzamanlı iki çalıştırma birbirini bekler, kilitlenmez."""
         if not rows:
             return
-        statement = insert(Forecast).values(list(rows))
-        self.db.execute(
-            statement.on_conflict_do_update(
-                constraint="uq_forecasts_category_week_horizon_model",
-                set_={
-                    "q10": statement.excluded.q10,
-                    "q50": statement.excluded.q50,
-                    "q90": statement.excluded.q90,
-                    "generated_at": func.now(),
-                },
+        if self.db.get_bind().dialect.name == "postgresql":
+            statement = insert(Forecast).values(list(rows))
+            self.db.execute(
+                statement.on_conflict_do_update(
+                    constraint="uq_forecasts_category_week_horizon_model",
+                    set_={
+                        "q10": statement.excluded.q10,
+                        "q50": statement.excluded.q50,
+                        "q90": statement.excluded.q90,
+                        "generated_at": func.now(),
+                    },
+                )
             )
-        )
+            return
+
+        now = clock.now()
+        for row in rows:
+            existing = self.db.scalar(
+                select(Forecast).where(
+                    Forecast.category_id == row["category_id"],
+                    Forecast.forecast_week == row["forecast_week"],
+                    Forecast.horizon == row["horizon"],
+                    Forecast.model_name == row["model_name"],
+                )
+            )
+            if existing is not None:
+                existing.q10 = row["q10"]
+                existing.q50 = row["q50"]
+                existing.q90 = row["q90"]
+                existing.generated_at = now
+            else:
+                self.db.add(Forecast(**row, generated_at=now))
 
     def list(
         self,

@@ -9,6 +9,7 @@ const tr = (value: string | Date) => dayjs(value).locale('tr');
 
 const numberFormat = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const integerFormat = new Intl.NumberFormat('tr-TR');
+const decimalFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 2 });
 
 /** 1250 -> "1.250,00 ₺" */
 export function formatCurrency(value: number | string | null | undefined): string {
@@ -22,6 +23,12 @@ export function formatCurrency(value: number | string | null | undefined): strin
 export function formatNumber(value: number | null | undefined): string {
   if (value === null || value === undefined) return '–';
   return integerFormat.format(value);
+}
+
+/** 10.25 -> "10,25", 1250.5 -> "1.250,5" (en fazla iki ondalık) */
+export function formatDecimal(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '–';
+  return decimalFormat.format(value);
 }
 
 /** ISO tarih -> "12.11.2026 14:30" */
@@ -54,4 +61,17 @@ export function formatPercent(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return '–';
   const sign = value < 0 ? '-' : '';
   return `${sign}%${percentFormat.format(Math.abs(value))}`;
+}
+
+const shortFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
+
+/**
+ * Grafik ekseni için tutar: 1200 -> "1.200 ₺", 250000 -> "250 bin ₺", 1250000 -> "1,3 mn ₺".
+ * Kısa gösterim "B" (milyar ile karışıyor) yerine açık "bin" / "mn" ekleriyle yazılır.
+ */
+export function formatAxisCurrency(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${shortFormat.format(value / 1_000_000)} mn ₺`;
+  if (abs >= 100_000) return `${shortFormat.format(value / 1_000)} bin ₺`;
+  return `${integerFormat.format(value)} ₺`;
 }

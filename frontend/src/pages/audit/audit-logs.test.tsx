@@ -100,7 +100,7 @@ describe('AuditLogsPage', () => {
     expect(screen.getByRole('link', { name: 'ELK-0001' })).toHaveAttribute('href', '/products/7');
     expect(screen.getByRole('link', { name: 'deniz@firma.com' })).toHaveAttribute('href', '/customers/9');
     expect(screen.getAllByText('Elif Yılmaz').length).toBe(4);
-    expect(document.title).toBe('İşlem Geçmişi · Akıllı ERP');
+    expect(document.title).toBe('İşlem Geçmişi · Amberp');
   });
 
   it('shows failed logins with the tried e-mail, reason and IP but no user', async () => {
@@ -126,6 +126,100 @@ describe('AuditLogsPage', () => {
     await waitFor(() => expect(lastParams()).toMatchObject({ page: 1, page_size: 20 }));
     expect(typeof lastParams()?.from).toBe('string');
     expect(typeof lastParams()?.to).toBe('string');
+  });
+
+  it('shows stock recommendation runs and decisions with readable values', async () => {
+    mockGet([
+      {
+        ...base,
+        id: 10,
+        created_at: '2026-12-14T10:01:00Z',
+        event_type: 'recommendation_decided',
+        entity_type: 'recommendation',
+        entity_id: 41,
+        entity_label: 'ELK-0001',
+        old_value: { status: 'pending', order_quantity: 15 },
+        new_value: {
+          action: 'adjust',
+          status: 'adjusted',
+          order_quantity: 20,
+          purchase_order_id: 12,
+          purchase_order_code: 'SAT-2026-000012',
+        },
+      },
+      {
+        ...base,
+        id: 9,
+        created_at: '2026-12-14T10:00:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: {
+          created: 1250,
+          skipped: 3,
+          skipped_pending: 1,
+          skipped_open_order: 2,
+          skipped_recently_rejected: 0,
+          category_id: null,
+        },
+      },
+      {
+        ...base,
+        id: 10,
+        created_at: '2026-12-14T10:30:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { created: 2, skipped: 0, category_id: 7, category_name: 'Elektronik' },
+      },
+      {
+        ...base,
+        id: 12,
+        created_at: '2026-12-14T10:40:00Z',
+        event_type: 'recommendations_generated',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { created: 4, skipped: 0, category_id: 8 },
+      },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('Öneri Kararı')).toBeInTheDocument();
+    expect(screen.getAllByText('Öneri Üretimi')).toHaveLength(3);
+    expect(screen.getByText('Karar: Düzelt')).toBeInTheDocument();
+    expect(screen.getByText('Durum: Beklemede → Düzeltildi')).toBeInTheDocument();
+    expect(screen.getByText('Sipariş miktarı: 15 → 20')).toBeInTheDocument();
+    expect(screen.getByText('Satın alma taslağı: SAT-2026-000012')).toBeInTheDocument();
+    expect(screen.getByText('Yeni öneri: 1.250')).toBeInTheDocument();
+    expect(screen.getByText('Atlanan ürün: 3')).toBeInTheDocument();
+    expect(screen.getByText('Açık satın alma siparişi olan: 2')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: Tümü')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: Elektronik')).toBeInTheDocument();
+    expect(screen.getByText('Kategori: #8')).toBeInTheDocument();
+    expect(screen.queryByText(/category_name/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/purchase_order_id/)).not.toBeInTheDocument();
+  });
+
+  it('shows the stock recommendation cleanup counts', async () => {
+    mockGet([
+      {
+        ...base,
+        id: 11,
+        created_at: '2026-12-14T11:00:00Z',
+        actor: null,
+        event_type: 'recommendations_cleaned',
+        entity_type: 'recommendation',
+        entity_label: 'Stok önerileri',
+        new_value: { ineligible: 33012, duplicates: 4, notifications: 66024, before: '2026-12-01' },
+      },
+    ]);
+    renderPage();
+
+    expect(await screen.findByText('Öneri Temizliği')).toBeInTheDocument();
+    expect(screen.getByText('Kurala uymayan öneri: 33.012')).toBeInTheDocument();
+    expect(screen.getByText('Mükerrer öneri: 4')).toBeInTheDocument();
+    expect(screen.getByText('Eski bildirim: 66.024')).toBeInTheDocument();
+    expect(screen.getByText('Şu tarihten önce oluşanlar: 01.12.2026')).toBeInTheDocument();
   });
 
   it('shows purchase order receipts and sends with readable values', async () => {

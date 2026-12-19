@@ -9,13 +9,12 @@ import { ProductThumb } from '@/components/ProductThumb';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { formatNumber } from '@/utils/format';
 import { getStockStatus } from '@/utils/labels';
+import { MAX_QUANTITY } from '@/utils/limits';
 
 export type ManualMovementType = 'in' | 'out';
 
-/** Arka uçtaki tek işlem üst sınırı */
-export const MAX_MOVEMENT_QUANTITY = 1_000_000;
-
-export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'critical_threshold' | 'image_url'>;
+export type MovementProduct = Pick<Product, 'id' | 'name' | 'sku' | 'stock' | 'critical_threshold' | 'image_url'> &
+  Partial<Pick<Product, 'category'>>;
 
 interface StockMovementModalProps {
   product: MovementProduct | null;
@@ -138,8 +137,8 @@ function MovementDialog({
             { type: 'number', min: 1, message: 'Miktar 0’dan büyük olmalıdır.' },
             {
               type: 'number',
-              max: MAX_MOVEMENT_QUANTITY,
-              message: `Miktar en fazla ${formatNumber(MAX_MOVEMENT_QUANTITY)} olabilir.`,
+              max: MAX_QUANTITY,
+              message: `Miktar en fazla ${formatNumber(MAX_QUANTITY)} olabilir.`,
             },
             {
               validator: (_, value?: number) =>

@@ -55,10 +55,6 @@ beforeEach(() => {
   cartStore.clearAll();
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe('CartPage changes', () => {
   it('removes lines that cannot be bought and refreshes the rest on update', async () => {
     cartStore.add(9, mouse, 1);

@@ -2,6 +2,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
+from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 
@@ -12,6 +13,9 @@ from app.schemas.common import ApiModel, RequestModel
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 SKU_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,63}$")
 Money = Field(ge=0, max_digits=12, decimal_places=2)
+# Öteki miktar alanlarıyla (MAX_ORDER_QTY, MAX_COUNTED_QTY) aynı sınır. purchasing bu modülü içe aktardığı
+# için sabit oradan alınamıyor; sınır olmadan int4 sütununu aşan değer veritabanında 500'e düşer.
+MAX_STOCK_QTY = 1_000_000
 
 
 class StockStatus(StrEnum):
@@ -125,26 +129,31 @@ class _ProductFields(RequestModel):
     category_id: int
     sale_price: Decimal = Money
     cost_price: Decimal = Money
-    min_stock: int = Field(0, ge=0)
+    min_stock: int = Field(0, ge=0, le=MAX_STOCK_QTY)
     supplier_id: int | None = None
     lead_time_days: int | None = Field(None, ge=0, le=365)
     description: str | None = Field(None, max_length=2000)
     image_url: str | None = Field(None, max_length=500)
     is_active: bool = True
 
+    # https kuralı burada değil: eklemede ProductCreateRequest, güncellemede (adres değiştiyse) servis uygular.
     @field_validator("image_url")
     @classmethod
-    def http_url(cls, value: str | None) -> str | None:
-        if not value:
-            return None
-        if not value.startswith(("http://", "https://")):
-            raise ValueError("Görsel adresi http:// ya da https:// ile başlamalıdır.")
-        return value
+    def empty_image_url_to_none(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("description")
     @classmethod
     def empty_to_none(cls, value: str | None) -> str | None:
         return value or None
+
+
+IMAGE_URL_HTTPS_MESSAGE = "Görsel adresi https:// ile başlamalıdır."
+
+
+def is_https_image_url(value: str) -> bool:
+    # Arayüzün CSP'si yalnızca https görsellere izin verir; http, protokolsüz (//), javascript:, data: reddedilir.
+    return value.startswith("https://") and bool(urlsplit(value).netloc)
 
 
 def _normalize_sku(value: str) -> str:
@@ -157,12 +166,19 @@ def _normalize_sku(value: str) -> str:
 class ProductCreateRequest(_ProductFields):
     # Boş bırakılırsa kategoriye göre otomatik üretilir.
     sku: str | None = Field(None, max_length=64)
-    initial_stock: int = Field(0, ge=0)
+    initial_stock: int = Field(0, ge=0, le=MAX_STOCK_QTY)
 
     @field_validator("sku")
     @classmethod
     def valid_sku(cls, value: str | None) -> str | None:
         return _normalize_sku(value) if value else None
+
+    @field_validator("image_url")
+    @classmethod
+    def https_image_url(cls, value: str | None) -> str | None:
+        if value and not is_https_image_url(value):
+            raise ValueError(IMAGE_URL_HTTPS_MESSAGE)
+        return value
 
 
 class ProductUpdateRequest(_ProductFields):
