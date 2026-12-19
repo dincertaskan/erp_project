@@ -8,10 +8,11 @@ import { useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
 import { StockStatusLabel } from '@/components/StatusTag';
 import { formatCurrency, formatNumber } from '@/utils/format';
-import type { StockStatus } from '@/utils/labels';
+import { termHints, type StockStatus } from '@/utils/labels';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
 import { ReportError } from './ReportError';
 import { queryKeys } from '@/api/queryKeys';
+import { TermTitle } from '@/components/TermHint';
 
 interface StockRow {
   product_id: number;
@@ -135,7 +136,7 @@ export function StockReportTab() {
             pagination={rows.length > 50 ? { pageSize: 50, showSizeChanger: false } : false}
             locale={{ emptyText: <Empty description="Seçilen aralıkta kayıt yok." /> }}
             columns={[
-              { title: 'SKU', dataIndex: 'sku' },
+              { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: 'sku' },
               {
                 title: 'Ürün',
                 dataIndex: 'name',

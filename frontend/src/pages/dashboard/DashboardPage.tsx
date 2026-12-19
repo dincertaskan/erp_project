@@ -45,6 +45,8 @@ import { formatCurrency, formatDateTime, formatNumber, formatRelative } from '@/
 import { SalesTrendChart } from './SalesTrendChart';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { queryKeys } from '@/api/queryKeys';
+import { TermTitle } from '@/components/TermHint';
+import { termHints } from '@/utils/labels';
 
 const periodOptions = [
   { label: 'Bugün', value: 'today' },
@@ -266,9 +268,14 @@ export function DashboardPage() {
                         </Space>
                       ),
                     },
-                    { title: 'SKU', dataIndex: 'sku' },
+                    { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: 'sku' },
                     { title: 'Stok', dataIndex: 'stock', align: 'right', render: formatNumber },
-                    { title: 'Eşik', dataIndex: 'critical_threshold', align: 'right', render: formatNumber },
+                    {
+                      title: <TermTitle title="Kritik Eşik" hint={termHints.criticalThreshold} />,
+                      dataIndex: 'critical_threshold',
+                      align: 'right',
+                      render: formatNumber,
+                    },
                     {
                       title: 'Durum',
                       key: 'status',

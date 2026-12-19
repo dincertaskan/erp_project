@@ -1244,6 +1244,14 @@ h5.ant-typography.pick-list__subtitle {
   width: 100%;
 }
 
+/* Sütun başlığındaki terim açıklaması simgesi */
+
+.term-title__icon {
+  color: var(--c-text-secondary, inherit);
+  font-size: 12px;
+  cursor: help;
+}
+
 /* Satış raporu filtreleri: etiketler üstte, denetimler tek satırda yan yana */
 .report-filters .field-label--stacked {
   width: auto;

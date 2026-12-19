@@ -16,6 +16,8 @@ import { formatDateTime, formatNumber } from '@/utils/format';
 import { MAX_QUANTITY } from '@/utils/limits';
 import { DetailState } from '@/components/DetailState';
 import { queryKeys } from '@/api/queryKeys';
+import { TermTitle } from '@/components/TermHint';
+import { termHints } from '@/utils/labels';
 
 /** Fark: fazla "+3" yeşil, eksik "−4" kırmızı, eşit "0" */
 export function DifferenceText({ value }: { value: number }) {
@@ -228,7 +230,7 @@ export function StockCountDetailPage() {
                 showSearch
                 aria-label="Ürün"
                 style={{ flex: 1 }}
-                placeholder="Ürün adı veya SKU ile arayın"
+                placeholder="Ürün adı veya ürün kodu (SKU) ile arayın"
                 filterOption={false}
                 value={productId}
                 loading={loading}
@@ -277,7 +279,7 @@ export function StockCountDetailPage() {
           pagination={false}
           locale={{ emptyText: isDraft ? 'Henüz ürün sayılmadı.' : 'Bu sayımda ürün yok.' }}
           columns={[
-            { title: 'SKU', dataIndex: ['product', 'sku'] },
+            { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: ['product', 'sku'] },
             {
               title: 'Ürün',
               dataIndex: ['product', 'name'],

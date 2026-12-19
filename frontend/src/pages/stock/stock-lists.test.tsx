@@ -7,6 +7,7 @@ import { renderRoutes } from '@/test/render';
 import type { UserRole } from '@/utils/labels';
 import { CriticalStockPage } from './CriticalStockPage';
 import { StockMovementsPage } from './StockMovementsPage';
+import { termHints } from '@/utils/labels';
 
 const auth: AuthContextValue = {
   user: null,
@@ -199,6 +200,15 @@ describe('CriticalStockPage', () => {
     expect(within(row).getByText('Kritik')).toBeInTheDocument();
     expect(document.title).toBe('Kritik Stok · Amberp');
     expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
+    for (const [title, hint] of [
+      ['SKU', termHints.sku],
+      ['Kritik Eşik', termHints.criticalThreshold],
+      ['Eksik Miktar', termHints.shortage],
+    ]) {
+      expect(screen.getByRole('columnheader', { name: new RegExp(`^${title}`) })).toContainElement(
+        screen.getByRole('img', { name: hint }),
+      );
+    }
   });
 
   it('shows an empty message when a category filter has no critical products', async () => {
