@@ -90,11 +90,11 @@ export interface MyOrderSummary {
   item_count: number;
   preview: MyOrderItem[];
   can_cancel: boolean;
+  payment_method: PaymentMethod;
 }
 
 export interface MyOrderDetail extends MyOrderSummary {
   items: MyOrderItem[];
-  payment_method: PaymentMethod;
   shipping_address: string | null;
   note: string | null;
   timeline: { status: OrderStatus; at: string }[];

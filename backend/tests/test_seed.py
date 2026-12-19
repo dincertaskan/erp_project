@@ -253,3 +253,44 @@ def test_seed_fills_missing_photo_on_existing_demo_products(db):
     db.refresh(mouse)
     assert monitor.image_url == "/urun-gorselleri/elk-0004.webp"
     assert mouse.image_url == "https://example.com/kendi-gorselim.jpg"
+
+
+def test_deactivate_pilot_hides_pilot_data_without_deleting(db):
+    seed(db, PASSWORD)
+    admin = db.scalar(select(User).where(User.email == "yonetici@example.com"))
+    customer = db.scalar(select(Customer).where(Customer.email == "musteri@example.com"))
+    electronics_id = db.scalar(select(Category.id).where(Category.name == "Elektronik"))
+    pilot_category = Category(name="Deney 1")
+    db.add(pilot_category)
+    db.flush()
+    in_category = Product(sku="DNY-1", name="Kalem", category=pilot_category, sale_price=Decimal("10.00"), stock=0)
+    by_name = Product(
+        sku="DNY-2",
+        name="Deney ürünü 2",
+        category_id=electronics_id,
+        sale_price=Decimal("10.00"),
+        stock=0,
+    )
+    db.add_all([in_category, by_name])
+    db.flush()
+    stock_ledger.record_initial_stock(db, in_category, 50, user_id=admin.id)
+    stock_ledger.record_initial_stock(db, by_name, 50, user_id=admin.id)
+    order = add_order(db, customer, admin, [(by_name, 2)], code="SIP-2026-000102")
+    movements_before = db.scalar(select(func.count()).select_from(StockMovement))
+
+    result = seed(db, PASSWORD, deactivate_pilot=True)
+
+    assert result["pilot_inactive_products"] == 2
+    assert result["pilot_inactive_categories"] == 1
+    db.refresh(in_category)
+    db.refresh(by_name)
+    db.refresh(pilot_category)
+    assert (in_category.is_active, by_name.is_active, pilot_category.is_active) == (False, False, False)
+    assert db.get(Order, order.id) is not None
+    assert db.scalar(select(func.count()).select_from(StockMovement)) == movements_before
+    mouse = db.scalar(select(Product).where(Product.sku == "ELK-0003"))
+    assert mouse.is_active is True
+    assert db.get(Category, electronics_id).is_active is True
+
+    again = seed(db, PASSWORD, deactivate_pilot=True)
+    assert (again["pilot_inactive_products"], again["pilot_inactive_categories"]) == (0, 0)
