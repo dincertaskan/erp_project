@@ -257,6 +257,21 @@ describe('ProductFormModal', () => {
     });
   });
 
+  it('keeps a bundled demo photo path editable', async () => {
+    signIn('admin');
+    mockGet([]);
+    const demo = { ...mouse, image_url: '/urun-gorselleri/elk-0001.webp' };
+    const put = vi.spyOn(api, 'put').mockResolvedValue({ data: demo });
+    const onSaved = renderModal(demo);
+
+    fireEvent.change(await screen.findByLabelText('Ürün Adı'), { target: { value: 'Yeni Mouse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(screen.queryByText('Geçerli bir adres girin.')).not.toBeInTheDocument();
+    expect(put.mock.calls[0][1]).toMatchObject({ image_url: '/urun-gorselleri/elk-0001.webp' });
+  });
+
   it('blocks changing a legacy http image address to another http address', async () => {
     signIn('admin');
     mockGet([]);
