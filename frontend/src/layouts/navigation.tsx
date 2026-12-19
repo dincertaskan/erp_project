@@ -29,6 +29,8 @@ export interface NavItem {
 export interface NavGroup {
   key: string;
   title: string;
+  /** Rol bazında farklı grup başlığı (ör. depo personeli siparişleri "Sevkiyat" altında görür); yetkileri değiştirmez */
+  roleTitles?: Partial<Record<UserRole, string>>;
   items: NavItem[];
 }
 
@@ -77,6 +79,7 @@ export const adminNavigation: NavGroup[] = [
   {
     key: 'sales',
     title: 'Satış',
+    roleTitles: { warehouse: 'Sevkiyat' },
     items: [
       { path: '/orders', name: 'Siparişler', icon: <ShoppingCartOutlined />, roles: ['admin', 'warehouse'] },
       { path: '/customers', name: 'Müşteriler', icon: <TeamOutlined />, roles: ['admin'] },
@@ -103,6 +106,10 @@ export function selectedMenuKey(groups: NavGroup[], pathname: string): string | 
 /** Kullanıcının rolüne göre görebileceği menü grupları; boş kalan gruplar gizlenir */
 export function navigationForRole(groups: NavGroup[], role: UserRole): NavGroup[] {
   return groups
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.roles.includes(role)) }))
+    .map((group) => ({
+      ...group,
+      title: group.roleTitles?.[role] ?? group.title,
+      items: group.items.filter((item) => item.roles.includes(role)),
+    }))
     .filter((group) => group.items.length > 0);
 }
