@@ -166,7 +166,7 @@ class CustomerService:
                 total_amount=order.total_amount,
                 status=order.status,
             )
-            for order, item_count in rows
+            for order, item_count, _stock_sufficient in rows
         ]
         return Page[CustomerOrder](items=items, total=total, page=page.page, page_size=page.page_size)
 

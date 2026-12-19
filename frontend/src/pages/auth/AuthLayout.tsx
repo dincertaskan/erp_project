@@ -8,10 +8,12 @@ interface AuthLayoutProps {
   children: ReactNode;
   /** Kartın üstünde gösterilen bilgi (ör. oturum süresi doldu) */
   notice?: ReactNode;
+  /** Geniş ve sıkı kart: uzun formun tek ekrana sığması için (kayıt) */
+  wide?: boolean;
 }
 
 /** Giriş ve kayıt ekranları: solda açık tanıtım paneli, ortada beyaz form kartı */
-export function AuthLayout({ title, subtitle, children, notice }: AuthLayoutProps) {
+export function AuthLayout({ title, subtitle, children, notice, wide = false }: AuthLayoutProps) {
   const screens = Grid.useBreakpoint();
 
   return (
@@ -28,9 +30,9 @@ export function AuthLayout({ title, subtitle, children, notice }: AuthLayoutProp
       ) : null}
 
       <main className="auth-main">
-        <div className="auth-column page-enter">
+        <div className={wide ? 'auth-column auth-column--wide page-enter' : 'auth-column page-enter'}>
           {notice}
-          <div className="auth-card">
+          <div className={wide ? 'auth-card auth-card--compact' : 'auth-card'}>
             <div className="auth-card__head">
               <Logo />
               <Typography.Title level={3} className="auth-card__title">

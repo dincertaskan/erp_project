@@ -53,14 +53,33 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderModal(product: MovementProduct, initialType: 'in' | 'out' = 'in') {
+function renderModal(product: MovementProduct, initialType: 'in' | 'out' = 'in', initialQuantity?: number) {
   const onClose = vi.fn();
   renderRoutes(
-    [{ path: '/', element: <StockMovementModal product={product} initialType={initialType} onClose={onClose} /> }],
+    [
+      {
+        path: '/',
+        element: (
+          <StockMovementModal
+            product={product}
+            initialType={initialType}
+            initialQuantity={initialQuantity}
+            onClose={onClose}
+          />
+        ),
+      },
+    ],
     '/',
   );
   return onClose;
 }
+
+const movementResult = (previous: number, next: number) => ({
+  data: {
+    movement: { previous_stock: previous, new_stock: next },
+    product: { id: 7, stock: next, stock_status: 'sufficient' },
+  },
+});
 
 describe('StockMovementModal', () => {
   it('previews the new stock and warns before falling below the minimum', async () => {
@@ -94,15 +113,14 @@ describe('StockMovementModal', () => {
   });
 
   it('sends stock in without a reason and closes', async () => {
-    const post = vi.spyOn(api, 'post').mockResolvedValue({
-      data: { movement: {}, product: { id: 7, stock: 62, stock_status: 'sufficient' } },
-    });
+    const post = vi.spyOn(api, 'post').mockResolvedValue(movementResult(12, 62));
     const onClose = renderModal(mouse, 'in');
 
     fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText('Stok 12 adetten 62 adede çıktı.')).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith('/stock/movements', {
       product_id: 7,
       movement_type: 'in',
@@ -125,6 +143,47 @@ describe('StockMovementModal', () => {
 
     expect(await screen.findByText('Yetersiz stok. Mevcut: 2.')).toBeInTheDocument();
     expect(screen.getByText(/Mevcut stok: 2/)).toBeInTheDocument();
+  });
+});
+
+describe('StockMovementModal type and quantity', () => {
+  it('names the dialog after the chosen type and highlights it', async () => {
+    renderModal(mouse, 'in');
+
+    const dialog = screen.getByRole('dialog', { name: 'Stok Girişi' });
+    expect(dialog.querySelector('.movement-type-switch--in')).not.toBeNull();
+
+    fireEvent.click(screen.getByText('Çıkış'));
+
+    expect(await screen.findByRole('dialog', { name: 'Stok Çıkışı' })).toBeInTheDocument();
+    expect(document.querySelector('.movement-type-switch--out')).not.toBeNull();
+  });
+
+  it('starts with an empty quantity and a hint', () => {
+    renderModal(mouse, 'in');
+
+    const quantity = screen.getByLabelText('Miktar');
+    expect(quantity).toHaveValue('');
+    expect(quantity).toHaveAttribute('placeholder', 'Miktar girin');
+  });
+
+  it('fills a suggested quantity', () => {
+    renderModal(mouse, 'in', 2);
+
+    expect(screen.getByLabelText('Miktar')).toHaveValue('2');
+    expect(screen.getByText(/olacak/)).toHaveTextContent('Stok 12 → 14 olacak.');
+  });
+
+  it('tells how far the stock went down after a stock out', async () => {
+    vi.spyOn(api, 'post').mockResolvedValue(movementResult(414, 413));
+    const onClose = renderModal(mouse, 'out');
+
+    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: 'Sayım farkı' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(await screen.findByText('Stok 414 adetten 413 adede indi.')).toBeInTheDocument();
   });
 });
 
@@ -222,7 +281,7 @@ describe('StockMovementModal validation', () => {
     renderRoutes([{ path: '/', element: <StockMovementModal product={null} onClose={vi.fn()} /> }], '/');
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByText('Stok İşlemi')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stok Girişi')).not.toBeInTheDocument();
   });
 });
 

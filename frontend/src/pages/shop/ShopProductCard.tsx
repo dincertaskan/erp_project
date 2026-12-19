@@ -5,8 +5,9 @@ import { useProductImage } from '@/components/useProductImage';
 import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/utils/format';
 import { ShoppingCartOutlined } from '@ant-design/icons';
-import { App, Button, Card, Typography } from 'antd';
+import { Button, Card, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAddToCart } from './useAddToCart';
 
 /** Ürün görseli: kendi görseli, yoksa kategorisinin fotoğrafı, o da yoksa genel ürün fotoğrafı. */
 export function ProductImage({
@@ -46,8 +47,8 @@ export function AvailabilityText({ product }: { product: Pick<CatalogProduct, 'a
 /** E-30 ürün kartı: tıklanınca detay açılır (klavyede ürün adı bağlantısıyla); stok yoksa sepete eklenemez. */
 export function ShopProductCard({ product }: { product: CatalogProduct }) {
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const { add, lines } = useCart();
+  const { lines } = useCart();
+  const addToCart = useAddToCart();
   const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
   const canAdd = product.availability !== 'out_of_stock' && inCart < product.available_qty;
 
@@ -86,8 +87,7 @@ export function ShopProductCard({ product }: { product: CatalogProduct }) {
         style={{ marginTop: 'auto' }}
         onClick={(event) => {
           event.stopPropagation();
-          add(product, 1);
-          message.success('Sepete eklendi.');
+          addToCart(product, 1);
         }}
       >
         {product.availability === 'out_of_stock' || canAdd ? 'Sepete Ekle' : 'Stok Sınırında'}

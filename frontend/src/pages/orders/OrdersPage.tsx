@@ -8,7 +8,7 @@ import { api } from '@/api/client';
 import { MAX_BULK_ORDERS, type OrderListItem, type OrderPage } from '@/api/orders';
 import { useAuth } from '@/auth/useAuth';
 import { OrderActions } from '@/components/OrderActions';
-import { OrderStatusTag } from '@/components/StatusTag';
+import { OrderStatusTag, OrderStockTag } from '@/components/StatusTag';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDateTime, formatNumber } from '@/utils/format';
 import { orderStatusLabels, paymentMethodLabels, type OrderStatus } from '@/utils/labels';
@@ -107,6 +107,7 @@ export function OrdersPage() {
       : []),
     {
       title: 'Kalem',
+      className: 'cell-nowrap',
       dataIndex: 'item_count',
       search: false,
       render: (_, row) => `${formatNumber(row.item_count)} ürün`,
@@ -132,6 +133,25 @@ export function OrdersPage() {
       search: false,
       render: (_, row) => <OrderStatusTag status={row.status} />,
     },
+    // Stok durumu yalnızca Onay Bekliyor siparişlerde anlamlıdır; diğer sekmelerde sütun gösterilmez.
+    ...(isAdmin && (tab === 'all' || tab === 'pending')
+      ? [
+          {
+            title: 'Stok',
+            className: 'cell-nowrap',
+            dataIndex: 'stock_sufficient',
+            search: false,
+            render: (_, row) =>
+              row.stock_sufficient === null ? (
+                <Typography.Text type="secondary" aria-label="Stok durumu yok">
+                  —
+                </Typography.Text>
+              ) : (
+                <OrderStockTag sufficient={row.stock_sufficient} />
+              ),
+          } satisfies ProColumns<OrderListItem>,
+        ]
+      : []),
     {
       title: 'İşlemler',
       className: 'table-actions',

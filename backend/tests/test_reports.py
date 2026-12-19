@@ -156,10 +156,27 @@ def test_excel_export(client, admin, sales):
     assert response.status_code == 200
     assert 'filename="satis-raporu-2026-11-01_2026-11-30.xlsx"' in response.headers["content-disposition"]
     sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet["A1"].value == "Satış Raporu · Kategoriye göre, 01.11.2026 – 30.11.2026"
     values = [[cell.value for cell in row] for row in sheet.iter_rows(min_row=4)]
     assert values[0] == ["Kategori", "Sipariş Sayısı", "Satılan Adet", "Ciro", "Maliyet", "Brüt Kâr"]
     assert values[-1][:3] == ["Toplam", 3, 18]
     assert float(values[-1][3]) == 450.0
+
+
+@pytest.mark.parametrize(
+    ("group_by", "phrase"),
+    [("day", "Güne göre"), ("week", "Haftaya göre"), ("month", "Aya göre"), ("product", "Ürüne göre")],
+)
+def test_excel_title_names_the_grouping(client, admin, group_by, phrase):
+    response = client.get(
+        "/reports/sales",
+        headers=auth_headers(admin),
+        params={"from": "2026-11-01", "to": "2026-11-02", "group_by": group_by, "format": "xlsx"},
+    )
+
+    assert response.status_code == 200
+    title = load_workbook(BytesIO(response.content)).active["A1"].value
+    assert title == f"Satış Raporu · {phrase}, 01.11.2026 – 02.11.2026"
 
 
 def test_reports_are_admin_only(client, warehouse):
