@@ -218,6 +218,19 @@ def test_my_orders_only_shows_my_own(client, make_user, customer, make_product):
     assert foreign.status_code == 404
 
 
+def test_my_orders_list_the_payment_method_newest_first(client, customer, make_product):
+    """Sepet, son siparişin ödeme yöntemini varsayılan seçer; liste en yeni siparişle başlar."""
+    product = make_product(stock=100)
+    place(client, customer, [line(product)], payment_method="credit_card")
+    latest = place(client, customer, [line(product)], payment_method="cash_on_delivery").json()
+
+    listed = client.get("/me/orders", headers=auth_headers(customer), params={"page_size": 1}).json()
+
+    assert latest["payment_method"] == "cash_on_delivery"
+    assert [o["id"] for o in listed["items"]] == [latest["id"]]
+    assert listed["items"][0]["payment_method"] == "cash_on_delivery"
+
+
 def test_status_groups(client, admin, customer, make_product):
     product = make_product(stock=100)
     pending = place(client, customer, [line(product)]).json()
