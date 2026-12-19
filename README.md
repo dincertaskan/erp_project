@@ -26,10 +26,10 @@ Küçük ve orta ölçekli e-ticaret işletmeleri için ürün, stok, sipariş v
 ```bash
 cp backend/.env.example backend/.env    # SECRET_KEY değerini değiştirin
 docker compose up -d --build            # backend açılırken veritabanı göçlerini uygular (RUN_MIGRATIONS=1)
-docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed --with-orders
+docker compose exec -e SEED_PASSWORD=Demo1234 backend python -m app.seed --with-orders --with-modules
 ```
 
-`--with-orders` son 60 güne yayılmış örnek siparişleri ekler. Bu seçenek olmadan yalnızca hesaplar, kategoriler ve ürünler oluşur; dashboard ve raporlar boş açılır.
+`--with-orders` son 60 güne yayılmış örnek siparişleri ekler. `--with-modules` tedarikçi, satın alma siparişi, stok sayımı, stok önerisi, bildirim ve işlem geçmişi verisini ekler (bkz. "Demo hesaplar"). Bu seçenekler olmadan yalnızca hesaplar, kategoriler ve ürünler oluşur; dashboard, raporlar ve bu ekranlar boş açılır.
 
 `backend/.env.example` içindeki `SECRET_KEY` yalnızca örnektir; en az 32 karakterlik rastgele bir değerle değiştirin. Üretmek için:
 
@@ -87,7 +87,7 @@ Sorgu indeksleri ayrı bir göçtedir (`0002`). İndekssiz ölçüm için `alemb
 
 Seed betiği her rol için bir hesap oluşturur. Şifre seed çalıştırılırken `SEED_PASSWORD` ile verilir; yukarıdaki komutlarda `Demo1234` kullanılmıştır.
 
-`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
+`--with-orders` son 60 güne yayılmış örnek siparişleri de ekler (onaylı olanların stoğu stok defterinden düşülür). `--with-modules` son 6 haftaya yayılmış modül verisini uygulamanın servisleriyle oluşturur (`backend/app/seed_modules.py`): 8 tedarikçi (2'si pasif); demo ürünlerine ve Olist verisi varsa kategori başına birkaç Olist ürününe (önce kritik stoktakiler, en fazla 400) varsayılan tedarikçi; her durumda satın alma siparişi (taslak, sipariş verildi, kısmen teslim alındı, teslim alındı, iptal; teslim alımlar "Satın alma siparişi" stok hareketi yazar, ikisi gecikmiş); biri tamamlanmış (fazla ve eksik farklı), biri açık iki stok sayımı; öneri üretimi (biri onaylanıp taslak siparişe dönüşür, kalanlar bekler); kritik stok, geciken satın alma ve öneri bildirimleri; fiyat değişikliği, geçici rol değişikliği ve hatalı giriş denemesi gibi denetim kayıtları. Kayıtların zamanı son 6 haftaya çekilir; komut tekrar çalıştırılabilir, var olanlar atlanır. `--cleanup-pilot` Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.
 
 | Rol | E-posta | Şifre |
 |---|---|---|
@@ -101,10 +101,11 @@ Bu hesaplar yalnızca yerel geliştirme ve demo içindir.
 
 Sunum sırasında demo verisi değişir (yeni sipariş, stok hareketi vb.). İki komut veritabanını birkaç saniyede sunum öncesindeki hâline döndürür; internet gerekmez, yalnızca çalışan `db` konteyneri ve yerel imajlar kullanılır.
 
-**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın.
+**Sunumdan önce (bir kez):** demo verisini hazırlayın (seed, Olist aktarımı, tahminler vb.) ve dökümünü alın. Döküm `demo/demo.dump` dosyasına yazılır; bu klasör git dışındadır. Göçler değiştiyse dökümü yeniden alın. `--seed` verilirse dökümden önce kaynak veritabanına `python -m app.seed --with-modules` çalıştırılır (şifre `SEED_PASSWORD` ile; var olan kayıtlar atlanır). Örnek sipariş adımı atlanır, çünkü var olan bir demo veritabanında stoklar değişmiş olabilir; yalnızca tedarikçi, satın alma, sayım, öneri, bildirim ve işlem geçmişi verisi eklenir. Boş veritabanından kurulum (`demo-sifirla`) örnek siparişleri yine ekler. `--seed` olmadan kaynak yalnızca okunur.
 
 ```bash
-scripts/demo-hazirla.sh erp          # PowerShell: .\scripts\demo-hazirla.ps1 erp
+SEED_PASSWORD=Demo1234 scripts/demo-hazirla.sh --seed erp   # PowerShell: $env:SEED_PASSWORD="Demo1234"; .\scripts\demo-hazirla.ps1 --seed erp
+scripts/demo-hazirla.sh erp                                 # yalnızca döküm
 ```
 
 **Sunum sırasında (gerektiğinde):** veritabanını dökümdeki hâline döndürün.
@@ -115,7 +116,7 @@ scripts/demo-sifirla.sh --yes erp    # PowerShell: .\scripts\demo-sifirla.ps1 --
 
 Kaynak ve hedef veritabanı adı her iki komutta da zorunludur (varsayılan yoktur); ad verilmezse komut kullanım bilgisini yazar ve 2 koduyla çıkar.
 
-Komut arka ucu durdurur, hedef veritabanına açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler, göçleri (`alembic upgrade head`) uygular ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Göçler geri yüklemeden sonra her durumda çalışır; döküm daha eski bir şemayla alınmış olsa ve arka uç açılışta göç çalıştırmasa da (`RUN_MIGRATIONS`, üretim) şema günceldir. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes erp`). Göçlerle aynı konteynerde, geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
+Komut arka ucu durdurur, hedef veritabanına açık bağlantıları kapatır, veritabanını silip yeniden oluşturur, dökümü `pg_restore` ile yükler, göçleri (`alembic upgrade head`) uygular ve arka ucu yeniden başlatıp sağlıklı olmasını bekler. Göçler geri yüklemeden sonra her durumda çalışır; döküm daha eski bir şemayla alınmış olsa ve arka uç açılışta göç çalıştırmasa da (`RUN_MIGRATIONS`, üretim) şema günceldir. Döküm yoksa veritabanını boş açar, göçleri ve `python -m app.seed --with-orders --with-modules` komutunu çalıştırır; bu durumda demo hesap şifresi `SEED_PASSWORD` ile verilir (ör. `SEED_PASSWORD=... scripts/demo-sifirla.sh --yes erp`). Göçlerle aynı konteynerde, geri yükleme ya da seed'den sonra eski "Öneri Üret" hatasının bıraktığı bekleyen önerileri ve öneri bildirimlerini `python -m app.recommendations cleanup --apply` ile temizler; böylece hatalı sürümle alınmış bir döküm de temiz açılır. Arka uç imajında bu komut yoksa (öneri düzeltmesinden önceki sürüm) kısa bir not yazar ve devam eder.
 
 - Süre: ~33 bin ürün ve ~99 bin siparişlik Olist verisiyle (12 MB döküm) döküm alma ~2–4 sn; geri yükleme, göçler ve öneri temizliği birlikte ~7–9 sn (arka uç yeniden başlatması hariç; ölçüm 0010'dan 0019'a dokuz göç uygulanan bir dökümle); dökümsüz seed yolu ~7–8 sn ve temizlik süresi. Eski hatayla alınmış ~33 bin ürünlük dökümde öneri temizliği (~131 bin kayıt silinir) ~10 sn sürer.
 - Hata durumu: arka uç durdurulduktan sonra bir adım başarısız olursa (bozuk döküm, göç hatası, Ctrl+C) arka uç yine de yeniden başlatılır, `db` konteynerindeki geçici döküm silinir ve komut sıfırdan farklı bir kodla çıkar; ekrana veritabanının yarım kalmış olabileceği ve komutun yeniden nasıl çalıştırılacağı yazılır. Arka uç 60 sn içinde sağlıklı duruma geçmezse komut "Tamamlandı" yazmaz, `docker compose logs` önerir ve 4 koduyla çıkar.
