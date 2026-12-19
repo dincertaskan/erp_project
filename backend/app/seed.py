@@ -7,6 +7,7 @@ ortam değişkeninden okunur (bkz. README, "Demo hesaplar").
     python -m app.seed --with-orders      # son 60 güne yayılmış örnek siparişler
     python -m app.seed --with-modules     # tedarikçi, satın alma, sayım, öneri, bildirim ve denetim kayıtları
     python -m app.seed --cleanup-pilot    # Deney 1 pilotundan kalan ürün ve siparişleri siler
+    python -m app.seed --deactivate-pilot # Deney 1 pilotundan kalan ürünleri ve kategoriyi pasife alır
 
 Örnek siparişler gerçek sıradan kod alır (SIP-YYYY-NNNNNN) ve notları SAMPLE_ORDER_MARKER ile başlar.
 Demo müşterinin aynı notlu bir siparişi varsa o örnek yeniden oluşturulmaz. Onaylanmış durumdaki
@@ -174,6 +175,27 @@ def cleanup_pilot_data(db: Session) -> dict[str, int]:
     return summary
 
 
+def deactivate_pilot_data(db: Session) -> dict[str, int]:
+    """Deney 1 pilotundan kalan ürünleri ve pilot kategorisini pasife alır; hiçbir kaydı silmez.
+
+    Pilot ürünler geçmiş siparişlerde kullanıldığı için silinmez. Pasif ürün ve kategori müşteri mağazasında
+    görünmez; siparişler ve stok hareketleri olduğu gibi kalır. Commit çağıranın işidir.
+    """
+    pilot_category = db.scalar(select(Category).where(Category.name == PILOT_CATEGORY))
+    product_filters = [Product.name.ilike(PILOT_PRODUCT_PATTERN)]
+    if pilot_category is not None:
+        product_filters.append(Product.category_id == pilot_category.id)
+    products = list(db.scalars(select(Product).where(or_(*product_filters), Product.is_active.is_(True))))
+    for product in products:
+        product.is_active = False
+    categories = 0
+    if pilot_category is not None and pilot_category.is_active:
+        pilot_category.is_active = False
+        categories = 1
+    db.flush()
+    return {"products": len(products), "categories": categories}
+
+
 def _sample_order_exists(db: Session, customer: Customer, note: str) -> bool:
     query = select(func.count()).select_from(Order).where(Order.customer_id == customer.id, Order.note == note)
     return db.scalar(query) > 0
@@ -278,6 +300,7 @@ def seed(
     with_orders: bool = False,
     cleanup_pilot: bool = False,
     with_modules: bool = False,
+    deactivate_pilot: bool = False,
 ) -> dict[str, int]:
     """Demo verisini tek işlemde yükler. Sonuç: yeni örnek sipariş sayısı ve istenirse pilot temizliği özeti.
 
@@ -286,6 +309,8 @@ def seed(
     result = {"orders_created": 0}
     if cleanup_pilot:
         result.update({f"pilot_{key}": value for key, value in cleanup_pilot_data(db).items()})
+    elif deactivate_pilot:
+        result.update({f"pilot_inactive_{key}": value for key, value in deactivate_pilot_data(db).items()})
 
     users = {}
     for data in USERS:
@@ -361,6 +386,14 @@ def main() -> None:
         action="store_true",
         help="Deney 1 pilotundan kalan ürünleri, bu ürünleri içeren siparişleri ve pilot kategorisini siler.",
     )
+    parser.add_argument(
+        "--deactivate-pilot",
+        action="store_true",
+        help=(
+            "Deney 1 pilotundan kalan ürünleri ve pilot kategorisini pasife alır (mağazada görünmez); "
+            "siparişler ve stok hareketleri silinmez."
+        ),
+    )
     args = parser.parse_args()
 
     password = os.getenv("SEED_PASSWORD")
@@ -373,12 +406,18 @@ def main() -> None:
             with_orders=args.with_orders,
             cleanup_pilot=args.cleanup_pilot,
             with_modules=args.with_modules,
+            deactivate_pilot=args.deactivate_pilot,
         )
 
     if args.cleanup_pilot:
         print(
             f"Pilot verisi silindi: {result['pilot_orders']} sipariş, {result['pilot_products']} ürün, "
             f"{result['pilot_stock_movements']} stok hareketi, {result['pilot_categories']} kategori."
+        )
+    if args.deactivate_pilot and not args.cleanup_pilot:
+        print(
+            f"Pilot verisi pasife alındı: {result['pilot_inactive_products']} ürün, "
+            f"{result['pilot_inactive_categories']} kategori (siparişler silinmedi)."
         )
     if args.with_orders:
         print(f"Demo verisi yüklendi ({result['orders_created']} yeni örnek sipariş eklendi).")

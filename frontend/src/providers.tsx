@@ -18,7 +18,8 @@ function ThemedApp({ children }: { children: ReactNode }) {
   return (
     <ConfigProvider locale={trTR} theme={resolvedTheme === 'dark' ? darkTheme : theme}>
       <ProConfigProvider intl={trTRIntl}>
-        <AntApp>
+        {/* Bildirimler üst çubuğun altında açılır, sepet rozeti görünür kalır */}
+        <AntApp notification={{ top: 84 }}>
           <AuthProvider>{children}</AuthProvider>
         </AntApp>
       </ProConfigProvider>
