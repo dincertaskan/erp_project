@@ -7,7 +7,7 @@ Demo verisindeki adı belli ürünler, kategori fotoğrafı yerine ürünün ken
 | `elk-0001.webp` | Kablosuz Mouse                  | Andrey Matveev ([@zelebb](https://unsplash.com/@zelebb))       | https://unsplash.com/photos/TfxQ1k9Ecpw | Unsplash License |
 | `elk-0002.webp` | Logitech MX Master 3S           | Declan Sun ([@declansun](https://unsplash.com/@declansun))     | https://unsplash.com/photos/JMZkK-y-Oes | Unsplash License |
 | `elk-0003.webp` | Mekanik Klavye                  | Bruce ([@huhexian](https://unsplash.com/@huhexian))            | https://unsplash.com/photos/2BmIqyTdW-I | Unsplash License |
-| `elk-0004.webp` | 27 inç Monitör                  | Diana ([@didsss](https://www.pexels.com/@didsss/))             | https://www.pexels.com/photo/5499551/   | Pexels License   |
+| `elk-0004.webp` | 27 inç Monitör                  | Zarak Khan ([@zarakvg](https://unsplash.com/@zarakvg))         | https://unsplash.com/photos/fj31I5HoOIQ | Unsplash License |
 | `ofs-0001.webp` | Ergonomik Ofis Koltuğu          | Jesse Kojo Kuntoh ([@jesse_k](https://unsplash.com/@jesse_k))  | https://unsplash.com/photos/144LTaRYmo8 | Unsplash License |
 | `ofs-0002.webp` | A4 Fotokopi Kağıdı (500 yaprak) | Toa Heftiba ([@heftiba](https://unsplash.com/@heftiba))        | https://unsplash.com/photos/WTNs14KF64I | Unsplash License |
 | `ydk-0001.webp` | USB-C Hub Multiport             | Aleksander Dumała ([@stitch](https://www.pexels.com/@stitch/)) | https://www.pexels.com/photo/20076003/  | Pexels License   |
