@@ -535,6 +535,28 @@ body {
   color: var(--c-primary);
 }
 
+/* Mağaza üst çubuğundaki sepet bağlantısı: simge, rozet ve "Sepetim" yazısı */
+.icon-link.cart-link {
+  width: auto;
+  min-width: 40px;
+  padding: 0 10px;
+  gap: 18px;
+  font-weight: 500;
+}
+
+/* Ürün detayındaki adet kutusu: - ve + düğmeleri arasında ortalanmış sayı */
+.qty-input {
+  width: 64px;
+}
+
+.qty-input input {
+  text-align: center;
+}
+
+.ant-btn.qty-step {
+  width: 44px;
+}
+
 .shop-content {
   flex: 1;
   width: 100%;
@@ -646,10 +668,67 @@ body {
   font-weight: 600;
 }
 
+.auth-column--wide {
+  max-width: 560px;
+}
+
+/* Kayıt kartı tek ekrana sığsın (1366x768): başlık ve alan aralıkları daha sıkı */
+.auth-card--compact {
+  padding: 28px 32px 24px;
+}
+
+.auth-card--compact .auth-card__head {
+  margin-bottom: 20px;
+}
+
+.auth-card--compact .ant-typography.auth-card__title {
+  margin-top: 16px;
+}
+
+.auth-card--compact .ant-form-item {
+  margin-bottom: 16px;
+}
+
 @media (max-width: 575.98px) {
-  .auth-card {
+  .auth-card,
+  .auth-card--compact {
     padding: 28px 20px 24px;
   }
+}
+
+/* Şifre kuralları: alanın altında, yazarken her kural işaretlenir */
+.password-rules {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 4px 16px;
+  margin: -8px 0 16px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--c-text-secondary);
+}
+
+.password-rules__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.password-rules__item.is-met {
+  color: var(--c-success);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---------- Sayfa başlıkları (PageContainer) ---------- */
@@ -886,7 +965,7 @@ body {
   .shop-header {
     height: 64px;
     padding: 0 12px;
-    gap: 12px;
+    gap: 10px;
   }
 
   .shop-nav {
@@ -899,6 +978,13 @@ body {
 
   .shop-header-actions {
     gap: 4px;
+  }
+
+  /* Yazı gizlendiğinde sepet bağlantısı yalnızca simge kadar yer kaplar */
+  .icon-link.cart-link {
+    min-width: 36px;
+    padding: 0 6px;
+    gap: 0;
   }
 
   .shop-content {
@@ -1158,8 +1244,52 @@ h5.ant-typography.pick-list__subtitle {
   width: 100%;
 }
 
+/* Sütun başlığındaki terim açıklaması simgesi */
+
+.term-title__icon {
+  color: var(--c-text-secondary, inherit);
+  font-size: 12px;
+  cursor: help;
+}
+
+/* Satış raporu filtreleri: etiketler üstte, denetimler tek satırda yan yana */
+.report-filters .field-label--stacked {
+  width: auto;
+}
+
 .field-label__text {
   color: var(--c-text-secondary, inherit);
   font-size: 14px;
   white-space: nowrap;
+}
+
+/* Stok giriş/çıkış penceresi: seçili işlem türü dolu renkle gösterilir (giriş yeşil, çıkış kırmızı).
+   Beyaz yazı her iki zeminde de en az 4,5:1 kontrastta; açık ve koyu temada aynı renkler kullanılır. */
+.movement-type-switch .ant-segmented-item-selected,
+.movement-type-switch .ant-segmented-thumb {
+  font-weight: 600;
+  color: #fff;
+}
+.movement-type-switch--in .ant-segmented-item-selected,
+.movement-type-switch--in .ant-segmented-thumb {
+  background: #047857;
+}
+.movement-type-switch--out .ant-segmented-item-selected,
+.movement-type-switch--out .ant-segmented-thumb {
+  background: #b91c1c;
+}
+
+/* Sipariş detayındaki stok yetersiz uyarısı: her eksik ürün ve yanında stok girişi düğmesi */
+.shortage-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.shortage-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 4px 0;
 }

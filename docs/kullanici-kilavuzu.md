@@ -140,7 +140,7 @@ Sol menü grupları: "GENEL" ("ERP Asistanı"), "KATALOG" ("Ürünler"), "STOK" 
 ### Stok girişi ve çıkışı
 
 1. "STOK" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
-2. Ürünü "Ürün adı veya SKU ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
+2. Ürünü "Ürün adı veya ürün kodu (SKU) ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
 3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok İşlemi" penceresi açılır.
 4. "İşlem Türü" ve "Miktar" alanlarını doldurun. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
 5. "Kaydet" ile işlemi tamamlayın. İşlem sonucunda ürün kritik stoka düşecekse pencerede "İşlem sonrası ürün kritik stoka düşecek.", stok 0'a inecekse "İşlem sonrası ürün tükenecek." uyarısı görünür.
@@ -181,7 +181,7 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 | Kritik | Stok 0'dan büyük ama minimum stok seviyesinin altında (0 < stok < minimum) |
 | Yeterli | Stok, minimum stok seviyesine eşit ya da üstünde |
 
-Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış geçmişinden hesaplanan kritik eşik kullanılır; eşiği hesaplanmamış ürünlerde minimum stok geçerlidir. Bu durumda ürün detayında "Minimum Stok" kartının altında "Satış geçmişine göre kritik eşik" görünür; "Kritik Stok" sayfasındaki "Kritik Eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir.
+Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış geçmişinden hesaplanan kritik eşik kullanılır; eşiği hesaplanmamış ürünlerde minimum stok geçerlidir. Bu durumda ürün detayında "Minimum Stok" kartının altında "Satış geçmişine göre kritik eşik" görünür; "Kritik Stok" sayfasındaki "Kritik Eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Min. Stok", "Kritik Eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
 
 "Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfası ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Stokta olmayan ürünler kritik sayılmaz; bunları "Ürünler" sayfasında "Stok durumu" filtresinden "Stokta Yok" seçerek görün.
 
@@ -353,7 +353,7 @@ Onay bekleyen bir siparişte stoğu yetmeyen ürün varsa sipariş detayında sa
 
 1. "Siparişler" sayfasında "Yeni Sipariş" butonuna basın (ya da müşteri detayında "Bu Müşteri Adına Sipariş Oluştur").
 2. "Müşteri" kartında müşteriyi arayıp seçin; kayıtlı değilse "Yeni Müşteri" ile ekleyin.
-3. "Ürünler" kartında "SKU veya ürün adı ile arayın" kutusundan ürünü seçin, adedi girip "Ekle" butonuna basın.
+3. "Ürünler" kartında "Ürün adı veya ürün kodu (SKU) ile arayın" kutusundan ürünü seçin, adedi girip "Ekle" butonuna basın.
 4. "Teslimat ve Ödeme" bölümünü doldurup "Siparişi Oluştur" butonuna basın. Sipariş "Onay Bekliyor" durumunda oluşur; stok onay sırasında düşülür.
 
 ![Yeni sipariş](images/37-yonetici-yeni-siparis.jpg)
@@ -377,9 +377,9 @@ Geçerli bir kod varken "Giriş Hesabı" alanında kodun son geçerlilik tarihi 
 ### Raporlar ve Excel'e aktarma
 
 1. "Raporlar" sayfasında "Satış Raporu", "Stok Raporu" ya da "Sipariş Raporu" sekmesini seçin.
-2. Tarih aralığını seçin. Satış raporunda kategori ve gruplama ("Gruplama: Gün", "Hafta", "Ay", "Ürün", "Kategori"), stok raporunda kategori, sipariş raporunda durum filtresi vardır.
+2. Tarih aralığını seçin. Satış raporunda kategori filtresi ve "Gruplama" düğmeleri ("Gün", "Hafta", "Ay", "Ürün", "Kategori"), stok raporunda kategori, sipariş raporunda durum filtresi vardır.
 3. "Listele" butonuna basın. Satış raporunda "Ciro", "Maliyet", "Brüt Kâr" ve "Satılan Adet"; stok raporunda "Dönem Başı", "Dönem Sonu", "Dönem İçi Giriş", "Dönem İçi Çıkış" ve "Stok Değeri (dönem sonu)" gösterilir.
-4. "Excel'e Aktar" butonuyla aynı rapor `.xlsx` dosyası olarak iner.
+4. Satış raporu tablosunun üstünde raporun neye göre gruplandığı ve tarih aralığı yazar (ör. "Kategoriye göre, 01.11.2026 – 30.11.2026"). "Excel'e Aktar" butonuyla son listelenen rapor `.xlsx` dosyası olarak iner; dosyanın başlığında da aynı bilgi yer alır. Filtreleri değiştirip "Listele"ye basmadıysanız sayfa bunu bildirir.
 
 Rapor aralığı en fazla 3 yıl olabilir. Maliyet ve stok değeri ürünlerin güncel maliyetiyle hesaplanır.
 

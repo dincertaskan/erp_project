@@ -11,7 +11,7 @@ import { StockStatusTag } from '@/components/StatusTag';
 import { StockMovementModal, type ManualMovementType, type MovementProduct } from '@/components/StockMovementModal';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/utils/format';
-import { stockStatusLabels, type StockStatus } from '@/utils/labels';
+import { stockStatusLabels, termHints, type StockStatus } from '@/utils/labels';
 import { tablePaginationOf } from '@/utils/table';
 import {
   AppstoreOutlined,
@@ -26,6 +26,7 @@ import { App, Button, Card, Col, Input, Row, Select, Space, Statistic } from 'an
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FieldLabel } from '@/components/FieldLabel';
+import { TermTitle } from '@/components/TermHint';
 
 interface StockFilters {
   keyword: string;
@@ -69,7 +70,7 @@ export function StockPage() {
   };
 
   const columns: ProColumns<Product>[] = [
-    { title: 'SKU', className: 'cell-nowrap', dataIndex: 'sku', sorter: true },
+    { title: <TermTitle title="SKU" hint={termHints.sku} />, className: 'cell-nowrap', dataIndex: 'sku', sorter: true },
     {
       title: 'Ürün',
       dataIndex: 'name',
@@ -101,7 +102,7 @@ export function StockPage() {
       ),
     },
     {
-      title: 'Min. Stok',
+      title: <TermTitle title="Min. Stok" hint={termHints.minStock} />,
       dataIndex: 'min_stock',
       align: 'right',
       render: (_, row) => formatNumber(row.min_stock),
@@ -142,14 +143,14 @@ export function StockPage() {
   return (
     <PageContainer title="Stok İşlemleri">
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
-        <FieldLabel label="Ürün adı veya SKU ile ara" layout="stacked">
+        <FieldLabel label="Ürün adı veya ürün kodu (SKU) ile ara" layout="stacked">
           <Space.Compact style={{ width: '100%' }}>
             <Input.Search
               size="large"
               allowClear
               autoFocus
-              placeholder="Ürün adı veya SKU ile arayın"
-              aria-label="Ürün adı veya SKU ile ara"
+              placeholder="Ürün adı veya ürün kodu (SKU) ile arayın"
+              aria-label="Ürün adı veya ürün kodu (SKU) ile ara"
               enterButton="Ara"
               value={search}
               onChange={(e) => {

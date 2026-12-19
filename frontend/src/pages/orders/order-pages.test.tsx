@@ -46,6 +46,7 @@ const listItem: OrderListItem = {
   total_amount: '1250.00',
   payment_method: 'bank_transfer',
   source: 'app',
+  stock_sufficient: false,
   allowed_actions: ['approve', 'cancel'],
 };
 
@@ -147,6 +148,46 @@ describe('OrdersPage', () => {
     expect(screen.queryByRole('button', { name: /Yeni Sipariş/ })).not.toBeInTheDocument();
     expect(await screen.findByText('Hazırlanıyor')).toBeInTheDocument();
     expect(screen.queryByText('Onay Bekliyor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Stok' })).not.toBeInTheDocument();
+  });
+
+  it('shows the stock status of pending orders to admins', async () => {
+    signIn('admin');
+    const items: OrderListItem[] = [
+      listItem,
+      { ...listItem, id: 42, order_code: 'SIP-2026-000042', stock_sufficient: true },
+      {
+        ...listItem,
+        id: 43,
+        order_code: 'SIP-2026-000043',
+        status: 'preparing',
+        stock_sufficient: null,
+        allowed_actions: ['ship', 'cancel'],
+      },
+    ];
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items, total: 3, page: 1, page_size: 20, counts_by_status: { pending: 2, preparing: 1 } },
+    });
+    renderRoutes([{ path: '/orders', element: <OrdersPage /> }], '/orders');
+
+    expect(await screen.findByRole('columnheader', { name: 'Stok' })).toBeInTheDocument();
+    // Başlık satırı veriden önce çizilir; satırların gelmesi beklenir.
+    await screen.findByRole('link', { name: 'SIP-2026-000043' });
+    const cellOf = (code: string) => screen.getByRole('link', { name: code }).closest('tr') as HTMLElement;
+    expect(within(cellOf('SIP-2026-000041')).getByText('Eksik')).toBeInTheDocument();
+    expect(within(cellOf('SIP-2026-000042')).getByText('Yeterli')).toBeInTheDocument();
+    expect(within(cellOf('SIP-2026-000043')).getByLabelText('Stok durumu yok')).toHaveTextContent('—');
+  });
+
+  it('hides the stock column on tabs without pending orders', async () => {
+    signIn('admin');
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items: [], total: 0, page: 1, page_size: 20, counts_by_status: {} },
+    });
+    renderRoutes([{ path: '/orders', element: <OrdersPage /> }], '/orders?status=shipped');
+
+    expect(await screen.findByRole('columnheader', { name: 'Sipariş Kodu' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Stok' })).not.toBeInTheDocument();
   });
 });
 
@@ -162,6 +203,92 @@ describe('OrderDetailPage', () => {
     expect(screen.getByText(/Eksik: 3/)).toBeInTheDocument();
     expect(screen.getByText('Kadıköy, İstanbul')).toBeInTheDocument();
     expect(screen.queryByText('Takip Numarası')).not.toBeInTheDocument();
+  });
+
+  it('opens a stock entry for a missing product and stays on the order', async () => {
+    signIn('admin');
+    const product: Product = {
+      id: 7,
+      sku: 'ELK-0001',
+      name: 'Kablosuz Mouse',
+      description: null,
+      category: { id: 1, name: 'Elektronik', color: '#1677ff' },
+      sale_price: '250.00',
+      stock: 2,
+      min_stock: 10,
+      reorder_point: null,
+      critical_threshold: 10,
+      stock_status: 'critical',
+      image_url: null,
+      is_active: true,
+      created_at: '2026-11-01T10:00:00Z',
+      updated_at: '2026-11-01T10:00:00Z',
+      last_movement_at: null,
+    };
+    const restocked: OrderDetail = {
+      ...detail,
+      shortages: [],
+      items: [{ ...detail.items[0], product: { ...detail.items[0].product, stock: 5 } }],
+    };
+    let current = detail;
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
+      data: url === '/products/7' ? product : current,
+    }));
+    const post = vi.spyOn(api, 'post').mockImplementation(async () => {
+      current = restocked;
+      return {
+        data: {
+          movement: { previous_stock: 2, new_stock: 5 },
+          product: { id: 7, stock: 5, stock_status: 'critical' },
+        },
+      };
+    });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    expect(await screen.findByText(/sipariş 5, stok 2/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Kablosuz Mouse için stok girişi yap' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Stok Girişi' });
+    expect(within(dialog).getByLabelText('Miktar')).toHaveValue('3');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText('Stok 2 adetten 5 adede çıktı.')).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/stock/movements', {
+      product_id: 7,
+      movement_type: 'in',
+      quantity: 3,
+      description: null,
+    });
+    await waitFor(() =>
+      expect(
+        screen.queryByText('1 üründe stok yetersiz; onaylamadan önce stok girişi yapılmalı.'),
+      ).not.toBeInTheDocument(),
+    );
+    expect(get.mock.calls.filter(([url]) => url === '/orders/41').length).toBeGreaterThan(1);
+    expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+  });
+
+  it('hides the stock entry button from roles that cannot record stock', async () => {
+    signIn('customer');
+    vi.spyOn(api, 'get').mockResolvedValue({ data: detail });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    expect(await screen.findByText(/sipariş 5, stok 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /stok girişi yap/ })).not.toBeInTheDocument();
+  });
+
+  it('reports when the product of a missing item cannot be loaded', async () => {
+    signIn('admin');
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/products/7') throw new ApiError(404, 'NOT_FOUND', 'Ürün bulunamadı.');
+      return { data: detail };
+    });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kablosuz Mouse için stok girişi yap' }));
+
+    expect(await screen.findByText('Ürün bulunamadı.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   const shipped: OrderDetail = {

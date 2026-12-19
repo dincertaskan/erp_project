@@ -48,7 +48,7 @@ export function ItemsSection({ lines, onLinesChange, error }: ItemsSectionProps)
         <Select
           showSearch
           style={{ flex: 1 }}
-          placeholder="SKU veya ürün adı ile arayın"
+          placeholder="Ürün adı veya ürün kodu (SKU) ile arayın"
           filterOption={false}
           value={pickedProductId}
           loading={products.loading}

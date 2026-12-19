@@ -250,6 +250,7 @@ class MyOrderService:
             "item_count": len(order.items),
             "preview": [_item(i) for i in order.items[:PREVIEW_ITEMS]],
             "can_cancel": order.status == OrderStatus.PENDING,
+            "payment_method": order.payment_method,
         }
 
     def list(
@@ -275,7 +276,6 @@ class MyOrderService:
         return MyOrderDetail(
             **self._summary(order),
             items=[_item(i) for i in order.items],
-            payment_method=order.payment_method,
             shipping_address=order.shipping_address,
             note=order.note,
             timeline=[MyStatusStep(status=h.to_status, at=h.changed_at) for h in order.history],

@@ -196,7 +196,7 @@ function FormModal({ order, onClose, onSaved }: Omit<PurchaseOrderFormModalProps
                     <Select
                       showSearch
                       aria-label={`Ürün ${index + 1}`}
-                      placeholder="Ürün adı veya SKU ile arayın"
+                      placeholder="Ürün adı veya ürün kodu (SKU) ile arayın"
                       filterOption={false}
                       loading={products.loading}
                       onSearch={products.search}

@@ -13,10 +13,11 @@ import { PurchaseOrderStatusTag } from '@/components/StatusTag';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatDate, formatDateTime, formatNumber } from '@/utils/format';
-import { purchaseOrderStatusLabels } from '@/utils/labels';
+import { purchaseOrderStatusLabels, termHints } from '@/utils/labels';
 import { PurchaseOrderFormModal } from './PurchaseOrderFormModal';
 import { ExpectedDate } from './PurchaseOrdersPage';
 import { ReceiveModal, type ReceiptLine } from './ReceiveModal';
+import { TermTitle } from '@/components/TermHint';
 
 type Action = 'send' | 'cancel';
 
@@ -178,7 +179,7 @@ export function PurchaseOrderDetailPage() {
             dataSource={order.lines}
             pagination={false}
             columns={[
-              { title: 'SKU', dataIndex: ['product', 'sku'] },
+              { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: ['product', 'sku'] },
               {
                 title: 'Ürün',
                 dataIndex: ['product', 'name'],

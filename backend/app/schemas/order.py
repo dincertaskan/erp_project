@@ -98,6 +98,8 @@ class OrderListItem(ApiModel):
     total_amount: Decimal
     payment_method: PaymentMethod
     source: RecordSource
+    # Yalnızca Onay Bekliyor durumunda dolu: bütün kalemlerin stoğu yetiyorsa true, yetmiyorsa false
+    stock_sufficient: bool | None
     allowed_actions: list[OrderAction]
 
 

@@ -96,6 +96,15 @@ WRITE_ACTION_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 WRITE_ACTIONS: frozenset[str] = frozenset(name for name, _ in WRITE_ACTION_KEYWORDS)
 
+# Asistan ekranındaki hazır sorular. Kimin göreceği aşağıda yönlendirildikleri aracın rol yetkisinden türetilir.
+SAMPLE_QUERIES: tuple[str, ...] = (
+    "Genel stok özeti nedir?",
+    "Kritik stoktaki ürünleri listele",
+    "Hangi kategoride gelecek ay stoksuz kalabiliriz?",
+    "Son 30 günün satış raporu nedir?",
+    "Kritik ürünler için sipariş taslağı oluştur",
+)
+
 
 def _normalize(text: str) -> str:
     tr_trans = str.maketrans(
@@ -194,6 +203,21 @@ def route_intent(query: str) -> tuple[str, bool, dict[str, Any]]:
     return "stock_summary", False, {}
 
 
+def can_use(role: UserRole, tool: str, is_write: bool) -> bool:
+    """Rol, yönlendirilen aracı kullanabilir mi: ask ve confirm_action ile aynı kural."""
+    if role not in STAFF_ROLES:
+        return False
+    if is_write:
+        return tool in WRITE_ACTIONS
+    spec = READ_ONLY_TOOLS.get(tool)
+    return spec is not None and role in spec.allowed_roles
+
+
+def sample_queries_for(role: UserRole) -> list[str]:
+    """Rolün yanıt alabileceği hazır sorular (ör. satış raporu sorusu depo personeline gösterilmez)."""
+    return [query for query in SAMPLE_QUERIES if can_use(role, *route_intent(query)[:2])]
+
+
 class AssistantService:
     def __init__(self, db: Session) -> None:
         self.db = db
@@ -216,8 +240,7 @@ class AssistantService:
                 "data": None,
             }
 
-        spec = READ_ONLY_TOOLS.get(tool_or_action)
-        if spec is None or actor.role not in spec.allowed_roles:
+        if not can_use(actor.role, tool_or_action, is_write=False):
             raise ForbiddenError("Bu sorgu için gerekli rol yetkiniz bulunmuyor.")
 
         payload = self._execute_read_tool(tool_or_action, params)

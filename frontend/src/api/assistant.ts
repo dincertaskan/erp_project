@@ -13,6 +13,12 @@ export async function sendAssistantQuery(query: string): Promise<AssistantQueryR
   return data;
 }
 
+/** Kullanıcının rolüyle yanıt alabileceği hazır sorular (sunucu, aracın rol yetkisine göre süzer) */
+export async function fetchAssistantSampleQueries(): Promise<string[]> {
+  const { data } = await api.get<{ items: string[] }>('/assistant/sample-queries');
+  return data.items;
+}
+
 export async function confirmAssistantQuery(tool: string, query: string): Promise<AssistantQueryResponse> {
   const { data } = await api.post<AssistantQueryResponse>('/assistant/confirm', { tool, query });
   return data;
