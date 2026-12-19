@@ -378,7 +378,8 @@ def main() -> None:
         print("Demo verisi yüklendi.")
     if args.with_modules:
         print(
-            f"Modül verisi: {result['suppliers_created']} tedarikçi, {result['products_assigned']} ürüne tedarikçi "
+            f"Modül verisi: {result['thresholds_calibrated']} Olist ürününün kritik eşiği ayarlandı, "
+            f"{result['suppliers_created']} tedarikçi, {result['products_assigned']} ürüne tedarikçi "
             f"atandı, {result['purchase_orders_created']} satın alma siparişi, {result['stock_counts_created']} sayım, "
             f"{result['recommendations_created']} öneri, {result['late_purchase_notifications']} geciken satın alma "
             f"bildirimi, {result['audit_actions']} ek denetim işlemi."
