@@ -8,7 +8,13 @@ from app.core import clock
 from app.core.errors import ForbiddenError
 from app.models import StockMovement, StockMovementType, UserRole
 from app.schemas.report import SalesGroupBy
-from app.services.assistant_service import AssistantService, route_intent
+from app.services.assistant_service import (
+    READ_ONLY_TOOLS,
+    SAMPLE_QUERIES,
+    AssistantService,
+    route_intent,
+    sample_queries_for,
+)
 from tests.conftest import auth_headers
 
 
@@ -431,3 +437,62 @@ def test_query_endpoint_lists_recent_stock_movements(client, db, request, make_p
     # Stok hareketleri ekranıyla aynı sırayı verir (en yeni önce).
     listed = client.get("/stock/movements", headers=auth_headers(user)).json()
     assert [item["id"] for item in listed["items"]] == [item["id"] for item in body["data"]["items"]]
+
+
+def test_sample_queries_follow_tool_roles():
+    # Her hazır sorunun kime gösterileceği, yönlendirildiği aracın rol yetkisinden gelir.
+    assert sample_queries_for(UserRole.ADMIN) == list(SAMPLE_QUERIES)
+    warehouse = sample_queries_for(UserRole.WAREHOUSE)
+    assert "Son 30 günün satış raporu nedir?" not in warehouse
+    assert "Hangi kategoride gelecek ay stoksuz kalabiliriz?" not in warehouse
+    assert warehouse == [
+        "Genel stok özeti nedir?",
+        "Kritik stoktaki ürünleri listele",
+        "Kritik ürünler için sipariş taslağı oluştur",
+    ]
+    assert sample_queries_for(UserRole.CUSTOMER) == []
+    for query in warehouse:
+        tool, is_write, _ = route_intent(query)
+        assert is_write or UserRole.WAREHOUSE in READ_ONLY_TOOLS[tool].allowed_roles
+
+
+@pytest.mark.parametrize("role", ["admin", "warehouse"])
+def test_every_sample_query_shown_to_a_role_is_answered(client, request, role):
+    user = request.getfixturevalue(role)
+
+    res = client.get("/assistant/sample-queries", headers=auth_headers(user))
+
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert items == sample_queries_for(user.role)
+    for query in items:
+        answer = client.post("/assistant/query", json={"query": query}, headers=auth_headers(user))
+        assert answer.status_code == 200, query
+
+
+def test_sample_queries_are_forbidden_for_customers(client, customer):
+    assert client.get("/assistant/sample-queries", headers=auth_headers(customer)).status_code == 403
+
+
+def test_assistant_critical_count_matches_stock_card_and_critical_page(client, warehouse, make_product):
+    # Kritik: stok > 0 ve eşiğin altında. Stoğu 0 olan Stokta Yok sayılır; pasif ürün sayılmaz.
+    make_product(stock=2, min_stock=5)
+    make_product(stock=4, min_stock=5)
+    make_product(stock=5, min_stock=5)
+    make_product(stock=0, min_stock=5)
+    make_product(stock=1, min_stock=5, is_active=False)
+    headers = auth_headers(warehouse)
+
+    card = client.get("/stock/summary", headers=headers).json()["critical_count"]
+    page = client.get("/stock/critical", headers=headers).json()["total"]
+    badge = client.get("/stock/critical/count", headers=headers).json()["count"]
+    summary = client.post("/assistant/query", json={"query": "Genel stok özeti nedir?"}, headers=headers).json()
+    critical = client.post(
+        "/assistant/query", json={"query": "Kritik stoktaki ürünleri listele"}, headers=headers
+    ).json()
+
+    assert card == page == badge == 2
+    assert summary["data"]["critical_count"] == 2
+    assert "2 kritik ürün" in summary["message"]
+    assert critical["data"]["total"] == 2
+    assert critical["message"] == "Kritik stokta toplam 2 kayıt bulundu."

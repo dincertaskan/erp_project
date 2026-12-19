@@ -71,9 +71,10 @@ test('yeni müşteri kayıt olur, katalogdan ürün alıp sipariş verir', async
   const card = page.locator('.ant-card').filter({ has: page.getByRole('link', { name: catalogProduct }) });
   await expect(card).toHaveCount(1);
   await card.getByRole('button', { name: 'Sepete Ekle' }).click();
-  await expect(page.getByText('Sepete eklendi.')).toBeVisible();
+  const notice = page.locator('.ant-notification-notice').filter({ hasText: 'Sepete eklendi' });
+  await expect(notice).toBeVisible();
 
-  await page.getByRole('link', { name: 'Sepet' }).click();
+  await notice.getByRole('link', { name: /Sepete Git/ }).click();
   await expect(page.getByRole('heading', { name: 'Sepetim' })).toBeVisible();
   await expect(page.getByRole('link', { name: catalogProduct })).toBeVisible();
   await page.getByRole('radio', { name: 'Kapıda Ödeme' }).check();

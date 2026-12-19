@@ -21,6 +21,8 @@ export interface OrderListItem {
   total_amount: string;
   payment_method: PaymentMethod;
   source: 'app' | 'olist';
+  /** Yalnızca Onay Bekliyor siparişte dolu: bütün kalemlerin stoğu yetiyorsa true */
+  stock_sufficient: boolean | null;
   allowed_actions: OrderAction[];
 }
 

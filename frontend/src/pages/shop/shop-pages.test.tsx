@@ -84,6 +84,11 @@ describe('ShopProductCard', () => {
 });
 
 describe('CartPage', () => {
+  // Sepet son siparişin ödeme yöntemini sorar; bu testlerde önceki sipariş yok.
+  beforeEach(() => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { items: [], total: 0, page: 1, page_size: 1 } });
+  });
+
   it('marks changed prices and blocks checkout until updated', async () => {
     cartStore.add(9, mouse, 1);
     vi.spyOn(api, 'post').mockResolvedValue({

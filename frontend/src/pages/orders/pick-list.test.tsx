@@ -6,6 +6,7 @@ import type { AuthContextValue } from '@/auth/context';
 import { renderRoutes } from '@/test/render';
 import { OrdersPage } from './OrdersPage';
 import { PickListPage } from './PickListPage';
+import { lastCarrier } from '@/utils/shipment';
 
 const auth: AuthContextValue = {
   user: {
@@ -128,6 +129,18 @@ describe('PickListPage', () => {
       order_ids: [7, 9],
       shipments: [{ order_id: 9, tracking_number: 'PTT-100200', carrier: 'PTT Kargo' }],
     });
+    expect(lastCarrier.get()).toBe('PTT Kargo');
+  });
+
+  it('opens bulk shipping with the last used carrier', async () => {
+    lastCarrier.remember('Aras Kargo');
+    vi.spyOn(api, 'post').mockResolvedValue({ data: pickList });
+    renderRoutes(pickListRoutes, '/orders/pick-list?ids=7,9');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Seçilenleri Kargoya Ver/ }));
+    const dialog = await screen.findByRole('dialog');
+
+    expect(within(dialog).getByLabelText('Kargo Firması')).toHaveValue('Aras Kargo');
   });
 
   it('blocks bulk shipping while a tracking number is malformed', async () => {
@@ -204,6 +217,7 @@ const preparing = (id: number, overrides: Partial<OrderListItem> = {}): OrderLis
   total_amount: '100.00',
   payment_method: 'bank_transfer',
   source: 'app',
+  stock_sufficient: null,
   allowed_actions: ['ship'],
   ...overrides,
 });
