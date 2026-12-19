@@ -31,7 +31,7 @@ def test_recommendations_include_product_image(client, db, admin, make_product):
     db.flush()
     RecommendationService(db).generate(category_id=product.category_id)
 
-    rows = client.get("/stock/recommendations", headers=auth_headers(admin)).json()
+    rows = client.get("/stock/recommendations", headers=auth_headers(admin)).json()["items"]
 
     row = next(r for r in rows if r["product_id"] == product.id)
     assert row["image_url"] == "https://cdn.example.com/urun.jpg"
