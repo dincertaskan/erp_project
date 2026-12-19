@@ -204,6 +204,7 @@ const preparing = (id: number, overrides: Partial<OrderListItem> = {}): OrderLis
   total_amount: '100.00',
   payment_method: 'bank_transfer',
   source: 'app',
+  stock_sufficient: null,
   allowed_actions: ['ship'],
   ...overrides,
 });

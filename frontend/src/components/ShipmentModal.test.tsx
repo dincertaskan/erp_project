@@ -17,6 +17,7 @@ const order: OrderListItem = {
   total_amount: '1250.00',
   payment_method: 'bank_transfer',
   source: 'app',
+  stock_sufficient: null,
   allowed_actions: ['ship'],
 };
 

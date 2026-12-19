@@ -46,6 +46,7 @@ const listItem: OrderListItem = {
   total_amount: '1250.00',
   payment_method: 'bank_transfer',
   source: 'app',
+  stock_sufficient: false,
   allowed_actions: ['approve', 'cancel'],
 };
 
@@ -147,6 +148,44 @@ describe('OrdersPage', () => {
     expect(screen.queryByRole('button', { name: /Yeni Sipariş/ })).not.toBeInTheDocument();
     expect(await screen.findByText('Hazırlanıyor')).toBeInTheDocument();
     expect(screen.queryByText('Onay Bekliyor')).not.toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Stok' })).not.toBeInTheDocument();
+  });
+
+  it('shows the stock status of pending orders to admins', async () => {
+    signIn('admin');
+    const items: OrderListItem[] = [
+      listItem,
+      { ...listItem, id: 42, order_code: 'SIP-2026-000042', stock_sufficient: true },
+      {
+        ...listItem,
+        id: 43,
+        order_code: 'SIP-2026-000043',
+        status: 'preparing',
+        stock_sufficient: null,
+        allowed_actions: ['ship', 'cancel'],
+      },
+    ];
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items, total: 3, page: 1, page_size: 20, counts_by_status: { pending: 2, preparing: 1 } },
+    });
+    renderRoutes([{ path: '/orders', element: <OrdersPage /> }], '/orders');
+
+    expect(await screen.findByRole('columnheader', { name: 'Stok' })).toBeInTheDocument();
+    const cellOf = (code: string) => screen.getByRole('link', { name: code }).closest('tr') as HTMLElement;
+    expect(within(cellOf('SIP-2026-000041')).getByText('Eksik')).toBeInTheDocument();
+    expect(within(cellOf('SIP-2026-000042')).getByText('Yeterli')).toBeInTheDocument();
+    expect(within(cellOf('SIP-2026-000043')).getByLabelText('Stok durumu yok')).toHaveTextContent('—');
+  });
+
+  it('hides the stock column on tabs without pending orders', async () => {
+    signIn('admin');
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: { items: [], total: 0, page: 1, page_size: 20, counts_by_status: {} },
+    });
+    renderRoutes([{ path: '/orders', element: <OrdersPage /> }], '/orders?status=shipped');
+
+    expect(await screen.findByRole('columnheader', { name: 'Sipariş Kodu' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Stok' })).not.toBeInTheDocument();
   });
 });
 
