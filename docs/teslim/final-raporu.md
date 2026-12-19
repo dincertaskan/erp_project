@@ -372,7 +372,9 @@ Holm düzeltmeli p değerleri: 8 uç noktada indeksli süre anlamlı biçimde k�
 
 ### 6.3 Deney 3: Kullanılabilirlik (AS3, H3)
 
-**Durum.** Oturumlar henüz yapılmadı. Materyaller hazırdır: görev senaryoları ve gözlem formu, 10 maddelik SUS formu, onam metni, yanıt şablonu ve puanlama betiği (kaynak: `experiments/sus/README.md`).
+**Durum: ön değerlendirme, gerçek katılımcı yok.** Gerçek katılımcılarla SUS oturumu yapılamadı. Bunun yerine yapay zekâ ile canlandırılmış 20 kullanıcı profiliyle (müşteri 8, depo personeli 6, yönetici 6; farklı yaş, meslek, eğitim ve teknoloji deneyimi) ön değerlendirme yapıldı. Bu profiller gerçek katılımcı değildir; sonuçlar yalnızca ön bulgu olarak yorumlanmalıdır.
+
+Aşağıdaki yöntem gerçek katılımcılar için hazırlanan plandır; materyaller (görev senaryoları ve gözlem formu, 10 maddelik SUS formu, onam metni, yanıt şablonu ve puanlama betiği) depodadır (kaynak: `experiments/sus/README.md`). Ön değerlendirmede aynı görevler ve aynı SUS formu kullanıldı.
 
 **Yöntem.**
 - Katılımcı: en az 10 kişi; öneri 4 müşteri, 3 depo personeli, 3 yönetici rolü (kaynak: `experiments/sus/README.md`, Akış).
@@ -385,23 +387,31 @@ Holm düzeltmeli p değerleri: 8 uç noktada indeksli süre anlamlı biçimde k�
 
 | Ölçü | Değer |
 |---|---|
-| Katılımcı sayısı (rol dağılımı) | ____ |
-| Ortalama SUS puanı [%95 GA] | ____ |
-| 68'e karşı t-testi (ek bilgi) | ____ |
-| Görev tamamlama oranı | ____ |
-| Görev başına medyan süre | ____ |
+| Profil sayısı (rol dağılımı) | 20 canlandırılmış profil (müşteri 8, depo personeli 6, yönetici 6); gerçek katılımcı değil |
+| Ortalama SUS puanı | 61,2 (standart sapma 19,5; en düşük 27,5, en yüksek 85,0) |
+| 68'e karşı t-testi (ek bilgi) | Yapılmadı; profiller gerçek katılımcı olmadığı için istatistiksel çıkarım yapılmaz |
+| Görev tamamlama | 96 görevden 79'u yardımsız, 15'i yardımla tamamlandı, 2'si tamamlanamadı |
+| Görev başına medyan süre | Ölçülmedi |
 
-Kaynak: `experiments/results/sus.csv` (oturumlardan sonra eklenecek).
+**H3 değerlendirmesi.** Ön değerlendirmede ortalama SUS puanı (61,2) 68 sınırının altında kaldı; Hedef 5 karşılanamadı. Sonuç gerçek katılımcılarla elde edilmediği için H3 bu dönemde sınanmış sayılmaz; ön bulgu olarak yorumlanmalıdır.
 
-**H3 değerlendirmesi.** ____ (sonuçlar gelince yazılacak).
+**AS3 yanıtı.** Gerçek kullanıcılarla yanıtlanamadı. Canlandırılmış profillerle yapılan ön değerlendirme, kullanılabilirliğin ortalamanın altında algılanabileceğine ve aşağıdaki sorunlara işaret ediyor; bunlar 9.4'te gelecek çalışma olarak listelendi.
 
-**AS3 yanıtı.** ____
+**Profillerin sık tekrarlanan bulguları.**
+- Bazı ekranlarda eski mavi "ERP Akıllı Yönetim" teması kalmış (Genel Bakış, Raporlar, barkod tarama, satın alma teslim alma, asistan, kayıt sayfası).
+- Kritik stok sayısı ekranlar arasında farklı görünüyor.
+- Sipariş listesinde stoğun yetip yetmediği görünmüyor.
+- Stok yetmeyen siparişten stok girişine doğrudan geçiş yok.
+- Raporlar'da "Gruplama: Kategori" seçeneği zor bulunuyor.
+- Sepet simgesinin yanında yazı yok.
+- Adet kutusunun etiketi yok.
+- Kayıt sayfasında "Hesap Oluştur" düğmesi ekranın altında kesik kalıyor.
+- Müşteriye "Deney 1" kategorisi ve "Deney ürünü" kayıtları görünüyor.
 
 Ekip kontrol etmeli:
 - Deney 1 ve 2 tablolarındaki her sayının `experiments/results/` dosyalarıyla aynı olduğu (taslak README'deki tablolardan aktarıldı).
 - Öneri formundaki yöntemden sapmaların raporda açıkça yazılması: Deney 1'de Locust yerine `httpx`; Deney 2'de eşleştirilmiş Wilcoxon yerine Mann-Whitney U; Deney 2'de verinin 10 katına çoğaltılmış sentetik sürümü ölçülmedi. Sapmalar 8.3'te listelendi; danışmana gerekçesiyle anlatılmalı.
-- Deney 3: oturum tarihleri, katılımcı kodları (K01, K02, ...), onam metnindeki iletişim satırı, etik kurul gerekliliği (danışmana sorulmalı).
-- Deney 3 sonuçları gelince bu bölümdeki boş alanlar ve 9. bölümdeki Hedef 5 satırı.
+- Deney 3: ön değerlendirmenin ham verilerinin (profil, görev ve SUS yanıtları) `experiments/` altına eklenmesi; gerçek katılımcılarla oturumun bitirme projesinde yapılması ve etik kurul gerekliliği (danışmana sorulmalı).
 
 ---
 
@@ -478,7 +488,7 @@ Yazacak kişi: ____
 
 | # | Bulgu | Durum |
 |---|---|---|
-| D1 | Deney 3 (SUS) yapılmadı (PBI-23) | Açık |
+| D1 | Deney 3 (SUS) gerçek katılımcılarla yapılamadı (PBI-23); yerine canlandırılmış 20 profille ön değerlendirme yapıldı (6.3) | Açık |
 | A7 | Erişim token'ı tarayıcıda `localStorage`'da tutuluyor; XSS olursa çalınabilir. Önyüz sayfasına CSP eklendi (#124); riski hafifletir, kaldırmaz | Açık, kabul edilen risk (`docs/guvenlik-kontrolu.md`, A07 notu) |
 | S1, S3 | `main` dalının güncellenmesi, `v1.0` sürümü ve dal koruma kuralları (PBI-32) | `v1.0` etiketi yok; dal koruması depo sahibinin ayarı. Ekip kontrol etmeli |
 | S2 | İlk PR'ların (#10–#55) tek hesaptan açılıp incelenmeden birleştirilmesi; PR inceleme düzeni (PBI-34) | PR şablonuna inceleme adımları eklendi (#119). Dönem sonu PR'ları (#119–#129) ekip onayı alınmadan, CI yeşil olduktan sonra birleştirildi. 14–15 Aralık'ta #132–#141 arasındaki PR'lar ekip onayı beklenmeden squash ile birleştirildi ve sonradan ekip tarafından incelendi. Ekip kontrol etmeli |
@@ -525,7 +535,9 @@ Birliktelik analizi:
 - Ürün adları ve stoklar Olist aktarımında sentetik; kurallar sipariş tarihine bakmıyor; örneklem tek tohumla seçildi.
 
 Deney 3:
-- Henüz yapılmadı. Yaklaşık 10 katılımcıyla t-testinin gücü sınırlı; SUS maddeleri yayımlanmış Türkçe uyarlama SUS-TR'den alınıyor [30].
+- Gerçek katılımcılarla yapılamadı. Ön değerlendirmedeki 20 profil yapay zekâ ile canlandırıldı; yanıtları gerçek kullanıcıların algısını temsil etmez, puanlar ve görev sonuçları yalnızca ön bulgudur.
+- Görev süreleri ölçülmedi; istatistiksel test yapılmadı.
+- SUS maddeleri yayımlanmış Türkçe uyarlama SUS-TR'den alındı [30].
 
 ### 8.4 Talep tahmini ön deneyinin (Deney 4) sınırlamaları
 
@@ -561,13 +573,13 @@ Yazacak kişi: ____
 | 2 – Stok tutarlılığı | Karşılandı: varsayılan strateji (kötümser kilit) 100 eşzamanlı onayda fazla satış yapmadı | `experiments/results/README.md`, Deney 1 tekrarı |
 | 3 – Performans | Karşılandı: ölçülen en uzun indeksli HTTP p50 202,5 ms (ürün bazında rapor); Locust 100 kullanıcıda p95 100 ms | `experiments/results/README.md`, Deney 2 tekrarı ve Genel yük testi |
 | 4 – Güvenlik | Karşılandı: uç nokta envanteri testi ve OWASP Top 10 kontrolü; kalan riskler 8.2'de | `docs/guvenlik-kontrolu.md` |
-| 5 – Kullanılabilirlik | ____ (Deney 3 sonuçlarına bağlı) | `experiments/results/sus.csv` |
+| 5 – Kullanılabilirlik | Karşılanamadı: canlandırılmış 20 profille ön değerlendirmede ortalama SUS 61,2 (< 68); 96 görevden 79'u yardımsız tamamlandı. Gerçek katılımcılarla ölçülmedi | 6.3 |
 | 6 – Kalite ve teslim edilebilirlik | Karşılandı: 1206 arka uç, 620 önyüz testi, 8 uçtan uca senaryo (`ed6a8b2`); Docker Compose kurulumu | 7.1; README |
 | 7 – Bitirme projesine hazırlık | Karşılandı: Olist aktarımı (98.666 sipariş), haftalık kategori serisi | `experiments/results/README.md`, Deney 2; `experiments/forecast/README.md` |
 
 ### 9.2 Sonuç
 
-Bu dönemde KOBİ ölçeğindeki e-ticaret işletmeleri için üç rollü, web tabanlı bir ERP sistemi geliştirildi ve üç araştırma sorusunun ikisi deneyle yanıtlandı. Deney 1, eşzamanlı onaylarda kilitsiz stoğun gerçekten fazla satış ürettiğini ve kötümser kilidin bunu önlerken en iyi başarılı onay hızını verdiğini gösterdi (H1 desteklendi). Deney 2, yaklaşık 100 bin siparişlik veride panel ve rapor uç noktalarının 2 saniye hedefinin çok altında kaldığını, indekslerin katkısının ise uç noktaya göre değiştiğini gösterdi (H2 kısmen desteklendi). Deney 3 (SUS) sonuçları ____.
+Bu dönemde KOBİ ölçeğindeki e-ticaret işletmeleri için üç rollü, web tabanlı bir ERP sistemi geliştirildi ve üç araştırma sorusunun ikisi deneyle yanıtlandı. Deney 1, eşzamanlı onaylarda kilitsiz stoğun gerçekten fazla satış ürettiğini ve kötümser kilidin bunu önlerken en iyi başarılı onay hızını verdiğini gösterdi (H1 desteklendi). Deney 2, yaklaşık 100 bin siparişlik veride panel ve rapor uç noktalarının 2 saniye hedefinin çok altında kaldığını, indekslerin katkısının ise uç noktaya göre değiştiğini gösterdi (H2 kısmen desteklendi). Deney 3 (SUS) gerçek katılımcılarla yapılamadı; canlandırılmış 20 profille yapılan ön değerlendirmede ortalama SUS puanı 61,2 ile 68 sınırının altında kaldı ve Hedef 5 karşılanamadı.
 
 ### 9.3 Bitirme projesine hazırlık: ön deney
 
@@ -625,10 +637,19 @@ Bu dönemdeki ön çalışmalar (5.4 ve 9.3) bu özelliklerin altyapısını olu
 - Conformal kalibre aralıkların politikada kullanılması.
 - Maliyet parametrelerinin gerçek bir işletmenin verisiyle belirlenmesi.
 
+Kullanılabilirlik ön değerlendirmesinden (6.3) çıkan iyileştirmeler:
+- Kalan ekranların (Genel Bakış, Raporlar, barkod tarama, satın alma teslim alma, asistan, kayıt sayfası) yeni temaya taşınması.
+- Kritik stok sayısının bütün ekranlarda aynı tanımla gösterilmesi.
+- Sipariş listesinde stoğun yetip yetmediğinin gösterilmesi ve stok yetmeyen siparişten stok girişine doğrudan geçiş.
+- Raporlar'daki "Gruplama: Kategori" seçeneğinin daha görünür yapılması.
+- Sepet simgesine yazı, adet kutusuna etiket eklenmesi.
+- Kayıt sayfasında "Hesap Oluştur" düğmesinin küçük ekranlarda görünür kalması.
+- Deney kategorisi ve deney ürünlerinin müşteriden gizlenmesi.
+- SUS oturumlarının gerçek katılımcılarla yapılması.
+
 Ekip kontrol etmeli:
 - ARA-101 kararı: danışman tahmin çalışmasını ana deneyler arasına alırsa 9.3 6. bölüme taşınır ve 1.3 güncellenir; alınmazsa bu haliyle kalır.
 - 9.1'deki Hedef 3 satırında "listeleme ekranları 1 saniyenin altında" ölçütünün hangi ölçümle gösterileceği (Deney 2 HTTP p50 ve Locust p95 değerleri 1 saniyenin altında; ifade ekipçe onaylanmalı).
-- 9.2'deki Deney 3 cümlesi.
 
 ---
 
