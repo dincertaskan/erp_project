@@ -297,6 +297,7 @@ ACCESS_MATRIX: dict[tuple[str, str], object] = {
     ("GET", "/stock/movements"): STAFF,
     ("GET", "/stock/critical"): STAFF,
     ("GET", "/stock/critical/count"): STAFF,
+    ("GET", "/stock/out-of-stock"): STAFF,
     ("GET", "/stock/summary"): STAFF,
     ("GET", "/stock/anomalies"): ADMIN,
     ("GET", "/stock/anomalies/benchmark"): ADMIN,

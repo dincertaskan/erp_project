@@ -148,7 +148,7 @@ Gereksinimler GAB 1.0'da (Ekim 2026) tanımlanmıştır: 25 işlevsel gereksinim
 | FR-03 | Kimlik | Profil ve şifre güncelleme | İstenen | Karşılandı | `/profile`, `/profile/password` sayfaları |
 | FR-04 | Kullanıcı | Kullanıcı listeleme, rol atama, pasife alma | Zorunlu | Karşılandı | `backend/tests/test_users.py` |
 | FR-05 | Ürün | Kategori ekleme, düzenleme, pasife alma | Zorunlu | Karşılandı | `backend/tests/test_categories.py` |
-| FR-06 | Ürün | Ürün ekleme ve düzenleme (SKU, fiyat, maliyet, minimum stok, görsel) | Zorunlu | Karşılandı | `backend/tests/test_products.py` |
+| FR-06 | Ürün | Ürün ekleme ve düzenleme (SKU, fiyat, maliyet, kritik eşik, görsel) | Zorunlu | Karşılandı | `backend/tests/test_products.py` |
 | FR-07 | Ürün | Arama, filtreleme, sayfalama | Zorunlu | Karşılandı | `backend/tests/test_search.py` |
 | FR-08 | Stok | Açıklamalı stok girişi ve çıkışı | Zorunlu | Karşılandı | `backend/tests/test_stock.py` |
 | FR-09 | Stok | Her stok değişikliğinin hareket kaydı | Zorunlu | Karşılandı | `services/stock_ledger.py` (bkz. `docs/mimari.md`) |
@@ -255,7 +255,7 @@ Ayrıntılı ekranlar ve adımlar `docs/kullanici-kilavuzu.md` dosyasındadır.
 
 ### 5.3 Olist verisinin aktarımı
 
-Olist veri seti `python -m app.olist` komutuyla aktarılır; aktarım tekrar çalıştırılabilir. Ölçümlerde kullanılan veritabanında 98.666 sipariş ve 102.425 sipariş kalemi vardır (kaynak: `experiments/results/README.md`, Deney 2). Olist'te olmayan alanlar sentetiktir: ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve minimum stok, müşteri adı ve e-postası (kaynak: README, "Olist verisi"). Veri seti CC BY-NC-SA 4.0 lisanslıdır ve depoya eklenmez (README, "Lisans"). Olist verisinde ürün fotoğrafı bulunmadığından kategori bazlı temsilî fotoğraflar kullanılmıştır; fotoğrafların kaynakları ve lisansları `frontend/public/kategori-gorselleri/KAYNAKLAR.md` dosyasındadır.
+Olist veri seti `python -m app.olist` komutuyla aktarılır; aktarım tekrar çalıştırılabilir. Ölçümlerde kullanılan veritabanında 98.666 sipariş ve 102.425 sipariş kalemi vardır (kaynak: `experiments/results/README.md`, Deney 2). Olist'te olmayan alanlar sentetiktir: ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), stok ve kritik eşik, müşteri adı ve e-postası (kaynak: README, "Olist verisi"). Veri seti CC BY-NC-SA 4.0 lisanslıdır ve depoya eklenmez (README, "Lisans"). Olist verisinde ürün fotoğrafı bulunmadığından kategori bazlı temsilî fotoğraflar kullanılmıştır; fotoğrafların kaynakları ve lisansları `frontend/public/kategori-gorselleri/KAYNAKLAR.md` dosyasındadır.
 
 ### 5.4 Akıllı stok özellikleri (PBI-45 – PBI-58)
 
@@ -551,7 +551,7 @@ Kaynak: `experiments/results/README.md`, Deney 4, Sınırlamalar.
 
 ### 8.5 Veri
 
-- Olist'te olmayan alanlar (ürün adı, fiyat, maliyet, stok, minimum stok, müşteri adı) sentetiktir; maliyetin satış fiyatının %60'ı alınması Deney 4'ün kritik kantilini bütün kategorilerde aynı yapar (kaynak: README, "Olist verisi"; `experiments/results/README.md`, Kritik kantil).
+- Olist'te olmayan alanlar (ürün adı, fiyat, maliyet, stok, kritik eşik, müşteri adı) sentetiktir; maliyetin satış fiyatının %60'ı alınması Deney 4'ün kritik kantilini bütün kategorilerde aynı yapar (kaynak: README, "Olist verisi"; `experiments/results/README.md`, Kritik kantil).
 - Olist verisi 2016–2018 tarihlidir; dashboard'un "bugün" ve "bu ay" pencereleri bu veride boştur.
 
 Ekip kontrol etmeli:

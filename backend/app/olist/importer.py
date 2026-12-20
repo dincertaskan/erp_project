@@ -2,15 +2,15 @@
 
 Aktarım uygulamanın sipariş mantığını atlar; veriler toplu ve doğrudan veritabanına yazılır.
 Olist siparişleri için stok hareketi üretilmez (karar 14). Olist'te olmayan alanlar sentetiktir:
-ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), minimum stok, başlangıç
-stoğu, müşteri adı ve e-postası (anonim).
+ürün adı, satış fiyatı (satırların medyanı), maliyet (satış fiyatının %60'ı), kritik eşik (min_stock),
+başlangıç stoğu, müşteri adı ve e-postası (anonim).
 İptal tarihi (cancelled_at): Olist gerçek iptal tarihini sağlamaz.
 İptal edilen (canceled/unavailable) siparişlerde gerçekleşmiş son bilinen
 işlem tarihi kullanılır. Başka işlem tarihi yoksa siparişin oluşturulma
 tarihi esas alınır. Gelecekteki olaylar hesaba katılmaz.
 İptal tarihi, tarih kaydırma ve ölçeklendirme işlemleriyle uyumlu hesaplanır.
 
-Minimum stok: aylık ortalama satışın iki katı, en az 2.
+Kritik eşik (min_stock): aylık ortalama satışın iki katı, en az 2.
 Başlangıç stoğu: son siparişten geriye 8 haftada (iptal edilmemiş siparişlerde) satılan adedin haftalık
 ortalamasının 4 katı, yukarı yuvarlanır; en az 2 (MIN_INITIAL_STOCK). Böylece satışı durgun ürünlerin
 çoğu minimumun üstünde başlar; yalnızca geçmişte çok satıp son haftalarda talebi düşen ürünler kritik

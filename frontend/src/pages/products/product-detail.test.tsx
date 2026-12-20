@@ -113,7 +113,7 @@ describe('ProductDetailPage', () => {
     mockGet({ ...mouse, reorder_point: 2, critical_threshold: 2, stock_status: 'sufficient' });
     renderPage();
 
-    expect(await screen.findByText('Satış geçmişine göre kritik eşik: 2')).toBeInTheDocument();
+    expect(await screen.findByText('Satış geçmişine göre hesaplanan eşik: 2')).toBeInTheDocument();
     expect(screen.getByText('Yeterli')).toBeInTheDocument();
     expect(screen.queryByText('Kritik')).not.toBeInTheDocument();
   });
@@ -124,7 +124,7 @@ describe('ProductDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText('Sessiz tıklama')).toBeInTheDocument();
-    expect(screen.queryByText(/Satış geçmişine göre kritik eşik/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Satış geçmişine göre hesaplanan eşik/)).not.toBeInTheDocument();
   });
 
   it('shows the pending back-in-stock requests with the requested quantity', async () => {

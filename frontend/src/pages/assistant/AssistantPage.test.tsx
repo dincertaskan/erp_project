@@ -125,6 +125,8 @@ describe('AssistantPage', () => {
             sale_price: '1250.00',
             stock: 1500,
             min_stock: 2000,
+            reorder_point: null,
+            critical_threshold: 2000,
             stock_status: 'critical',
           },
         ],
@@ -138,6 +140,10 @@ describe('AssistantPage', () => {
     expect(screen.getByText('Kritik')).toBeInTheDocument();
     expect(screen.getByText('Kritik Stok')).toBeInTheDocument();
     expect(screen.queryByText('critical_stock')).not.toBeInTheDocument();
+    // Eşik tek sütunda ve ekranlardaki adla görünür.
+    expect(screen.getByRole('columnheader', { name: 'Kritik eşik' })).toBeInTheDocument();
+    expect(screen.getByText('2.000')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /Asgari|Min/ })).not.toBeInTheDocument();
   });
 
   it('labels write actions that need confirmation in Turkish', async () => {

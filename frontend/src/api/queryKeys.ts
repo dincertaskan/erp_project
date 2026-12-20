@@ -15,6 +15,7 @@ export const queryKeys = {
     all: ['stock'] as const,
     summary: () => ['stock', 'summary'] as const,
     criticalCount: () => ['stock', 'critical-count'] as const,
+    outOfStockCount: () => ['stock', 'out-of-stock-count'] as const,
     criticalTop5: () => ['stock', 'critical', 'top5'] as const,
   },
 
