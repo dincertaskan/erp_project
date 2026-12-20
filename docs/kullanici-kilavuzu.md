@@ -88,6 +88,8 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 
 ![Kayıt ekranı](images/02-kayit.jpg)
 
+![Kayıt formunda şifre kuralları yazarken işaretleniyor](images/03-kayit-sifre-kurallari.jpg)
+
 ### Ürün bulma
 
 - Katalogda "Ürün ara" kutusuyla arama yapılır.
@@ -125,6 +127,10 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ![Sepet ve sipariş özeti](images/12-musteri-sepet.jpg)
 
+![Sepete eklendi bildirimi](images/16-musteri-sepete-eklendi.jpg)
+
+![Siparişiniz alındı ekranı](images/17-musteri-siparis-alindi.jpg)
+
 ### Siparişleri izleme ve iptal
 
 1. "Siparişlerim" sayfasında siparişler "Tümü", "Devam Eden", "Tamamlanan" ve "İptal" sekmelerinde listelenir; "Sipariş kodu" ile arama yapılabilir.
@@ -132,6 +138,8 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 3. Yalnızca "Onay Bekliyor" durumundaki sipariş iptal edilebilir. "İptal Et" butonu hem "Siparişlerim" listesindeki satırda hem sipariş detay sayfasında bulunur; butona basınca açılan pencerede "İptal Et" ile onaylayın ("Vazgeç" pencereyi kapatır). Onaylanmış sipariş müşteri tarafından iptal edilemez.
 
 ![Siparişlerim](images/13-musteri-siparislerim.jpg)
+
+![Sipariş iptal onay penceresi](images/18-musteri-iptal-onayi.jpg)
 
 ![Müşterinin sipariş detayı](images/14-musteri-siparis-detayi.jpg)
 
@@ -155,6 +163,8 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 ![Stok işlemi penceresi](images/21-depo-stok-giris-cikis.jpg)
 
+![Stok girişi kaydedildikten sonra çıkan bildirim](images/51-depo-stok-girisi-kaydedildi.jpg)
+
 ### Barkodla ürün bulma
 
 "Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Arama kutusu ürün adında ya da SKU'da eşleşen ürünleri bulur; barkodla bulmak için barkod etiketlerinde SKU kodu bulunmalıdır.
@@ -163,11 +173,11 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 - **Kamera (telefon, tablet, dizüstü):** arama kutusunun yanındaki "Barkod Tara" butonuna basın. "Kamerayla Barkod / SKU Tara" penceresinde tarayıcı kamera izni ister; izin verin ve barkodu kameraya gösterin (arka kamera tercih edilir). Kod okununca pencere kapanır, kod arama kutusuna yazılır ve tek ürün eşleşirse işlem penceresi açılır. Code 128, Code 39, EAN-13, EAN-8, UPC ve QR kodlar tanınır.
 - **Elle giriş:** aynı penceredeki "Barkod / SKU Kodu (manuel veya okuyucu ile)" alanına kodu yazıp "Ara" butonuna ya da Enter'a basın.
 
-Tarayıcı kamerayı desteklemiyorsa, kamera izni verilmediyse ya da kamera açılamazsa pencerede kamera alanı gösterilmez; doğrudan "Barkodu elle yazın" kutusu ve kısa bir açıklama açılır. Kodu bu kutuya yazın ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
+Tarayıcı kamerayı ya da kamerayla barkod okumayı desteklemiyorsa, kamera izni verilmediyse ya da kamera açılamazsa pencerede kamera alanı gösterilmez; doğrudan "Barkodu elle yazın" kutusu ve kısa bir açıklama açılır. Kodu bu kutuya yazın ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
 
-![Barkod tarama penceresi: tarayıcı otomatik barkod algılamayı desteklemediği için sarı uyarı ve elle giriş alanı görünüyor](images/24-depo-barkod-tara.jpg)
+![Barkod tarama penceresi: tarayıcı kamerayla barkod okumayı desteklemediği için kamera alanı yerine "Barkodu elle yazın" kutusu açılmış](images/24-depo-barkod-tara.jpg)
 
-Ekran görüntüsü, tarayıcının otomatik barkod algılamayı desteklemediği durumu gösterir: üstte sarı uyarı vardır, kod alttaki alana elle ya da okuyucuyla girilir.
+Ekran görüntüsü, tarayıcının kamerayla barkod okumayı desteklemediği durumu gösterir: kamera alanı yoktur, kod "Barkodu elle yazın" kutusuna elle ya da okuyucuyla girilir.
 
 ### Stok hareketlerini inceleme
 
@@ -194,7 +204,7 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 
 Kritik eşik ürün kartında girilir. Dinamik yeniden sipariş noktası açıksa ürün kartındaki kritik eşik yerine ürünün satış geçmişinden hesaplanan eşik kullanılır; eşiği hesaplanmamış ürünlerde ürün kartındaki kritik eşik geçerlidir. Bu durumda ürün detayında "Kritik eşik" kartının altında "Satış geçmişine göre hesaplanan eşik" görünür; "Kritik Stok" sayfasındaki "Kritik eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Kritik eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
 
-"Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfasının "Kritik" sekmesi, ERP Asistanı ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Rozet sayıyı kısaltmadan gösterir (ör. 493).
+"Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfasının "Kritik" sekmesi, ERP Asistanı ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Rozet sayıyı kısaltmadan gösterir (ör. 495).
 
 1. "Kritik Stok" sayfasının üstündeki açıklama iki sekmeyi anlatır. "Kritik" sekmesi kritik durumdaki aktif ürünleri en kritik olan önce listeler.
 2. "Eksik Miktar" ve "Son 30 Gün Satış" sütunları ne kadar giriş gerektiğine karar vermeye yardımcı olur.
@@ -203,6 +213,8 @@ Kritik eşik ürün kartında girilir. Dinamik yeniden sipariş noktası açıks
 5. Yönetici, ürünleri soldaki kutucuklarla seçip "Satın Alma Taslağı Oluştur" butonuyla tedarikçiye sipariş taslağı açabilir. Her ürün için eksik miktar (kritik eşik − stok) önerilir; ürünler varsayılan tedarikçilerine göre ayrı taslaklara bölünür. Varsayılan tedarikçisi olmayan ürünler taslağa eklenmez ve pencerede listelenir.
 
 ![Kritik stok](images/23-depo-kritik-stok.jpg)
+
+![Kritik Stok sayfasının Tükenenler sekmesi](images/54-depo-kritik-stok-tukenenler.jpg)
 
 ### Stok sayımı
 
@@ -243,6 +255,10 @@ Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayf
 2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur; alanın altındaki ipucu biçimi gösterir (5 ile 40 karakter arası, harf, rakam ve tire; örnek: YK-123456789). "Kargo Firması (isteğe bağlı)" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
 3. Birden fazla siparişi birlikte kargolamak için "Hazırlanıyor" sekmesinde siparişleri seçip "Toplama Listesi" sayfasını açın ve "Seçilenleri Kargoya Ver" butonuna basın. Pencerede ortak "Kargo Firması" ve her sipariş için "Takip Numarası" girilebilir; numara boş bırakılan siparişler de kargolanır.
 4. Takip numarası yanlış girildiyse ya da sonradan eklenecekse "Kargolandı" durumundaki siparişin detayında "Kargo" kartındaki "Düzenle" butonunu kullanın. Düzeltmeler yöneticinin "İşlem Geçmişi" sayfasında "Kargo Bilgisi" olarak görünür.
+
+![Depo personelinin Siparişler sayfası (Sevkiyat menüsü)](images/49-depo-siparisler.jpg)
+
+![Kargoya Ver penceresi](images/50-depo-kargoya-ver.jpg)
 
 Depo Personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
@@ -349,6 +365,8 @@ Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası
 
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 
+![Sipariş onay penceresi](images/52-yonetici-onay-penceresi.jpg)
+
 ### Yetersiz stoğu çözme
 
 Onay sırasında bir kalemde bile stok yetmezse sipariş onaylanmaz ve hiçbir stok değiştirilmez.
@@ -360,6 +378,8 @@ Onay bekleyen bir siparişte stoğu yetmeyen ürün varsa sipariş detayında sa
 1. Uyarıda her eksik ürünün yanında "Stok girişi yap" butonu vardır. Butona basınca o ürün için stok giriş penceresi açılır; gelen adedi yazıp "Kaydet" deyin. Ürünün bekleyen bir satın alma siparişi varsa pencere bunu bildirir; tedarikçiden gelen malı o siparişten teslim almanız önerilir.
 2. Giriş kaydedilince uyarı güncellenir. Bütün eksikler kapandıysa sayfanın üstünde "Stok yeterli, siparişi şimdi onaylayabilirsiniz" bildirimi ve yanında "Onayla" butonu görünür.
 3. "Onayla" ile siparişi onaylayın.
+
+![Stok girişinden sonra "Stok yeterli, siparişi şimdi onaylayabilirsiniz" bildirimi](images/53-yonetici-stok-yeterli-bildirimi.jpg)
 
 Uyarıyı görmeden "Onayla"ya basarsanız "Stok yetersiz, sipariş onaylanamadı" penceresi açılır ve eksik ürünler "İstenen" ve "Mevcut" miktarlarıyla listelenir.
 

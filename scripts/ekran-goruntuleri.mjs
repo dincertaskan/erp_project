@@ -1,7 +1,7 @@
 // Kullanıcı kılavuzu ekran görüntüleri: yüklü Chrome'u başsız modda DevTools protokolüyle sürer (dış paket yok).
 // Kullanım (uygulama ve demo hesaplar çalışırken, Node 22+):
 //   ERP_PASSWORD=<demo şifresi> node scripts/ekran-goruntuleri.mjs docs/images
-// İsteğe bağlı: ERP_APP_URL, ERP_API_URL, CHROME_PATH; ERP_SHOTS=adlar (virgülle) yalnızca bu görüntüleri yazar.
+// İsteğe bağlı: ERP_APP_URL, ERP_API_URL, CHROME_PATH, ERP_REPORT_FROM/ERP_REPORT_TO; ERP_SHOTS=adlar (virgülle) yalnızca bu görüntüleri yazar.
 // Yeni ekranların görüntüleri için veride tedarikçi, satın alma siparişi, stok sayımı ve stok önerisi bulunmalıdır.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -162,7 +162,7 @@ if (await evaluate(`!(document.querySelector('textarea')?.value)`)) await typeIn
 await shot('17-musteri-siparis-alindi', { script: clickText('button', 'Siparişi Tamamla'), wait: 3500 });
 await go('/shop/orders', 2500);
 await shot('13-musteri-siparislerim');
-await shot('18-musteri-iptal-onayi', { script: clickText('.ant-table-tbody button', 'İptal Et'), wait: 1000 });
+await shot('18-musteri-iptal-onayi', { script: clickText('button', 'İptal Et'), wait: 1000 });
 await go('/shop/orders', 2500);
 const mine = await authGet(customer.access_token, '/me/orders?page_size=50');
 // Kargo kartı görünsün diye mümkünse kargolanmış sipariş
@@ -261,6 +261,20 @@ await shot('38-yonetici-musteriler');
 await go('/customers/1', 3000);
 await shot('39-yonetici-musteri-detayi');
 await go('/reports', 4000);
+// Satış verisi olan bir dönem (ERP_REPORT_FROM / ERP_REPORT_TO, gg.aa.yyyy) kategoriye göre listelenir.
+if (process.env.ERP_REPORT_FROM && process.env.ERP_REPORT_TO) {
+  for (const [index, value] of [[0, process.env.ERP_REPORT_FROM], [1, process.env.ERP_REPORT_TO]]) {
+    await evaluate(`(() => { const el = document.querySelectorAll('.ant-picker-range input')[${index}]; el.focus(); el.select(); return true; })()`);
+    await send('Input.insertText', { text: value });
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    await sleep(400);
+  }
+  await evaluate(clickText('.ant-segmented-item', 'Kategori'));
+  await sleep(300);
+  await evaluate(clickText('button', 'Listele'));
+  await sleep(3000);
+}
 await shot('40-yonetici-raporlar', { fullPage: true });
 await go('/users', 3000);
 await shot('41-yonetici-kullanicilar');

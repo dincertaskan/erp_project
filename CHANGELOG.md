@@ -8,6 +8,10 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Eklenenler
 
+- Kritik Stok sayfasında "Kritik" ve "Tükenenler" sekmeleri ile stoğu 0 olan aktif ürünleri listeleyen `GET /stock/out-of-stock` (#187)
+- Stok giriş penceresinde ürünün bekleyen satın alma siparişi için bilgi kutusu ve bağlantı; satın alma listesine `product_id` filtresi (#186)
+- Sipariş detayında eksik stok kapanınca "Stok yeterli, siparişi şimdi onaylayabilirsiniz" bildirimi ve "Onayla" düğmesi (#185)
+- Mağazada kategori arama, en çok ürünü olan 8 kategori ve "Tüm kategoriler (N)" bağlantısı (#188)
 - Demo verisindeki deney kayıtlarını silmeden gizleyen `--deactivate-pilot` seçeneği (#176)
 - Yönetici sipariş listesinde onay bekleyen siparişler için "Stok" sütunu (#173)
 - Sipariş detayındaki stok uyarısından doğrudan stok girişi (#178)
@@ -46,6 +50,14 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Değişenler
 
+- "Min. Stok" ve "Minimum Stok" bütün ekranlarda ve belgelerde "Kritik eşik" oldu; menüdeki kritik stok rozeti gerçek sayıyı gösterir (#187)
+- Stok penceresinde "Gelen adet" / "Çıkan adet" etiketi, açıklama notu ve her zaman görünen stok önizlemesi (#186)
+- Kargoya Ver penceresinde takip numarası biçim ipucu ve "Kargo Firması (isteğe bağlı)"; kamera kullanılamayınca barkod penceresi doğrudan elle girişi açar (#186)
+- Kayıt ve şifre değiştirme formunda kural işaretleri yazmadan önce nötr, kırmızı çarpı yalnızca gönderme denemesinden sonra; onay kutusu uyarısı netleşti (#188)
+- Kayıt ve şifre değiştirme formunda şifre alanının kırmızı hata yazısı da yalnızca ilk gönderme denemesinden sonra görünür (#189)
+- Tarayıcı kamerayla barkod algılamayı desteklemiyorsa barkod penceresi kamera izni istemeden doğrudan elle girişi açar (#190)
+- Mağazada kodlu Olist ürün adları okunur biçimde gösterilir, ör. "Ayakkabı (ürün 002159)" (#188)
+- Satış raporunda "Kategori filtresi" etiketi ve ipucu, "Gruplama (satırlar neye göre toplansın)" başlığı, tek satırlık rapor notu; Excel düğmeleri her yerde "Excel'e Aktar" (#185)
 - Mağazada "Sepetim" yazısı, büyük sepet rozeti ve "Sepete eklendi" bildirimi; adet kutusunda etiket ile − ve + düğmeleri (#172)
 - Kayıt sayfası sıkılaştırıldı; isteğe bağlı alanlar işaretlendi, şifre kuralları yazarken gösteriliyor (#174)
 - Depo personeli menüsünde siparişler "Sevkiyat" grubunda; kargo penceresinde son kullanılan firma seçili geliyor (#175)
@@ -103,6 +115,7 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Belgeler
 
+- Kullanıcı kılavuzu: role göre menü grupları, "Stok girişi yap" akışı, iki yerden sipariş iptali, kritik eşik ve Tükenenler sözlüğü, satın alma teslim alma önceliği; ekran görüntüleri yenilendi ve 10 yeni ekran eklendi (#191)
 - Kullanıcı kılavuzu ekran görüntüleri güncel Amberp temasıyla yeniden çekildi
 - API özeti, kullanıcı kılavuzu ve lisans listesi (#41, #45)
 - Deney sonuçları: post-hoc testler, etki büyüklükleri, geçerlilik tehditleri ve yeniden çalıştırmalar (#49, #72, #88)
