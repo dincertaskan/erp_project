@@ -129,6 +129,8 @@ await shot('02-kayit');
 // Şifre kuralları yazarken işaretlenir: sağlanan kural yeşil tik, sağlanmayan gri.
 await typeInto('input#password, input[type="password"]', 'Demo12');
 await shot('03-kayit-sifre-kurallari', { wait: 600 });
+// Şifre alanındaki göz simgesi yazılan şifreyi gösterir ya da gizler.
+await shot('04-kayit-sifre-goster', { script: `(() => { const b = document.querySelector('.ant-input-password-icon'); if (b) b.click(); return !!b; })()`, wait: 500 });
 
 // --- Müşteri
 const customer = await as('musteri@example.com');
@@ -247,6 +249,13 @@ if (single) {
   await sleep(3000);
   await shot('53-yonetici-stok-yeterli-bildirimi');
   await shot('52-yonetici-onay-penceresi', { script: clickText('.ant-alert button', 'Onayla'), wait: 1000 });
+}
+// Yöneticinin iptal onay penceresi; pencere yalnızca açılır, sipariş iptal edilmez.
+// Kullanılabilirlik deneyinden kalan 10,00 ₺'lik deney siparişleri atlanır.
+const toCancel = pendingOrders.items.find((o) => o.id !== single?.id && o.total_amount !== '10.00');
+if (toCancel) {
+  await go(`/orders/${toCancel.id}`, 3000);
+  await shot('55-yonetici-iptal-onayi', { script: clickText('button', 'İptal Et'), wait: 1000 });
 }
 const partial = pos.items.find((o) => o.status === 'partially_received');
 if (partial) { await go(`/purchase-orders/${partial.id}`, 3000); await shot('47-yonetici-satin-alma-detayi', { fullPage: true }); }
