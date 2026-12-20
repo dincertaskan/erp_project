@@ -36,11 +36,11 @@ The user interface is in Turkish; the screenshot captions below are in English.
 
 | Manager: Overview | Customer: Shop |
 |---|---|
-| ![Manager overview dashboard](docs/images/30-yonetici-dashboard.jpg) | ![Customer product catalog](docs/images/10-musteri-katalog.jpg) |
+| ![Manager overview dashboard](docs/images/readme-genel-bakis.jpg) | ![Customer product catalog](docs/images/10-musteri-katalog.jpg) |
 | **Warehouse: Critical stock** | **Manager: Shortage resolved, ready to approve** |
 | ![Critical stock list](docs/images/23-depo-kritik-stok.jpg) | ![Stock is enough notice with an Approve button](docs/images/53-yonetici-stok-yeterli-bildirimi.jpg) |
 | **Manager: Sales report** | **ERP Assistant** |
-| ![Sales report grouped by category](docs/images/40-yonetici-raporlar.jpg) | ![ERP assistant answer](docs/images/43-asistan.jpg) |
+| ![Sales report grouped by category](docs/images/readme-raporlar.jpg) | ![ERP assistant answer](docs/images/43-asistan.jpg) |
 | **Warehouse: Stock entry** | **Dark theme** |
 | ![Stock entry dialog](docs/images/21-depo-stok-giris-cikis.jpg) | ![Overview in the dark theme](docs/images/46-koyu-tema.jpg) |
 

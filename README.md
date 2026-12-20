@@ -29,11 +29,11 @@ Proje, YM 491 Araştırma Projesi kapsamında "Akıllı ERP" adıyla geliştiril
 
 | Yönetici: Genel Bakış | Müşteri: Mağaza |
 |---|---|
-| ![Yönetici genel bakış ekranı](docs/images/30-yonetici-dashboard.jpg) | ![Müşteri ürün kataloğu](docs/images/10-musteri-katalog.jpg) |
+| ![Yönetici genel bakış ekranı](docs/images/readme-genel-bakis.jpg) | ![Müşteri ürün kataloğu](docs/images/10-musteri-katalog.jpg) |
 | **Depo: Kritik Stok** | **Yönetici: Eksik stok çözüldü, onaya hazır** |
 | ![Kritik stok listesi](docs/images/23-depo-kritik-stok.jpg) | ![Stok yeterli bildirimi ve Onayla düğmesi](docs/images/53-yonetici-stok-yeterli-bildirimi.jpg) |
 | **Yönetici: Satış raporu** | **ERP Asistanı** |
-| ![Kategoriye göre satış raporu](docs/images/40-yonetici-raporlar.jpg) | ![ERP asistanı yanıtı](docs/images/43-asistan.jpg) |
+| ![Kategoriye göre satış raporu](docs/images/readme-raporlar.jpg) | ![ERP asistanı yanıtı](docs/images/43-asistan.jpg) |
 | **Depo: Stok girişi** | **Koyu tema** |
 | ![Stok giriş penceresi](docs/images/21-depo-stok-giris-cikis.jpg) | ![Koyu temada genel bakış](docs/images/46-koyu-tema.jpg) |
 
