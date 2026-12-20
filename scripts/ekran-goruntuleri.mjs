@@ -109,6 +109,13 @@ async function as(email) {
 const authGet = async (token, path) =>
   (await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } })).json();
 
+// Odaktaki alana gerçek klavye girdisi gibi yazar (React denetimli alanları için).
+async function typeInto(selector, text) {
+  await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (el) { el.focus(); el.select?.(); } return !!el; })()`);
+  await send('Input.insertText', { text });
+  await sleep(400);
+}
+
 const clickText = (selector, text) =>
   `(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); if (el) el.click(); return !!el; })()`;
 
@@ -119,6 +126,9 @@ await go('/login');
 await shot('01-giris');
 await go('/register');
 await shot('02-kayit');
+// Şifre kuralları yazarken işaretlenir: sağlanan kural yeşil tik, sağlanmayan gri.
+await typeInto('input#password, input[type="password"]', 'Demo12');
+await shot('03-kayit-sifre-kurallari', { wait: 600 });
 
 // --- Müşteri
 const customer = await as('musteri@example.com');
@@ -143,8 +153,17 @@ await evaluate(`localStorage.setItem('erp.cart.${customer.user.id}', ${JSON.stri
 await go('/shop/cart', 3000);
 await shot('12-musteri-sepet');
 await evaluate(`localStorage.removeItem('erp.cart.${customer.user.id}'); true`);
+// Sepete ekleme bildirimi ve sipariş verme
+await go('/shop', 3000);
+await shot('16-musteri-sepete-eklendi', { script: clickText('.ant-card button', 'Sepete Ekle'), wait: 700 });
+await go('/shop/cart', 3000);
+await evaluate(`(() => { const t = document.querySelector('textarea'); return !!t; })()`);
+if (await evaluate(`!(document.querySelector('textarea')?.value)`)) await typeInto('textarea', 'Atatürk Cad. No: 10, Kadıköy, İstanbul');
+await shot('17-musteri-siparis-alindi', { script: clickText('button', 'Siparişi Tamamla'), wait: 3500 });
 await go('/shop/orders', 2500);
 await shot('13-musteri-siparislerim');
+await shot('18-musteri-iptal-onayi', { script: clickText('.ant-table-tbody button', 'İptal Et'), wait: 1000 });
+await go('/shop/orders', 2500);
 const mine = await authGet(customer.access_token, '/me/orders?page_size=50');
 // Kargo kartı görünsün diye mümkünse kargolanmış sipariş
 const myOrder = mine.items.find((o) => o.status === 'shipped') ?? mine.items[0];
@@ -160,12 +179,16 @@ await as('depo@example.com');
 await go('/stock', 3000);
 await shot('20-depo-stok-islemleri');
 await shot('21-depo-stok-giris-cikis', { script: clickText('.ant-table-tbody button', 'Giriş'), wait: 1200 });
+await typeInto('.ant-modal input.ant-input-number-input', '5');
+await shot('51-depo-stok-girisi-kaydedildi', { script: clickText('.ant-modal button', 'Kaydet'), wait: 900 });
+await go('/stock', 3000);
 await go('/stock', 3000);
 await shot('24-depo-barkod-tara', { script: clickText('button', 'Barkod Tara'), wait: 2500 });
 await go('/stock/movements', 3000);
 await shot('22-depo-stok-hareketleri');
 await go('/stock/critical', 3000);
 await shot('23-depo-kritik-stok');
+await shot('54-depo-kritik-stok-tukenenler', { script: clickText('[role="tab"]', 'Tükenenler'), wait: 2500 });
 await go('/stock/counts', 3000);
 await shot('25-depo-stok-sayimi');
 const depoSession = await login('depo@example.com');
@@ -180,6 +203,10 @@ if (toReceive) {
   await go(`/purchase-orders/${toReceive.id}`, 3000);
   await shot('28-depo-satin-alma-teslim-al', { script: clickText('button', 'Teslim Al'), wait: 1200 });
 }
+await go('/stock', 3000);
+await go('/orders?status=preparing', 3000);
+await shot('49-depo-siparisler');
+await shot('50-depo-kargoya-ver', { script: clickText('.ant-table-tbody button', 'Kargoya Ver'), wait: 1200 });
 await go('/stock', 3000);
 await shot('29-depo-bildirimler', { script: `(() => { const b = document.querySelector('button[aria-label^="Bildirimler"]'); if (b) b.click(); return !!b; })()`, wait: 1500 });
 await go('/assistant', 3000);
@@ -202,11 +229,25 @@ await go('/orders', 3000);
 await shot('35-yonetici-siparisler');
 const pendingOrders = await (await fetch(`${API}/orders?status=pending&page_size=100`, { headers: { Authorization: `Bearer ${admin.access_token}` } })).json();
 const withShortage = [];
+const shortageDetails = [];
 for (const o of pendingOrders.items) {
   const d = await (await fetch(`${API}/orders/${o.id}`, { headers: { Authorization: `Bearer ${admin.access_token}` } })).json();
-  if (d.shortages?.length && !d.shortages.some((s) => s.name.startsWith('Deney ürünü'))) withShortage.push(d.id);
+  if (d.shortages?.length && !d.shortages.some((s) => s.name.startsWith('Deney ürünü'))) { withShortage.push(d.id); shortageDetails.push(d); }
 }
 if (withShortage[0]) { await go(`/orders/${withShortage[0]}`, 3000); await shot('36-yonetici-siparis-detayi-eksik-stok'); }
+// Tek eksik ürünü olan siparişte "Stok girişi yap" ile eksik kapatılır; "Stok yeterli" bildirimi çıkar.
+const single = shortageDetails.find((d) => d.shortages.length === 1);
+if (single) {
+  const s = single.shortages[0];
+  await go(`/orders/${single.id}`, 3000);
+  await evaluate(clickText('button', 'Stok girişi yap'));
+  await sleep(1500);
+  await typeInto('.ant-modal input.ant-input-number-input', String(s.requested - s.available));
+  await evaluate(clickText('.ant-modal button', 'Kaydet'));
+  await sleep(3000);
+  await shot('53-yonetici-stok-yeterli-bildirimi');
+  await shot('52-yonetici-onay-penceresi', { script: clickText('.ant-alert button', 'Onayla'), wait: 1000 });
+}
 const partial = pos.items.find((o) => o.status === 'partially_received');
 if (partial) { await go(`/purchase-orders/${partial.id}`, 3000); await shot('47-yonetici-satin-alma-detayi', { fullPage: true }); }
 await go('/suppliers', 3000);
