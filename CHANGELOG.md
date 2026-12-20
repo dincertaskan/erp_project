@@ -101,6 +101,10 @@ Her satırın sonunda ilgili PR numarası yer alır.
 - Asistan uçları yalnızca personele açık (#128)
 - Ürün görsel adresi yalnızca https (#129)
 
+### Kaldırılanlar
+
+- Render ve Vercel yayın tanımları (`render.yaml`, `frontend/vercel.json`) ve kurulum belgesindeki "Yayına alma" bölümü kaldırıldı
+
 ### Güvenlik
 
 - OWASP Top 10 incelemesi, erişim testleri ve güvenlik başlıkları (#42)
