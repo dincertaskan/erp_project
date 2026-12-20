@@ -177,7 +177,7 @@ Gereksinimler GAB 1.0'da (Ekim 2026) tanımlanmıştır: 25 işlevsel gereksinim
 | 3.3.3 Performans | Listeleme ekranları 2 sn, dashboard 3 sn altında; en az 20 eşzamanlı kullanıcı | Karşılandı: Locust yük testi, 100 kullanıcıda p95 100 ms, hata %0 (kaynak: `experiments/results/README.md`, Genel yük testi) |
 | 3.3.4 Desteklenebilirlik | Katmanlı yapı, Alembic, CI'da testler, Swagger | Karşılandı: `docs/mimari.md`; `.github/workflows/ci.yml` |
 | 3.3.5 Uygulama | React, TypeScript, Vite, Ant Design; FastAPI, SQLAlchemy, Alembic; PostgreSQL; Docker Compose | Karşılandı: README |
-| 3.3.6 Arayüz | REST/JSON; CSV okuma; Excel çıktısı; tahmin modülüne açılan sipariş verisi | Karşılandı; tahmin modülü için `forecasts` tablosu ve `POST /forecasts/run` (README, "Haftalık tahminler") |
+| 3.3.6 Arayüz | REST/JSON; CSV okuma; Excel çıktısı; tahmin modülüne açılan sipariş verisi | Karşılandı; tahmin modülü için `forecasts` tablosu ve `POST /forecasts/run` (`docs/kurulum-ve-isletim.md`, "Haftalık tahminler") |
 | 3.3.7 Ambalaj | Compose dosyası, `.env.example`, README, aktarım betiği, kullanıcı kılavuzu, demo videosu | Demo videosu dışında karşılandı; video senaryosu `docs/teslim/demo-videosu-senaryosu.md` |
 | 3.3.8 Yasal | Gerçek kişisel veri yok; veri seti ve kütüphane lisansları belgelenir | Karşılandı: README "Lisans", `docs/lisanslar.md` |
 | 3.3.1 Kullanılabilirlik | Türkçe arayüz, anlaşılır hata mesajları, masaüstü ve tablet | Ölçümü Deney 3'e bağlı (6.3) |
@@ -223,8 +223,8 @@ Diyagram: `docs/mimari.md`, "Veri modeli" (ER diyagramı).
 
 - **Kötümser kilit varsayılan strateji:** Deney 1'de fazla satış yapmayan iki stratejiden satılabilecek stoğun tamamını satan ve daha yüksek başarılı onay hızı verendir (6.1).
 - **Kimlik doğrulama başlıkla, çerezsiz:** CSRF koruması gerektirmez; bedeli token'ın `localStorage`'da tutulmasıdır (8.2).
-- **Göçler üretimde ayrı adımda:** tek seferlik `migrate` servisi; birden fazla arka uç kopyası göçleri aynı anda uygulamaz (README, "Üretim kurulumu").
-- **Zamanlanmış işler komutla:** tahmin, yeniden sipariş noktası, birliktelik kuralları ve geciken satın alma bildirimleri uygulama içi zamanlayıcı yerine komutla (cron) çalışır; birden fazla worker'da işin tekrarlanmaması için (README).
+- **Göçler üretimde ayrı adımda:** tek seferlik `migrate` servisi; birden fazla arka uç kopyası göçleri aynı anda uygulamaz (`docs/kurulum-ve-isletim.md`, "Üretim kurulumu").
+- **Zamanlanmış işler komutla:** tahmin, yeniden sipariş noktası, birliktelik kuralları ve geciken satın alma bildirimleri uygulama içi zamanlayıcı yerine komutla (cron) çalışır; birden fazla worker'da işin tekrarlanmaması için (`docs/kurulum-ve-isletim.md`).
 
 Ekip kontrol etmeli:
 - Rapora girecek diyagramların görüntüleri ve numaralandırılması (Şekil 1, 2, ...).
@@ -434,10 +434,10 @@ Test sayıları ve kapsam değerleri 15.12.2026'da `dev` dalının `ed6a8b2` com
 | Arka uç satır kapsamı | %93 (`.github/workflows/ci.yml`, `--cov-fail-under=93`) | %98,9 (`pytest --cov=app`, `dev` `ed6a8b2`, 15.12.2026) |
 | Önyüz kapsamı | satır %70, ifade %70, dal %63, fonksiyon %57 (`frontend/vite.config.ts`) | satır %89,0, ifade %87,5, dal %83,4, fonksiyon %84,1 (`npx vitest run --coverage`, `dev` `ed6a8b2`, 15.12.2026) |
 
-- `backend/tests/test_scenarios.py` bir kullanıcının işini baştan sona HTTP çağrılarıyla yürüten API düzeyinde senaryo testleridir (README).
+- `backend/tests/test_scenarios.py` bir kullanıcının işini baştan sona HTTP çağrılarıyla yürüten API düzeyinde senaryo testleridir (`docs/kurulum-ve-isletim.md`).
 - Uçtan uca testler sipariş akışını üç rolle sınar: müşteri kayıt olup sipariş verir; yönetici stoktan fazla adetli siparişi onaylayamaz, depo stok girişi yapar, yönetici onaylar; depo siparişi takip numarasıyla kargoya verir, müşteri numarayı ve tahmini teslimi görür (kaynak: `e2e/README.md`).
 - Gerçek veritabanıyla eşzamanlılık testleri ve kilit bırakma testleri vardır (`backend/tests/test_concurrency_errors.py`, `test_lock_release.py`).
-- CI ayrıca göçlerin modellerle uyumunu (`alembic check`) ve bağımlılıklardaki bilinen açıkları (`pip-audit`, `npm audit`) denetler (README).
+- CI ayrıca göçlerin modellerle uyumunu (`alembic check`) ve bağımlılıklardaki bilinen açıkları (`pip-audit`, `npm audit`) denetler (`docs/kurulum-ve-isletim.md`).
 
 ### 7.2 Güvenlik kontrolü (OWASP Top 10 – 2021)
 
