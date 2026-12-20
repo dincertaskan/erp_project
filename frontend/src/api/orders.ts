@@ -76,6 +76,8 @@ export const CARRIERS = [
 /** Arka uçtaki doğrulamayla aynı: 5-40 karakter; harf, rakam ve tire. */
 export const TRACKING_NUMBER_PATTERN = /^[A-Za-z0-9-]{5,40}$/;
 export const TRACKING_NUMBER_MESSAGE = 'Takip numarası 5-40 karakter olmalı; yalnızca harf, rakam ve tire içerebilir.';
+/** Kargoya Ver penceresinde takip numarası alanının altındaki biçim ipucu */
+export const TRACKING_NUMBER_HINT = '5 ile 40 karakter arası, harf, rakam ve tire. Örnek: YK-123456789';
 export const CARRIER_MAX_LENGTH = 40;
 
 export interface OrderDetail extends OrderListItem {

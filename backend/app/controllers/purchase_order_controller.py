@@ -27,13 +27,17 @@ def list_purchase_orders(
     page: PageParams = Depends(),
     status: list[PurchaseOrderStatus] = Query(default=[]),
     supplier_id: int | None = None,
+    product_id: int | None = None,
     search: str | None = Query(None, max_length=40),
     late: bool = False,
     _: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
-    """Satın alma siparişleri, en yeni önce. late=true: teslim beklenen ve beklenen tarihi geçmiş olanlar."""
-    return PurchaseOrderService(db).list(page, statuses=status, supplier_id=supplier_id, search=search, late=late)
+    """Satın alma siparişleri, en yeni önce. late=true: teslim beklenen ve beklenen tarihi geçmiş olanlar.
+    product_id: yalnızca o ürünün satırı bulunan siparişler."""
+    return PurchaseOrderService(db).list(
+        page, statuses=status, supplier_id=supplier_id, search=search, late=late, product_id=product_id
+    )
 
 
 @router.post("", response_model=PurchaseOrderDetail, status_code=201)
