@@ -2,6 +2,8 @@ import { Alert, InputNumber, Modal, Table, Typography } from 'antd';
 import { useState } from 'react';
 import type { PurchaseOrderDetail, PurchaseOrderLine } from '@/api/purchasing';
 import { formatNumber } from '@/utils/format';
+import { TermTitle } from '@/components/TermHint';
+import { termHints } from '@/utils/labels';
 
 export interface ReceiptLine {
   line_id: number;
@@ -52,7 +54,7 @@ export function ReceiveModal({ order, confirmLoading, onClose, onReceive }: Rece
         pagination={false}
         dataSource={open}
         columns={[
-          { title: 'SKU', dataIndex: ['product', 'sku'], width: 120 },
+          { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: ['product', 'sku'], width: 120 },
           { title: 'Ürün', dataIndex: ['product', 'name'] },
           {
             title: 'Kalan',

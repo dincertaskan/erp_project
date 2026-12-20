@@ -103,6 +103,19 @@ export function OrderStatusTag({ status }: { status: OrderStatus }) {
   );
 }
 
+/** Onay bekleyen siparişin stok durumu: bütün kalemlerin stoğu yetiyor mu. */
+export function OrderStockTag({ sufficient }: { sufficient: boolean }) {
+  return sufficient ? (
+    <ToneTag tone={tones.green} icon={<CheckCircleOutlined />}>
+      Yeterli
+    </ToneTag>
+  ) : (
+    <ToneTag tone={tones.red} icon={<WarningOutlined />}>
+      Eksik
+    </ToneTag>
+  );
+}
+
 const stockStatusStyle: Record<StockStatus, { tone: Tone; icon?: ReactNode }> = {
   sufficient: { tone: tones.green },
   critical: { tone: tones.red, icon: <WarningOutlined /> },

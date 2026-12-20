@@ -21,6 +21,8 @@ import { StockMovementModal, type MovementProduct } from '@/components/StockMove
 import { formatNumber } from '@/utils/format';
 import { tablePaginationOf } from '@/utils/table';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { TermTitle } from '@/components/TermHint';
+import { termHints } from '@/utils/labels';
 
 /** E-18 Kritik Stok: stoğu 0 ile minimum arasındaki (0 < stok < minimum) ürünler, en kritik olan önce. Tükenenler burada yer almaz. */
 export function CriticalStockPage() {
@@ -80,7 +82,7 @@ export function CriticalStockPage() {
         </Space>
       ),
     },
-    { title: 'SKU', className: 'cell-nowrap', dataIndex: 'sku' },
+    { title: <TermTitle title="SKU" hint={termHints.sku} />, className: 'cell-nowrap', dataIndex: 'sku' },
     {
       title: 'Kategori',
       dataIndex: 'category',
@@ -98,13 +100,13 @@ export function CriticalStockPage() {
     },
     {
       // Eksik miktar bu eşiğe göre hesaplanır: dinamik eşik açıksa satış geçmişinden, değilse min. stok.
-      title: 'Kritik Eşik',
+      title: <TermTitle title="Kritik Eşik" hint={termHints.criticalThreshold} />,
       dataIndex: 'critical_threshold',
       align: 'right',
       render: (_, row) => formatNumber(row.critical_threshold),
     },
     {
-      title: 'Eksik Miktar',
+      title: <TermTitle title="Eksik Miktar" hint={termHints.shortage} />,
       dataIndex: 'shortage',
       align: 'right',
       render: (_, row) => formatNumber(row.shortage),

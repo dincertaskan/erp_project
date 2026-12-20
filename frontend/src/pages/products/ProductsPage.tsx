@@ -14,7 +14,7 @@ import { ProductThumb } from '@/components/ProductThumb';
 import { ActiveTag, StockStatusTag } from '@/components/StatusTag';
 import { tablePaginationOf } from '@/utils/table';
 import { formatCurrency, formatNumber } from '@/utils/format';
-import { stockStatusLabels } from '@/utils/labels';
+import { stockStatusLabels, termHints } from '@/utils/labels';
 import { ProductFormModal } from './ProductFormModal';
 import { DEACTIVATE_PRODUCT_DESCRIPTION, DEACTIVATE_PRODUCT_TITLE } from './productTexts';
 import { RowActionButton, RowActions } from '@/components/RowActions';
@@ -22,6 +22,7 @@ import { statusActionItem } from '@/components/statusActionItem';
 import { useApiMutation } from '@/hooks/useApiMutation';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { isPhoneViewport } from '@/utils/viewport';
+import { TermTitle } from '@/components/TermHint';
 
 interface ProductFilters {
   keyword?: string;
@@ -66,7 +67,8 @@ export function ProductsPage() {
       title: 'Arama',
       dataIndex: 'keyword',
       hideInTable: true,
-      fieldProps: { placeholder: 'Ürün adı veya SKU' },
+      colSize: 1.5,
+      fieldProps: { placeholder: 'Ürün adı veya ürün kodu (SKU) ile arayın' },
     },
     {
       title: 'Kategori',
@@ -179,7 +181,7 @@ export function ProductsPage() {
       ),
     },
     {
-      title: 'Min. Stok',
+      title: <TermTitle title="Min. Stok" hint={termHints.minStock} />,
       dataIndex: 'min_stock',
       search: false,
       align: 'right',

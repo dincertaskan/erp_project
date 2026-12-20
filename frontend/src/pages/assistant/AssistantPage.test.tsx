@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { sendAssistantQuery, type AssistantQueryResponse } from '@/api/assistant';
+import { fetchAssistantSampleQueries, sendAssistantQuery, type AssistantQueryResponse } from '@/api/assistant';
 import type { CurrentUser } from '@/api/types';
 import type { UserRole } from '@/utils/labels';
 import { AssistantPage } from './AssistantPage';
@@ -13,6 +13,7 @@ vi.mock('@/auth/useAuth', () => ({
 
 vi.mock('@/api/assistant', () => ({
   sendAssistantQuery: vi.fn(),
+  fetchAssistantSampleQueries: vi.fn(),
   confirmAssistantQuery: vi.fn(),
   validateAssistantSuite: vi.fn(),
 }));
@@ -31,7 +32,41 @@ function userWithRole(role: UserRole): CurrentUser {
 }
 
 describe('AssistantPage', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(fetchAssistantSampleQueries).mockResolvedValue([]);
+  });
+
+  it('shows only the sample questions the server allows for the role', async () => {
+    authState.user = userWithRole('warehouse');
+    vi.mocked(fetchAssistantSampleQueries).mockResolvedValue([
+      'Genel stok özeti nedir?',
+      'Kritik stoktaki ürünleri listele',
+    ]);
+    vi.mocked(sendAssistantQuery).mockResolvedValue({
+      status: 'ok',
+      requires_confirmation: false,
+      tool: 'critical_stock',
+      message: 'Kritik stokta toplam 3 kayıt bulundu.',
+      data: { total: 3 },
+    });
+    render(<AssistantPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kritik stoktaki ürünleri listele' }));
+
+    expect(screen.getByRole('button', { name: 'Genel stok özeti nedir?' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /satış raporu/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(sendAssistantQuery).toHaveBeenCalledWith('Kritik stoktaki ürünleri listele'));
+  });
+
+  it('still lets the user type a question when sample questions cannot be loaded', async () => {
+    authState.user = userWithRole('warehouse');
+    vi.mocked(fetchAssistantSampleQueries).mockRejectedValue(new Error('ağ hatası'));
+    render(<AssistantPage />);
+
+    await waitFor(() => expect(fetchAssistantSampleQueries).toHaveBeenCalled());
+    expect(screen.getByRole('textbox', { name: 'Asistana sorunuz' })).toBeEnabled();
+  });
 
   it('shows the validation suite button to admins', () => {
     authState.user = userWithRole('admin');
@@ -50,7 +85,7 @@ describe('AssistantPage', () => {
     authState.user = userWithRole('admin');
     vi.mocked(sendAssistantQuery).mockResolvedValue(response);
     render(<AssistantPage />);
-    fireEvent.change(screen.getByPlaceholderText(/Gelecek ay/), { target: { value: 'soru' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Asistana sorunuz' }), { target: { value: 'soru' } });
     fireEvent.click(screen.getByRole('button', { name: /Sor/ }));
     await screen.findByText(response.message);
   }

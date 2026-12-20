@@ -84,7 +84,7 @@ describe('PBI-57 Barcode scanning on StockPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^bul$/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Stok İşlemi')).toBeInTheDocument();
+      expect(screen.getByText('Stok Girişi')).toBeInTheDocument();
       expect(screen.getByText(/ferragnes badem/i)).toBeInTheDocument();
     });
   });
@@ -102,7 +102,7 @@ describe('PBI-57 Barcode scanning on StockPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /kapat/i }));
 
-    const searchInput = screen.getByPlaceholderText(/ürün adı veya sku ile arayın/i);
+    const searchInput = screen.getByPlaceholderText(/ürün adı veya ürün kodu \(sku\) ile arayın/i);
     fireEvent.change(searchInput, { target: { value: 'MANUEL-SKU' } });
     fireEvent.keyDown(searchInput, { key: 'Enter', code: 'Enter' });
 

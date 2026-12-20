@@ -31,3 +31,28 @@ export const toShipment = (values: { tracking_number: string; carrier?: string |
   tracking_number: values.tracking_number.trim(),
   carrier: values.carrier?.trim() || null,
 });
+
+const LAST_CARRIER_KEY = 'erp.lastCarrier';
+
+/**
+ * Bu tarayıcıda en son kargoya verirken kullanılan kargo firması. Yeni kargo penceresi bu firmayla açılır;
+ * kayıt yoksa ya da tarayıcı depolaması kullanılamıyorsa alan boş gelir.
+ */
+export const lastCarrier = {
+  get(): string | undefined {
+    try {
+      return localStorage.getItem(LAST_CARRIER_KEY) || undefined;
+    } catch {
+      return undefined;
+    }
+  },
+  remember(carrier: string | null | undefined) {
+    const value = carrier?.trim();
+    if (!value) return;
+    try {
+      localStorage.setItem(LAST_CARRIER_KEY, value);
+    } catch {
+      // Depolama kapalıysa varsayılan seçilmez; işlem etkilenmez.
+    }
+  },
+};

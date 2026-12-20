@@ -56,10 +56,12 @@ export function ShopLayout() {
           ))}
         </nav>
         <div className="shop-header-actions">
-          <Link to="/shop/cart" aria-label="Sepet" className="icon-link">
-            <Badge count={cartCount} size="small">
-              <ShoppingCartOutlined style={{ fontSize: 20 }} />
+          {/* Dar ekranda yazı gizlenir, erişilebilir ad her zaman "Sepetim" kalır */}
+          <Link to="/shop/cart" aria-label="Sepetim" className="icon-link cart-link">
+            <Badge count={cartCount} offset={[0, -2]}>
+              <ShoppingCartOutlined style={{ fontSize: 22 }} />
             </Badge>
+            <span className="cart-link__label hide-below-sm">Sepetim</span>
           </Link>
           <UserMenu />
         </div>
