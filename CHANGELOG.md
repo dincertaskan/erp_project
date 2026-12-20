@@ -115,6 +115,7 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Belgeler
 
+- README Türkçe ve İngilizce olarak yeniden düzenlendi: logo, ekran görüntüleri, rollere göre özellikler ve hızlı başlangıç; ayrıntılı kurulum ve işletim bölümleri `docs/kurulum-ve-isletim.md` dosyasına taşındı (#193)
 - Kullanıcı kılavuzu: role göre menü grupları, "Stok girişi yap" akışı, iki yerden sipariş iptali, kritik eşik ve Tükenenler sözlüğü, satın alma teslim alma önceliği; ekran görüntüleri yenilendi ve 10 yeni ekran eklendi (#191)
 - Kullanıcı kılavuzu ekran görüntüleri güncel Amberp temasıyla yeniden çekildi
 - API özeti, kullanıcı kılavuzu ve lisans listesi (#41, #45)
