@@ -155,10 +155,9 @@ export const assistantStatusLabels: Record<string, string> = {
  * stok 0 ise Stokta Yok, 0 < stok < kritik eşik ise Kritik, stok kritik eşiğe eşit ya da büyükse Yeterli.
  */
 export const termHints = {
+  reportCategoryFilter: 'Yalnızca seçilen kategorinin satışlarını gösterir',
   sku: 'SKU: ürün kodu. Her ürünün kendine ait, tekrar etmeyen kodudur.',
-  minStock:
-    'Min. Stok: ürün kartında girilen en az stok miktarı. Normalde kritik eşik budur: stoğu bu miktarın altına inen ürün kritik stokta sayılır, stoğu 0 olan ürün Stokta Yok sayılır.',
   criticalThreshold:
-    'Kritik eşik: bu miktarın altına inen ürün kritik stokta sayılır, stoğu 0 olan ürün Stokta Yok sayılır. Normalde ürünün Min. Stok değeridir; satış geçmişine göre hesaplanan eşik açıksa o değer kullanılır.',
+    'Kritik eşik: stoğu bu miktarın altına inen ürün kritik stokta sayılır; stoğu 0 olan ürün tükenmiş sayılır. Ürün kartında girilir. Satış geçmişine göre hesaplanan eşik açıksa o eşik kullanılır.',
   shortage: 'Eksik miktar: ürünün kritik eşiğe ulaşması için gereken adet (kritik eşik − mevcut stok).',
 } as const;

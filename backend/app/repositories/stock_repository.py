@@ -86,6 +86,23 @@ class StockRepository:
         ).all()
         return list(products), total
 
+    def out_of_stock_products(
+        self, *, category_ids: Sequence[int], offset: int, limit: int
+    ) -> tuple[list[Product], int]:
+        """Stoğu tükenmiş aktif ürünler; kritik eşiği 0 olanlar da dahil. Kritik stok sayısına girmezler."""
+        query = select(Product).where(Product.is_active.is_(True), out_of_stock())
+        if category_ids:
+            query = query.where(Product.category_id.in_(category_ids))
+        total = self.db.scalar(select(func.count()).select_from(query.subquery()))
+        # Eşiği yüksek olan (en çok ihtiyaç duyulan) önce.
+        products = self.db.scalars(
+            query.options(joinedload(Product.category), joinedload(Product.supplier))
+            .order_by(critical_threshold().desc(), Product.name, Product.id)
+            .offset(offset)
+            .limit(limit)
+        ).all()
+        return list(products), total
+
     def critical_count(self) -> int:
         return self.db.scalar(select(func.count()).where(Product.is_active.is_(True), critical()))
 

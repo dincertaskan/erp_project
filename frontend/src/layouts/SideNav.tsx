@@ -2,6 +2,7 @@ import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { Badge } from 'antd';
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatNumber } from '@/utils/format';
 import type { NavGroup } from './navigation';
 
 interface SideNavProps {
@@ -52,7 +53,14 @@ export function SideNav({ groups, selectedKey, criticalCount = 0, onNavigate }: 
                         </span>
                         <span className="nav-item__label">{item.name}</span>
                         {showBadge ? (
-                          <Badge count={criticalCount} size="small" title="Kritik stoktaki ürün sayısı" />
+                          // Gerçek sayı gösterilir (99+ değil); binlik ayıracı ekranın geri kalanıyla aynı.
+                          <Badge
+                            className="nav-item__badge"
+                            count={formatNumber(criticalCount)}
+                            overflowCount={Number.MAX_SAFE_INTEGER}
+                            size="small"
+                            title={`Kritik stoktaki ürün sayısı: ${formatNumber(criticalCount)}`}
+                          />
                         ) : null}
                         {active ? <RightOutlined className="nav-item__arrow" aria-hidden="true" /> : null}
                       </Link>

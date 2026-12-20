@@ -309,11 +309,11 @@ describe('ProductFormModal', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
     renderModal(mouse);
 
-    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000001' } });
+    fireEvent.change(await screen.findByLabelText('Kritik eşik'), { target: { value: '1000001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     const fieldError = await screen.findByText('En fazla 1.000.000 olabilir.');
-    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Minimum Stok');
+    expect(fieldError.closest('.ant-form-item')).toHaveTextContent('Kritik eşik');
     expect(put).not.toHaveBeenCalled();
   });
 
@@ -323,7 +323,7 @@ describe('ProductFormModal', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({ data: mouse });
     const onSaved = renderModal(mouse);
 
-    fireEvent.change(await screen.findByLabelText('Minimum Stok'), { target: { value: '1000000' } });
+    fireEvent.change(await screen.findByLabelText('Kritik eşik'), { target: { value: '1000000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());

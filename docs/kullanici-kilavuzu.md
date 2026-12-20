@@ -17,7 +17,7 @@ Demo hesapları için `README.md` dosyasındaki "Demo hesaplar" tablosuna bakın
 
 ### Ekran düzeni
 
-- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "GENEL", "KATALOG", "STOK", "SATIN ALMA", "SATIŞ" ve "YÖNETİM" başlıklı kartlara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
+- **Yönetim paneli (Yönetici ve Depo Personeli):** üstte logo ve sağ üstte kullanıcı düğmesi, solda gruplu menü vardır. Menü "Genel", "Katalog", "Stok", "Satın Alma", "Satış" ve "Yönetim" başlıklı gruplara ayrılır; her rol yalnızca yetkili olduğu sayfaları görür, boş kalan grup gösterilmez. Grup adları role göre değişebilir: siparişler Yöneticide "Satış", Depo Personelinde "Sevkiyat" grubundadır. Grup başlığına tıklayınca grup kapanır, yeniden tıklayınca açılır. Açık olan sayfa menüde vurgulanır.
 - **Bildirim zili (Yönetici ve Depo Personeli):** kullanıcı düğmesinin solundadır; ayrıntılar için "Bildirimler" bölümüne bakın.
 - **Dar ekranda (telefon, tablet):** sol menü gizlenir. Sol üstteki "Menüyü aç" düğmesi (üç çizgi simgesi) aynı menüyü soldan açılan bir panelde gösterir; bir sayfa seçilince panel kapanır.
 - **Mağaza (Müşteri):** sol menü yoktur. Üst çubukta "Ürünler" ve "Siparişlerim" bağlantıları, sepet simgesi ve kullanıcı düğmesi bulunur.
@@ -80,17 +80,21 @@ Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir 
 
 1. Giriş ekranında "Kayıt Ol" bağlantısına tıklayın.
 2. "Ad Soyad", "E-posta", isteğe bağlı "Telefon (isteğe bağlı)", "Şifre" ve "Şifre Tekrarı" alanlarını doldurun. Mağaza sizin için daha önce müşteri kaydı açtıysa size iletilen kodu "Davet kodu (isteğe bağlı)" alanına girin; hesabınız bu kayda bağlanır ve önceki siparişlerinizi "Siparişlerim"de görürsünüz.
-3. "Demo sistem olduğunu biliyorum, gerçek kişisel veri girmeyeceğim." kutusunu işaretleyip "Hesap Oluştur" butonuna basın.
-4. "Hesabınız oluşturuldu" mesajıyla giriş ekranına dönülür; yeni hesapla giriş yapın.
+3. "Şifre" alanının altında şifre kuralları listelenir. Yazmaya başlamadan önce her kuralın yanında gri bir nokta vardır; yazdıkça sağlanan kural yeşil tikle işaretlenir, sağlanmayan kural gri kalır. Formu göndermeye çalıştığınızda sağlanmayan kurallar kırmızı çarpıyla gösterilir.
+4. "Demo sistem olduğunu biliyorum, gerçek kişisel veri girmeyeceğim." kutusunu işaretleyip "Hesap Oluştur" butonuna basın. Kutu işaretli değilse hemen altında kırmızı bir uyarı çıkar.
+5. "Hesabınız oluşturuldu" mesajıyla giriş ekranına dönülür; yeni hesapla giriş yapın.
 
 Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza ait bir müşteri kaydı varsa davet kodu girmeden kayıt olamazsınız; kodunuz yoksa ya da "Davet kodu geçersiz ya da süresi dolmuş." uyarısı alırsanız mağazadan yeni kod isteyin.
 
 ![Kayıt ekranı](images/02-kayit.jpg)
 
+![Kayıt formunda şifre kuralları yazarken işaretleniyor](images/03-kayit-sifre-kurallari.jpg)
+
 ### Ürün bulma
 
 - Katalogda "Ürün ara" kutusuyla arama yapılır.
-- "Filtrele" bölümünde "Kategoriler", "Fiyat Aralığı" ve "Yalnızca stokta olanlar" seçenekleri vardır; "Filtreleri Temizle" tüm filtreleri kaldırır.
+- "Filtrele" bölümünde "Kategoriler", "Fiyat Aralığı" ve "Yalnızca stokta olanlar" seçenekleri vardır; "Filtreleri Temizle" tüm filtreleri kaldırır. Kategori listesinde önce en çok ürünü olan 8 kategori görünür; "Tüm kategoriler (N)" bağlantısı hepsini açar. Listenin üstündeki "Kategori ara" kutusuyla kategori adı aranabilir; seçili kategori her zaman görünür kalır.
+- Olist veri setinden gelen ürünlerin adları kodludur; mağazada "Ayakkabı · 002159" gibi bir ad "Ayakkabı (ürün 002159)" olarak gösterilir.
 - "Sıralama" listesi: "Önerilen", "En yeni", "Fiyat (artan)", "Fiyat (azalan)", "Ada göre".
 - Ürün kartında stok durumu "Stokta", "Son 3 ürün" gibi az kalan adet ya da "Stokta Yok" olarak yazılır. Stokta olmayan ürün sepete eklenemez; ürün detayında buton "Stokta Yok" olur. Sepetteki adet mevcut stoğa ulaştıysa kart butonu "Stok Sınırında" olarak görünür.
 
@@ -123,26 +127,34 @@ Sepet tarayıcıda tutulur. Bu arada fiyat, satış durumu ya da stok değiştiy
 
 ![Sepet ve sipariş özeti](images/12-musteri-sepet.jpg)
 
+![Sepete eklendi bildirimi](images/16-musteri-sepete-eklendi.jpg)
+
+![Siparişiniz alındı ekranı](images/17-musteri-siparis-alindi.jpg)
+
 ### Siparişleri izleme ve iptal
 
 1. "Siparişlerim" sayfasında siparişler "Tümü", "Devam Eden", "Tamamlanan" ve "İptal" sekmelerinde listelenir; "Sipariş kodu" ile arama yapılabilir.
 2. "Detay" ile siparişin ürünleri, teslimat adresi ve durumu görülür. Kargolanan siparişte "Kargo" kartında kargo firması, "Takip Numarası" ve "Tahmini Teslim" aralığı (kargo tarihinden sonraki 1–3 iş günü; hafta sonu sayılmaz) görünür. Numara henüz girilmediyse "Takip numarası girilmemiş" yazar.
-3. Yalnızca "Onay Bekliyor" durumundaki sipariş iptal edilebilir: detay sayfasında "İptal Et" butonuna basıp onaylayın. Onaylanmış sipariş müşteri tarafından iptal edilemez.
+3. Yalnızca "Onay Bekliyor" durumundaki sipariş iptal edilebilir. "İptal Et" butonu hem "Siparişlerim" listesindeki satırda hem sipariş detay sayfasında bulunur; butona basınca açılan pencerede "İptal Et" ile onaylayın ("Vazgeç" pencereyi kapatır). Onaylanmış sipariş müşteri tarafından iptal edilemez.
 
 ![Siparişlerim](images/13-musteri-siparislerim.jpg)
+
+![Sipariş iptal onay penceresi](images/18-musteri-iptal-onayi.jpg)
 
 ![Müşterinin sipariş detayı](images/14-musteri-siparis-detayi.jpg)
 
 ## Depo Personeli
 
-Sol menü grupları: "GENEL" ("ERP Asistanı"), "KATALOG" ("Ürünler"), "STOK" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı"), "SATIN ALMA" ("Satın Alma Siparişleri", "Tedarikçiler") ve "SATIŞ" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
+Sol menü grupları: "Genel" ("ERP Asistanı"), "Katalog" ("Ürünler"), "Stok" ("Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Sayımı"), "Satın Alma" ("Satın Alma Siparişleri", "Tedarikçiler") ve "Sevkiyat" ("Siparişler"). Girişten sonra "Stok İşlemleri" sayfası açılır. Kritik stoktaki ürün sayısı menüde "Kritik Stok" yanında rozetle gösterilir.
 
 ### Stok girişi ve çıkışı
 
-1. "STOK" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
+Tedarikçiden gelen mal "Satın Alma Siparişleri" sayfasından teslim alınır (bkz. "Satın alma siparişini teslim alma"). Doğrudan stok girişi sayım farkı, iade ya da kayıt dışı gelen ürün gibi istisnai durumlar içindir.
+
+1. "Stok" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
 2. Ürünü "Ürün adı veya ürün kodu (SKU) ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
 3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok İşlemi" penceresi açılır.
-4. "İşlem Türü" ve "Miktar" alanlarını doldurun. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
+4. "İşlem Türü"nü seçin ve gelen ya da çıkan adedi yazın; alanın adı girişte "Gelen adet", çıkışta "Çıkan adet" olur. Buraya yeni toplamı değil, değişen adedi yazın. Pencerede kayıttan sonraki stok her zaman önizlenir (ör. "Kayıttan sonra stok: 413 adetten 414 adede çıkacak"). Ürünün bekleyen bir satın alma siparişi varsa pencerede bilgi kutusu ve siparişe giden bağlantı görünür; tedarikçiden gelen malı o siparişten teslim almanız önerilir, doğrudan giriş yine yapılabilir. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
 5. "Kaydet" ile işlemi tamamlayın. İşlem sonucunda ürün kritik stoka düşecekse pencerede "İşlem sonrası ürün kritik stoka düşecek.", stok 0'a inecekse "İşlem sonrası ürün tükenecek." uyarısı görünür.
 
 Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..." hatası gösterilir. Aynı işlem ürün detayındaki "Stok Girişi/Çıkışı" butonuyla da yapılabilir. Satırın sonundaki "⋯" menüsündeki "Hareket geçmişi" ürünün hareket geçmişini açar.
@@ -151,19 +163,21 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 ![Stok işlemi penceresi](images/21-depo-stok-giris-cikis.jpg)
 
+![Stok girişi kaydedildikten sonra çıkan bildirim](images/51-depo-stok-girisi-kaydedildi.jpg)
+
 ### Barkodla ürün bulma
 
 "Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Arama kutusu ürün adında ya da SKU'da eşleşen ürünleri bulur; barkodla bulmak için barkod etiketlerinde SKU kodu bulunmalıdır.
 
 - **USB ya da el tipi barkod okuyucu:** sayfa açıldığında imleç arama kutusundadır. Etiketi okutun; okuyucu kodu yazıp Enter'a basar. Tek bir ürün eşleşirse "Stok İşlemi" penceresi giriş seçili olarak doğrudan açılır. Birden fazla ürün eşleşirse liste süzülür, ürünü satırdan seçin.
 - **Kamera (telefon, tablet, dizüstü):** arama kutusunun yanındaki "Barkod Tara" butonuna basın. "Kamerayla Barkod / SKU Tara" penceresinde tarayıcı kamera izni ister; izin verin ve barkodu kameraya gösterin (arka kamera tercih edilir). Kod okununca pencere kapanır, kod arama kutusuna yazılır ve tek ürün eşleşirse işlem penceresi açılır. Code 128, Code 39, EAN-13, EAN-8, UPC ve QR kodlar tanınır.
-- **Elle giriş:** aynı penceredeki "Barkod / SKU Kodu (manuel veya okuyucu ile)" alanına kodu yazıp "Bul" butonuna ya da Enter'a basın.
+- **Elle giriş:** aynı penceredeki "Barkod / SKU Kodu (manuel veya okuyucu ile)" alanına kodu yazıp "Ara" butonuna ya da Enter'a basın.
 
-Tarayıcı kamerayı desteklemiyorsa, kamera izni verilmediyse ya da tarayıcı otomatik barkod algılamayı desteklemiyorsa pencerede sarı bir uyarı görünür; bu durumda kodu elle girin ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
+Tarayıcı kamerayı ya da kamerayla barkod okumayı desteklemiyorsa, kamera izni verilmediyse ya da kamera açılamazsa pencerede kamera alanı gösterilmez; doğrudan "Barkodu elle yazın" kutusu ve kısa bir açıklama açılır. Kodu bu kutuya yazın ya da arama kutusunu kullanın. Pencere kapanınca kamera da kapanır.
 
-![Barkod tarama penceresi: tarayıcı otomatik barkod algılamayı desteklemediği için sarı uyarı ve elle giriş alanı görünüyor](images/24-depo-barkod-tara.jpg)
+![Barkod tarama penceresi: tarayıcı kamerayla barkod okumayı desteklemediği için kamera alanı yerine "Barkodu elle yazın" kutusu açılmış](images/24-depo-barkod-tara.jpg)
 
-Ekran görüntüsü, tarayıcının otomatik barkod algılamayı desteklemediği durumu gösterir: üstte sarı uyarı vardır, kod alttaki alana elle ya da okuyucuyla girilir.
+Ekran görüntüsü, tarayıcının kamerayla barkod okumayı desteklemediği durumu gösterir: kamera alanı yoktur, kod "Barkodu elle yazın" kutusuna elle ya da okuyucuyla girilir.
 
 ### Stok hareketlerini inceleme
 
@@ -173,30 +187,40 @@ Ekran görüntüsü, tarayıcının otomatik barkod algılamayı desteklemediği
 
 ### Kritik stok
 
+> **Kısa sözlük**
+>
+> - **Kritik eşik:** ürün kartında girilen en az stok miktarı. Stoğu bu miktarın altına inen ürün kritik stokta sayılır.
+> - **Kritik:** stoğu 0'dan büyük ama kritik eşiğin altında olan ürün.
+> - **Tükenenler:** stoğu 0 olan aktif ürünler. Bunlar kritik sayısına girmez, "Kritik Stok" sayfasının "Tükenenler" sekmesinde ayrıca listelenir.
+> - **Eksik miktar:** ürünün kritik eşiğe ulaşması için gereken adet (kritik eşik − mevcut stok).
+
 Sistem stok durumunu her ekranda aynı kuralla belirler:
 
 | Durum | Kural |
 |---|---|
 | Stokta Yok | Stok 0 |
-| Kritik | Stok 0'dan büyük ama minimum stok seviyesinin altında (0 < stok < minimum) |
-| Yeterli | Stok, minimum stok seviyesine eşit ya da üstünde |
+| Kritik | Stok 0'dan büyük ama kritik eşiğin altında (0 < stok < kritik eşik) |
+| Yeterli | Stok, kritik eşiğe eşit ya da üstünde |
 
-Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış geçmişinden hesaplanan kritik eşik kullanılır; eşiği hesaplanmamış ürünlerde minimum stok geçerlidir. Bu durumda ürün detayında "Minimum Stok" kartının altında "Satış geçmişine göre kritik eşik" görünür; "Kritik Stok" sayfasındaki "Kritik Eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Min. Stok", "Kritik Eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
+Kritik eşik ürün kartında girilir. Dinamik yeniden sipariş noktası açıksa ürün kartındaki kritik eşik yerine ürünün satış geçmişinden hesaplanan eşik kullanılır; eşiği hesaplanmamış ürünlerde ürün kartındaki kritik eşik geçerlidir. Bu durumda ürün detayında "Kritik eşik" kartının altında "Satış geçmişine göre hesaplanan eşik" görünür; "Kritik Stok" sayfasındaki "Kritik eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Kritik eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
 
-"Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfası ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Stokta olmayan ürünler kritik sayılmaz; bunları "Ürünler" sayfasında "Stok durumu" filtresinden "Stokta Yok" seçerek görün.
+"Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfasının "Kritik" sekmesi, ERP Asistanı ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Rozet sayıyı kısaltmadan gösterir (ör. 495).
 
-1. "Kritik Stok" sayfası, kritik durumdaki aktif ürünleri en kritik olan önce listeler.
+1. "Kritik Stok" sayfasının üstündeki açıklama iki sekmeyi anlatır. "Kritik" sekmesi kritik durumdaki aktif ürünleri en kritik olan önce listeler.
 2. "Eksik Miktar" ve "Son 30 Gün Satış" sütunları ne kadar giriş gerektiğine karar vermeye yardımcı olur.
-3. Satırdaki "Giriş" butonuyla doğrudan giriş yapın. Liste boşsa "Kritik stokta ürün yok." mesajı görünür.
-4. Yönetici, ürünleri soldaki kutucuklarla seçip "Satın Alma Taslağı Oluştur" butonuyla tedarikçiye sipariş taslağı açabilir. Her ürün için eksik miktar (kritik eşik − stok) önerilir; ürünler varsayılan tedarikçilerine göre ayrı taslaklara bölünür. Varsayılan tedarikçisi olmayan ürünler taslağa eklenmez ve pencerede listelenir.
+3. "Tükenenler" sekmesi stoğu 0 olan aktif ürünleri listeler.
+4. Satırdaki "Giriş" butonuyla doğrudan giriş yapın. Liste boşsa "Kritik stokta ürün yok." mesajı görünür.
+5. Yönetici, ürünleri soldaki kutucuklarla seçip "Satın Alma Taslağı Oluştur" butonuyla tedarikçiye sipariş taslağı açabilir. Her ürün için eksik miktar (kritik eşik − stok) önerilir; ürünler varsayılan tedarikçilerine göre ayrı taslaklara bölünür. Varsayılan tedarikçisi olmayan ürünler taslağa eklenmez ve pencerede listelenir.
 
 ![Kritik stok](images/23-depo-kritik-stok.jpg)
+
+![Kritik Stok sayfasının Tükenenler sekmesi](images/54-depo-kritik-stok-tukenenler.jpg)
 
 ### Stok sayımı
 
 Raftaki miktarı sistemdeki stokla karşılaştırmak için sayım yapın.
 
-1. "STOK" grubundan "Stok Sayımı" sayfasını açın ve "Yeni Sayım" butonuna basın. İsterseniz bir not yazın (ör. "A rafı") ve "Sayımı Başlat" ile devam edin.
+1. "Stok" grubundan "Stok Sayımı" sayfasını açın ve "Yeni Sayım" butonuna basın. İsterseniz bir not yazın (ör. "A rafı") ve "Sayımı Başlat" ile devam edin.
 2. "Sayılan Miktarı Gir" alanında ürünü adı ya da SKU'su ile bulun, raftaki miktarı yazıp "Ekle" butonuna basın. Aynı ürünü yeniden seçerseniz miktarı güncellenir.
 3. Tabloda her ürünün "Sistem Stoğu", "Hazırlanan Siparişlerde", "Beklenen", "Sayılan" ve "Fark" değerleri görünür. Onaylanan siparişin stoğu hemen düşülür ama ürün kargoya verilene kadar raftadır; bu yüzden rafta beklenen miktar sistem stoğu ile hazırlanan siparişlerdeki miktarın toplamıdır. Fark, sayılan ile beklenen arasındadır: fazla "+3" yeşil, eksik "−4" kırmızı gösterilir. Sayılan miktarı tablodan da düzeltebilir, ürünü çöp kutusu simgesiyle sayımdan çıkarabilirsiniz.
 4. Bitince "Sayımı Tamamla" butonuna basın ve pencereyi onaylayın. Farklar tamamlanma anındaki beklenen miktara göre hesaplanır ve "Sayım düzeltmesi" açıklamasıyla stoğa işlenir; farkı olmayan ürünlerde hareket yazılmaz.
@@ -215,7 +239,7 @@ Sayım açıkken stok değişmez. Tamamlanan sayım değiştirilemez; vazgeçers
 
 Tedarikçiden gelen ürünleri stok girişi yerine satın alma siparişi üzerinden alın; böylece hangi siparişle geldiği kayıtlı kalır.
 
-1. "SATIN ALMA" grubundan "Satın Alma Siparişleri" sayfasını açın. Beklenen tarihi geçen siparişler kırmızı "Gecikti" notuyla görünür; "Geciken" filtresiyle yalnızca bunları listeleyebilirsiniz.
+1. "Satın Alma" grubundan "Satın Alma Siparişleri" sayfasını açın. Beklenen tarihi geçen siparişler kırmızı "Gecikti" notuyla görünür; "Geciken" filtresiyle yalnızca bunları listeleyebilirsiniz.
 2. Siparişi açıp "Teslim Al" butonuna basın. Pencerede her ürün için gelen miktar kalanın tamamıyla dolu gelir; eksik gelen ürünlerde miktarı düzeltin ya da 0 yazın.
 3. "Teslim Al" ile onaylayın. Miktarlar "Satın Alma Girişi" türüyle ve "Satın alma siparişi SAT-…" açıklamasıyla stoğa eklenir. Hepsi geldiyse sipariş "Teslim Alındı", eksik kaldıysa "Kısmen Teslim Alındı" olur; kalanlar geldiğinde yeniden "Teslim Al" deyin.
 
@@ -228,9 +252,13 @@ Tamamen teslim alınmış sipariş tekrar teslim alınamaz. "Tedarikçiler" sayf
 ### Siparişleri kargolama
 
 1. "Siparişler" sayfasında Depo Personeli yalnızca "Hazırlanıyor" ve "Kargolandı" durumundaki siparişleri görür.
-2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur (5–40 karakter; harf, rakam ve tire); "Kargo Firması" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
+2. Hazırlanan siparişte "Kargoya Ver" butonuna basın. Açılan pencerede "Takip Numarası" zorunludur; alanın altındaki ipucu biçimi gösterir (5 ile 40 karakter arası, harf, rakam ve tire; örnek: YK-123456789). "Kargo Firması (isteğe bağlı)" listeden seçilebilir ya da yazılabilir. "Kargoya Ver" ile sipariş "Kargolandı" durumuna geçer; müşteri takip numarasını ve tahmini teslim aralığını sipariş detayında görür.
 3. Birden fazla siparişi birlikte kargolamak için "Hazırlanıyor" sekmesinde siparişleri seçip "Toplama Listesi" sayfasını açın ve "Seçilenleri Kargoya Ver" butonuna basın. Pencerede ortak "Kargo Firması" ve her sipariş için "Takip Numarası" girilebilir; numara boş bırakılan siparişler de kargolanır.
 4. Takip numarası yanlış girildiyse ya da sonradan eklenecekse "Kargolandı" durumundaki siparişin detayında "Kargo" kartındaki "Düzenle" butonunu kullanın. Düzeltmeler yöneticinin "İşlem Geçmişi" sayfasında "Kargo Bilgisi" olarak görünür.
+
+![Depo personelinin Siparişler sayfası (Sevkiyat menüsü)](images/49-depo-siparisler.jpg)
+
+![Kargoya Ver penceresi](images/50-depo-kargoya-ver.jpg)
 
 Depo Personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
@@ -256,12 +284,12 @@ Sol menü grupları:
 
 | Grup | Sayfalar |
 |---|---|
-| GENEL | "Genel Bakış", "ERP Asistanı", "Raporlar" |
-| KATALOG | "Ürünler", "Kategoriler" |
-| STOK | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Önerileri", "Stok Sayımı" |
-| SATIN ALMA | "Satın Alma Siparişleri", "Tedarikçiler" |
-| SATIŞ | "Siparişler", "Müşteriler" |
-| YÖNETİM | "Kullanıcılar", "İşlem Geçmişi" |
+| Genel | "Genel Bakış", "ERP Asistanı", "Raporlar" |
+| Katalog | "Ürünler", "Kategoriler" |
+| Stok | "Stok İşlemleri", "Stok Hareketleri", "Kritik Stok", "Stok Önerileri", "Stok Sayımı" |
+| Satın Alma | "Satın Alma Siparişleri", "Tedarikçiler" |
+| Satış | "Siparişler", "Müşteriler" |
+| Yönetim | "Kullanıcılar", "İşlem Geçmişi" |
 
 Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin yapabildiği tüm stok işlemlerini de yapabilir.
 
@@ -287,7 +315,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Tedarikçiler ve satın alma
 
-1. "SATIN ALMA" grubundan "Tedarikçiler" sayfasında "Yeni Tedarikçi" ile tedarikçi ekleyin (ad zorunlu; yetkili, telefon, e-posta, adres ve not isteğe bağlı). Kullanılmayan tedarikçiyi satır sonundaki "⋯" menüsünden "Pasife Al" ile kapatın; pasif tedarikçiye yeni sipariş verilemez.
+1. "Satın Alma" grubundan "Tedarikçiler" sayfasında "Yeni Tedarikçi" ile tedarikçi ekleyin (ad zorunlu; yetkili, telefon, e-posta, adres ve not isteğe bağlı). Kullanılmayan tedarikçiyi satır sonundaki "⋯" menüsünden "Pasife Al" ile kapatın; pasif tedarikçiye yeni sipariş verilemez.
 2. Ürün formunda "Varsayılan Tedarikçi" ve "Tedarik Süresi (gün)" alanlarını doldurun. Taslaklar bu tedarikçiye açılır; beklenen teslim tarihi sipariş günü + en uzun tedarik süresidir (süre girilmemişse 7 gün).
 3. "Satın Alma Siparişleri" sayfasında "Yeni Satın Alma" ile tedarikçi, ürünler, miktar ve isteğe bağlı birim maliyet girerek taslak oluşturun (birim maliyet boşsa ürünün maliyeti kullanılır). Kritik stok sayfasından da taslak oluşturabilirsiniz.
 4. Taslağı "Düzenle" ile değiştirebilir, "Siparişi Gönder" ile tedarikçiye verilmiş sayabilirsiniz; gönderilen sipariş düzenlenemez. Gelmeyecek siparişi "İptal Et" ile kapatın; teslim alınmış miktarlar stokta kalır.
@@ -337,6 +365,8 @@ Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası
 
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 
+![Sipariş onay penceresi](images/52-yonetici-onay-penceresi.jpg)
+
 ### Yetersiz stoğu çözme
 
 Onay sırasında bir kalemde bile stok yetmezse sipariş onaylanmaz ve hiçbir stok değiştirilmez.
@@ -345,9 +375,13 @@ Onay bekleyen bir siparişte stoğu yetmeyen ürün varsa sipariş detayında sa
 
 ![Yetersiz stoklu sipariş detayı](images/36-yonetici-siparis-detayi-eksik-stok.jpg)
 
-1. "Stok yetersiz, sipariş onaylanamadı" penceresi açılır; eksik ürünler "İstenen" ve "Mevcut" miktarlarıyla listelenir.
-2. "Stok İşlemlerine Git" butonuyla "Stok İşlemleri" sayfasına geçin ve eksik ürünler için "Giriş" yapın.
-3. "Siparişler" sayfasına dönüp siparişi yeniden "Onayla".
+1. Uyarıda her eksik ürünün yanında "Stok girişi yap" butonu vardır. Butona basınca o ürün için stok giriş penceresi açılır; gelen adedi yazıp "Kaydet" deyin. Ürünün bekleyen bir satın alma siparişi varsa pencere bunu bildirir; tedarikçiden gelen malı o siparişten teslim almanız önerilir.
+2. Giriş kaydedilince uyarı güncellenir. Bütün eksikler kapandıysa sayfanın üstünde "Stok yeterli, siparişi şimdi onaylayabilirsiniz" bildirimi ve yanında "Onayla" butonu görünür.
+3. "Onayla" ile siparişi onaylayın.
+
+![Stok girişinden sonra "Stok yeterli, siparişi şimdi onaylayabilirsiniz" bildirimi](images/53-yonetici-stok-yeterli-bildirimi.jpg)
+
+Uyarıyı görmeden "Onayla"ya basarsanız "Stok yetersiz, sipariş onaylanamadı" penceresi açılır ve eksik ürünler "İstenen" ve "Mevcut" miktarlarıyla listelenir.
 
 ### Müşteri adına sipariş
 
@@ -377,7 +411,7 @@ Geçerli bir kod varken "Giriş Hesabı" alanında kodun son geçerlilik tarihi 
 ### Raporlar ve Excel'e aktarma
 
 1. "Raporlar" sayfasında "Satış Raporu", "Stok Raporu" ya da "Sipariş Raporu" sekmesini seçin.
-2. Tarih aralığını seçin. Satış raporunda kategori filtresi ve "Gruplama" düğmeleri ("Gün", "Hafta", "Ay", "Ürün", "Kategori"), stok raporunda kategori, sipariş raporunda durum filtresi vardır.
+2. Tarih aralığını seçin. Satış raporunda "Kategori filtresi" yalnızca seçilen kategorinin satışlarını gösterir; "Gruplama (satırlar neye göre toplansın)" düğmeleri ("Gün", "Hafta", "Ay", "Ürün", "Kategori") tablonun satırlarını belirler. Kategori filtresi seçiliyken "Kategori" gruplaması tek satırlık bir rapor verir; sayfa bunu kısa bir notla bildirir. Stok raporunda kategori, sipariş raporunda durum filtresi vardır.
 3. "Listele" butonuna basın. Satış raporunda "Ciro", "Maliyet", "Brüt Kâr" ve "Satılan Adet"; stok raporunda "Dönem Başı", "Dönem Sonu", "Dönem İçi Giriş", "Dönem İçi Çıkış" ve "Stok Değeri (dönem sonu)" gösterilir.
 4. Satış raporu tablosunun üstünde raporun neye göre gruplandığı ve tarih aralığı yazar (ör. "Kategoriye göre, 01.11.2026 – 30.11.2026"). "Excel'e Aktar" butonuyla son listelenen rapor `.xlsx` dosyası olarak iner; dosyanın başlığında da aynı bilgi yer alır. Filtreleri değiştirip "Listele"ye basmadıysanız sayfa bunu bildirir.
 

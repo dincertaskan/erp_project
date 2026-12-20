@@ -4,6 +4,7 @@ import { CategoryTag } from '@/components/CategoryTag';
 import { useProductImage } from '@/components/useProductImage';
 import { useTheme } from '@/hooks/useTheme';
 import { formatCurrency } from '@/utils/format';
+import { displayProductName } from '@/utils/productName';
 import { ShoppingCartOutlined } from '@ant-design/icons';
 import { Button, Card, Typography } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
@@ -73,7 +74,7 @@ export function ShopProductCard({ product }: { product: CatalogProduct }) {
           // Kartın kendi tıklaması da aynı sayfayı açar; iki kez yönlendirme olmasın.
           onClick={(event) => event.stopPropagation()}
         >
-          {product.name}
+          {displayProductName(product.name)}
         </Link>
       </Typography.Paragraph>
       <Typography.Text strong style={{ fontSize: 18 }}>

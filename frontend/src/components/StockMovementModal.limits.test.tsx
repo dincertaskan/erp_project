@@ -34,7 +34,7 @@ describe('StockMovementModal limits', () => {
     const post = vi.spyOn(api, 'post');
     renderRoutes([{ path: '/', element: <StockMovementModal product={product} onClose={vi.fn()} /> }], '/');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1000001' } });
+    fireEvent.change(screen.getByLabelText('Gelen adet'), { target: { value: '1000001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('Miktar en fazla 1.000.000 olabilir.')).toBeInTheDocument();

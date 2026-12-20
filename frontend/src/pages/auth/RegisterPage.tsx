@@ -27,6 +27,8 @@ export function RegisterPage() {
   const [form] = Form.useForm<RegisterForm>();
   const password = Form.useWatch('password', form);
   const [error, setError] = useState<string | null>(null);
+  // Şifre kurallarındaki kırmızı çarpılar yalnızca gönderme denemesinden sonra görünür.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const register = useApiMutation({
     mutationFn: ({ full_name, email, phone, invite_code, password }: RegisterForm) =>
@@ -60,6 +62,7 @@ export function RegisterPage() {
         // Davet kodu alanı boşken de formda bulunsun; sunucunun bu alana ait hatası alanın altında gösterilir.
         initialValues={{ invite_code: '' }}
         onFinish={onFinish}
+        onFinishFailed={() => setSubmitAttempted(true)}
         onValuesChange={() => setError(null)}
       >
         {/* Geniş ekranda iki sütun; isteğe bağlı alanlar en altta. Telefonda alanlar alt alta. */}
@@ -91,10 +94,16 @@ export function RegisterPage() {
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item label="Şifre" name="password" rules={passwordRules}>
+            <Form.Item
+              label="Şifre"
+              name="password"
+              rules={passwordRules}
+              // Kural hataları yazarken değil, ilk gönderme denemesinden sonra gösterilir.
+              validateTrigger={submitAttempted ? ['onChange', 'onBlur'] : []}
+            >
               <Input.Password autoComplete="new-password" />
             </Form.Item>
-            <PasswordStrength value={password} />
+            <PasswordStrength value={password} showErrors={submitAttempted} />
           </Col>
           <Col xs={24} sm={12}>
             <Form.Item
@@ -134,7 +143,9 @@ export function RegisterPage() {
           rules={[
             {
               validator: (_, value: boolean) =>
-                value ? Promise.resolve() : Promise.reject(new Error('Devam etmek için onay vermelisiniz.')),
+                value
+                  ? Promise.resolve()
+                  : Promise.reject(new Error('Devam etmek için demo sistem olduğunu onaylayın.')),
             },
           ]}
           style={{ marginBottom: 12 }}

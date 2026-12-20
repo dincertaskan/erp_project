@@ -1,6 +1,6 @@
 import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from './client';
-import type { StockSummary } from './types';
+import type { Page, StockSummary } from './types';
 import { queryKeys } from './queryKeys';
 
 /** Menü rozeti ve özet şeridi; stok değişince birlikte yenilenir */
@@ -13,6 +13,16 @@ export function useCriticalCount(enabled = true) {
     // Başka kullanıcıların işlemleri de rozete yansısın.
     refetchInterval: 60 * 1000,
     refetchOnWindowFocus: true,
+  });
+}
+
+/** Stoğu tükenmiş aktif ürün sayısı (Kritik Stok sayfasının Tükenenler sekmesi); kritik sayısından ayrıdır */
+export function useOutOfStockCount() {
+  return useQuery({
+    queryKey: queryKeys.stock.outOfStockCount(),
+    queryFn: async () =>
+      (await api.get<Page<unknown>>('/stock/out-of-stock', { params: { page: 1, page_size: 1 } })).data.total,
+    staleTime: 30 * 1000,
   });
 }
 

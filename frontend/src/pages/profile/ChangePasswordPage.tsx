@@ -25,6 +25,8 @@ export function ChangePasswordPage() {
   const [form] = Form.useForm<PasswordForm>();
   const newPassword = Form.useWatch('new_password', form);
   const [error, setError] = useState<string | null>(null);
+  // Şifre kurallarındaki kırmızı çarpılar yalnızca gönderme denemesinden sonra görünür.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
   const change = useApiMutation({
     mutationFn: async ({ current_password, new_password }: PasswordForm) =>
@@ -35,6 +37,7 @@ export function ChangePasswordPage() {
       tokenStorage.set(data.access_token);
       queryClient.setQueryData(queryKeys.auth.me, data.user);
       form.resetFields();
+      setSubmitAttempted(false);
     },
     form,
     showError: setError,
@@ -54,6 +57,7 @@ export function ChangePasswordPage() {
           layout="vertical"
           requiredMark={false}
           onFinish={onFinish}
+          onFinishFailed={() => setSubmitAttempted(true)}
           onValuesChange={() => setError(null)}
         >
           <Form.Item
@@ -67,6 +71,8 @@ export function ChangePasswordPage() {
             label="Yeni Şifre"
             name="new_password"
             dependencies={['current_password']}
+            // Kural hataları yazarken değil, ilk gönderme denemesinden sonra gösterilir.
+            validateTrigger={submitAttempted ? ['onChange', 'onBlur'] : []}
             rules={[
               ...passwordRules,
               ({ getFieldValue }) => ({
@@ -79,7 +85,7 @@ export function ChangePasswordPage() {
           >
             <Input.Password autoComplete="new-password" />
           </Form.Item>
-          <PasswordStrength value={newPassword} />
+          <PasswordStrength value={newPassword} showErrors={submitAttempted} />
           <Form.Item
             label="Yeni Şifre Tekrarı"
             name="new_password_confirm"

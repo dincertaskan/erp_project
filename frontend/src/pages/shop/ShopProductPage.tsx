@@ -5,6 +5,7 @@ import { CategoryTag } from '@/components/CategoryTag';
 import { DetailState } from '@/components/DetailState';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency } from '@/utils/format';
+import { displayProductName } from '@/utils/productName';
 import { MinusOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Breadcrumb, Button, Card, Col, InputNumber, Row, Space, Typography } from 'antd';
@@ -40,7 +41,7 @@ export function ShopProductPage() {
     queryKey: queryKeys.catalog.alsoBought(id),
     queryFn: async () => (await api.get<AlsoBoughtProduct[]>(`/catalog/products/${id}/also-bought`)).data,
   });
-  usePageTitle(product?.name ?? 'Ürün');
+  usePageTitle(product ? displayProductName(product.name) : 'Ürün');
 
   if (isPending || error) {
     return (
@@ -70,7 +71,11 @@ export function ShopProductPage() {
   return (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
       <Breadcrumb
-        items={[{ title: <Link to="/shop">Ürünler</Link> }, { title: product.category.name }, { title: product.name }]}
+        items={[
+          { title: <Link to="/shop">Ürünler</Link> },
+          { title: product.category.name },
+          { title: displayProductName(product.name) },
+        ]}
       />
       <Card>
         <Row gutter={[32, 24]}>
@@ -88,7 +93,7 @@ export function ShopProductPage() {
             <Space direction="vertical" size={12} style={{ width: '100%' }}>
               <CategoryTag category={product.category} />
               <Typography.Title level={3} style={{ margin: 0 }}>
-                {product.name}
+                {displayProductName(product.name)}
               </Typography.Title>
               <Typography.Text type="secondary">SKU: {product.sku}</Typography.Text>
               <Typography.Text strong style={{ fontSize: 26 }}>
