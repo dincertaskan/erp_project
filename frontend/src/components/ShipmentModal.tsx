@@ -1,6 +1,6 @@
 import { App, AutoComplete, Form, Input, Modal, Typography } from 'antd';
 import { useState } from 'react';
-import { CARRIERS, CARRIER_MAX_LENGTH, type ShipmentInput } from '@/api/orders';
+import { CARRIERS, CARRIER_MAX_LENGTH, TRACKING_NUMBER_HINT, type ShipmentInput } from '@/api/orders';
 import { applyServerErrors } from '@/utils/forms';
 import { lastCarrier, toShipment, trackingNumberRules } from '@/utils/shipment';
 
@@ -79,10 +79,15 @@ function ShipmentDialog({ title, okText, description, initial, onSubmit, onClose
         }}
         onFinish={onFinish}
       >
-        <Form.Item name="tracking_number" label="Takip Numarası" rules={trackingNumberRules(true)}>
+        <Form.Item
+          name="tracking_number"
+          label="Takip Numarası"
+          extra={TRACKING_NUMBER_HINT}
+          rules={trackingNumberRules(true)}
+        >
           <Input autoFocus maxLength={60} placeholder="Örn. YK-123456789" />
         </Form.Item>
-        <Form.Item name="carrier" label="Kargo Firması">
+        <Form.Item name="carrier" label="Kargo Firması (isteğe bağlı)">
           <CarrierInput />
         </Form.Item>
       </Form>

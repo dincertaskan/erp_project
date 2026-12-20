@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.errors import AppError
-from app.models import StockMovementType, User
+from app.models import Product, StockMovementType, User
 from app.repositories.stock_repository import StockRepository
 from app.schemas.catalog import MovementOut, critical_threshold, stock_status
 from app.schemas.common import Page, PageParams
@@ -70,10 +70,24 @@ class StockService:
 
     def critical(self, page: PageParams, *, category_ids: Sequence[int]) -> Page[CriticalProductOut]:
         products, total = self.stock.critical(category_ids=category_ids, offset=page.offset, limit=page.page_size)
+        return Page[CriticalProductOut](
+            items=self._with_activity(products), total=total, page=page.page, page_size=page.page_size
+        )
+
+    def out_of_stock(self, page: PageParams, *, category_ids: Sequence[int]) -> Page[CriticalProductOut]:
+        """Stoğu tükenmiş aktif ürünler (Kritik Stok sayfasının Tükenenler sekmesi); kritik sayısını etkilemez."""
+        products, total = self.stock.out_of_stock_products(
+            category_ids=category_ids, offset=page.offset, limit=page.page_size
+        )
+        return Page[CriticalProductOut](
+            items=self._with_activity(products), total=total, page=page.page, page_size=page.page_size
+        )
+
+    def _with_activity(self, products: list[Product]) -> list[CriticalProductOut]:
         ids = [p.id for p in products]
         sold = self.stock.sold_since(ids, datetime.now(UTC) - timedelta(days=30))
         last = self.stock.last_movement_at(ids)
-        items = [
+        return [
             CriticalProductOut.model_validate(
                 {
                     **product_fields(p),
@@ -84,7 +98,6 @@ class StockService:
             )
             for p in products
         ]
-        return Page[CriticalProductOut](items=items, total=total, page=page.page, page_size=page.page_size)
 
     def critical_count(self) -> int:
         return self.stock.critical_count()

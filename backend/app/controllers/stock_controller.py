@@ -61,8 +61,19 @@ def critical_products(
     _: User = Depends(staff),
     db: Session = Depends(get_db),
 ):
-    """Stoğu minimumun altındaki aktif ürünler, en kritik olan önce."""
+    """Stoğu kritik eşiğin altındaki (0 < stok < eşik) aktif ürünler, en kritik olan önce."""
     return StockService(db).critical(page, category_ids=category_id)
+
+
+@router.get("/out-of-stock", response_model=Page[CriticalProductOut])
+def out_of_stock_products(
+    page: PageParams = Depends(),
+    category_id: list[int] = Query(default=[]),
+    _: User = Depends(staff),
+    db: Session = Depends(get_db),
+):
+    """Stoğu tükenmiş aktif ürünler (kritik eşiği 0 olanlar dahil). Kritik stok sayısına girmezler."""
+    return StockService(db).out_of_stock(page, category_ids=category_id)
 
 
 @router.get("/critical/count", response_model=CriticalCount)

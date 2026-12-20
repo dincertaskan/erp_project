@@ -249,7 +249,7 @@ describe('OrderDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kablosuz Mouse için stok girişi yap' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Stok Girişi' });
-    expect(within(dialog).getByLabelText('Miktar')).toHaveValue('3');
+    expect(within(dialog).getByLabelText('Gelen adet')).toHaveValue('3');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('Stok 2 adetten 5 adede çıktı.')).toBeInTheDocument();
@@ -265,7 +265,51 @@ describe('OrderDetailPage', () => {
       ).not.toBeInTheDocument(),
     );
     expect(get.mock.calls.filter(([url]) => url === '/orders/41').length).toBeGreaterThan(1);
+    const notice = (await screen.findByText('Stok yeterli, siparişi şimdi onaylayabilirsiniz')).closest('.ant-alert');
+    expect(notice).toHaveClass('ant-alert-success');
+    fireEvent.click(within(notice as HTMLElement).getByRole('button', { name: 'Onayla' }));
+    expect(await screen.findByText('Sipariş onaylanacak ve 2 ürünün stoğu düşülecek.')).toBeInTheDocument();
+  });
+
+  it('keeps the approve notice hidden while an item is still short after a stock entry', async () => {
+    signIn('admin');
+    const product = { id: 7, sku: 'ELK-0001', name: 'Kablosuz Mouse', stock: 2, critical_threshold: 10 };
+    const stillShort: OrderDetail = {
+      ...detail,
+      shortages: [{ ...detail.shortages[0], available: 4 }],
+    };
+    let current = detail;
+    const get = vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
+      data: url === '/products/7' ? product : current,
+    }));
+    vi.spyOn(api, 'post').mockImplementation(async () => {
+      current = stillShort;
+      return {
+        data: {
+          movement: { previous_stock: 2, new_stock: 4 },
+          product: { id: 7, stock: 4, stock_status: 'critical' },
+        },
+      };
+    });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kablosuz Mouse için stok girişi yap' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Stok Girişi' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
+
+    expect(await screen.findByText(/sipariş 5, stok 4/)).toBeInTheDocument();
+    expect(get.mock.calls.filter(([url]) => url === '/orders/41').length).toBeGreaterThan(1);
+    expect(screen.queryByText('Stok yeterli, siparişi şimdi onaylayabilirsiniz')).not.toBeInTheDocument();
+  });
+
+  it('does not show the approve notice when the page opens with enough stock', async () => {
+    signIn('admin');
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { ...detail, shortages: [] } });
+    renderRoutes([{ path: '/orders/:id', element: <OrderDetailPage /> }], '/orders/41');
+
+    expect(await screen.findByText('Kadıköy, İstanbul')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Onayla' })).toBeEnabled();
+    expect(screen.queryByText('Stok yeterli, siparişi şimdi onaylayabilirsiniz')).not.toBeInTheDocument();
   });
 
   it('hides the stock entry button from roles that cannot record stock', async () => {
@@ -318,7 +362,7 @@ describe('OrderDetailPage', () => {
     const number = within(dialog).getByLabelText('Takip Numarası');
     expect(number).toHaveValue('YK-123456789');
     fireEvent.change(number, { target: { value: 'MNG-998877' } });
-    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'MNG Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)'), { target: { value: 'MNG Kargo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() =>

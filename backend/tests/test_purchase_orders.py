@@ -498,6 +498,36 @@ def test_list_filters_by_status_supplier_code_and_lateness(
     assert client.get(f"/purchase-orders/{late['id']}", headers=auth_headers(warehouse)).json()["is_late"] is True
 
 
+def test_list_filters_by_product_for_open_orders(client, admin, warehouse, make_supplier, make_product):
+    supplier = make_supplier()
+    product, other = make_product(), make_product()
+    ordered = sent_order(client, admin, supplier, [line(product, 5), line(other, 1)])
+    partial = sent_order(client, admin, supplier, [line(product, 4)])
+    act(client, admin, partial["id"], "receive", {"lines": [{"line_id": partial["lines"][0]["id"], "quantity": 1}]})
+    create_order(client, admin, supplier, [line(product, 2)])
+    received = sent_order(client, admin, supplier, [line(product, 1)])
+    act(client, admin, received["id"], "receive")
+    only_other = sent_order(client, admin, supplier, [line(other, 3)])
+
+    response = client.get(
+        "/purchase-orders",
+        params={"product_id": product.id, "status": ["ordered", "partially_received"]},
+        headers=auth_headers(warehouse),
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [o["id"] for o in body["items"]] == [partial["id"], ordered["id"]]
+    assert body["total"] == 2
+    other_ids = [
+        o["id"]
+        for o in client.get(
+            "/purchase-orders", params={"product_id": other.id}, headers=auth_headers(warehouse)
+        ).json()["items"]
+    ]
+    assert other_ids == [only_other["id"], ordered["id"]]
+
+
 def test_unknown_order_is_404(client, admin):
     assert client.get("/purchase-orders/999999", headers=auth_headers(admin)).status_code == 404
     assert act(client, admin, 999999, "send").status_code == 404

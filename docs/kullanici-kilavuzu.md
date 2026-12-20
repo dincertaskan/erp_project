@@ -192,7 +192,7 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 | Kritik | Stok 0'dan büyük ama kritik eşiğin altında (0 < stok < kritik eşik) |
 | Yeterli | Stok, kritik eşiğe eşit ya da üstünde |
 
-Dinamik yeniden sipariş noktası açıksa kritik eşik ürünün satış geçmişinden hesaplanır; hesaplanmamış ürünlerde ürün kartındaki değer geçerlidir. Bu durumda ürün detayında "Kritik eşik" kartının altında hesaplanan eşik ayrıca yazar. Tablolarda "SKU", "Kritik eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
+Kritik eşik ürün kartında girilir. Dinamik yeniden sipariş noktası açıksa ürün kartındaki kritik eşik yerine ürünün satış geçmişinden hesaplanan eşik kullanılır; eşiği hesaplanmamış ürünlerde ürün kartındaki kritik eşik geçerlidir. Bu durumda ürün detayında "Kritik eşik" kartının altında "Satış geçmişine göre hesaplanan eşik" görünür; "Kritik Stok" sayfasındaki "Kritik eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Kritik eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
 
 "Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfasının "Kritik" sekmesi, ERP Asistanı ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Rozet sayıyı kısaltmadan gösterir (ör. 493).
 

@@ -15,6 +15,7 @@ export const queryKeys = {
     all: ['stock'] as const,
     summary: () => ['stock', 'summary'] as const,
     criticalCount: () => ['stock', 'critical-count'] as const,
+    outOfStockCount: () => ['stock', 'out-of-stock-count'] as const,
     criticalTop5: () => ['stock', 'critical', 'top5'] as const,
   },
 
@@ -83,6 +84,7 @@ export const queryKeys = {
   purchaseOrders: {
     all: ['purchase-orders'] as const,
     detail: (id: number | string) => ['purchase-orders', String(id)] as const,
+    openForProduct: (productId: number) => ['purchase-orders', 'open-for-product', productId] as const,
     products: (term: string | null) => ['purchase-order-products', term] as const,
   },
 
