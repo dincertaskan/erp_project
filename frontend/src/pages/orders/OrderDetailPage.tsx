@@ -38,6 +38,8 @@ export function OrderDetailPage() {
   // Eksik ürün için açılan stok girişi: ürün, eksik miktar önerisiyle birlikte tutulur.
   const [stockEntry, setStockEntry] = useState<{ product: MovementProduct; quantity: number } | null>(null);
   const [loadingProductId, setLoadingProductId] = useState<number | null>(null);
+  // Bu sayfada stok girişi yapıldıysa ve eksikler kapandıysa onay bildirimi gösterilir.
+  const [stockEntered, setStockEntered] = useState(false);
 
   const {
     data: order,
@@ -100,6 +102,8 @@ export function OrderDetailPage() {
     await shipmentUpdate.mutateAsync(shipment);
   };
   const shortageById = new Map(order.shortages.map((s) => [s.product_id, s]));
+  const readyToApprove =
+    stockEntered && isPendingOrder && order.shortages.length === 0 && order.allowed_actions.includes('approve');
 
   return (
     <PageContainer
@@ -115,6 +119,19 @@ export function OrderDetailPage() {
       extra={<OrderActions order={order} onDone={(updated) => queryClient.setQueryData(queryKey, updated)} />}
     >
       <Space direction="vertical" size={24} style={{ width: '100%' }}>
+        {readyToApprove ? (
+          <Alert
+            type="success"
+            showIcon
+            message="Stok yeterli, siparişi şimdi onaylayabilirsiniz"
+            action={
+              <OrderActions
+                order={{ ...order, allowed_actions: ['approve'] }}
+                onDone={(updated) => queryClient.setQueryData(queryKey, updated)}
+              />
+            }
+          />
+        ) : null}
         {isPendingOrder && order.shortages.length > 0 ? (
           <Alert
             type="warning"
@@ -302,7 +319,10 @@ export function OrderDetailPage() {
         initialType="in"
         initialQuantity={stockEntry?.quantity}
         onClose={() => setStockEntry(null)}
-        onSaved={() => void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all })}
+        onSaved={() => {
+          setStockEntered(true);
+          void queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+        }}
       />
       <ShipmentModal
         open={editingShipment}

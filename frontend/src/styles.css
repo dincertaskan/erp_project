@@ -1257,6 +1257,10 @@ h5.ant-typography.pick-list__subtitle {
   width: auto;
 }
 
+.report-filters__note {
+  margin-top: 12px;
+}
+
 .field-label__text {
   color: var(--c-text-secondary, inherit);
   font-size: 14px;
