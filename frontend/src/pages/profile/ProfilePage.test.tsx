@@ -83,9 +83,12 @@ describe('ChangePasswordPage', () => {
     expect(states()).toEqual(['pending', 'pending', 'pending', 'pending']);
     fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'yeni' } });
     expect(states()).toEqual(['pending', 'pending', 'met', 'pending']);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Şifre en az 8 karakter olmalıdır.')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }));
     await waitFor(() => expect(states()).toEqual(['failed', 'failed', 'met', 'failed']));
+    expect(await screen.findByText('Şifre en az 8 karakter olmalıdır.')).toBeInTheDocument();
   });
 
   it('shows a wrong current password under that field', async () => {
