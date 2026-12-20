@@ -317,8 +317,8 @@ describe('StockPage', () => {
     );
     expect(await screen.findByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Stok durumu' })).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /^Min\. Stok/ })).toContainElement(
-      screen.getByRole('img', { name: termHints.minStock }),
+    expect(screen.getByRole('columnheader', { name: /^Kritik eşik/ })).toContainElement(
+      screen.getByRole('img', { name: termHints.criticalThreshold }),
     );
     expect(screen.getByRole('columnheader', { name: /^SKU/ })).toContainElement(
       screen.getByRole('img', { name: termHints.sku }),
@@ -356,10 +356,15 @@ describe('CriticalStockPage', () => {
       if (url === '/stock/critical/count') return { data: { count: 0 } };
       // Sayım yavaş gelirse tablo isteği de çıkabilir; boş sayfa döner.
       if (url === '/stock/critical') return { data: { items: [], total: 0, page: 1, page_size: 20 } };
+      if (url === '/stock/out-of-stock') return { data: { items: [], total: 4, page: 1, page_size: 1 } };
       throw new Error(`unexpected GET ${url}`);
     });
     renderRoutes([{ path: '/stock/critical', element: <CriticalStockPage /> }], '/stock/critical');
 
     expect(await screen.findByText('Kritik stokta ürün yok.')).toBeInTheDocument();
+    // Tükenenler kritik sayısına girmez ama ayrı sekmede sayısıyla görünür.
+    expect(screen.getByRole('tab', { name: 'Kritik (0)' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Tükenenler (4)' })).toBeInTheDocument();
+    expect(screen.getByText('Stoğu tamamen biten ürünler Tükenenler sekmesindedir.')).toBeInTheDocument();
   });
 });

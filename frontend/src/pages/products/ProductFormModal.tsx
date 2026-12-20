@@ -109,7 +109,7 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
     },
     successMessage: 'Ürün kaydedildi.',
     onSuccess: (data) => {
-      // Minimum stok, aktiflik ve başlangıç stoğu kritik stok sayısını değiştirebilir.
+      // Kritik eşik, aktiflik ve başlangıç stoğu kritik stok sayısını değiştirebilir.
       invalidateStock(queryClient);
       onSaved(data);
     },
@@ -239,11 +239,11 @@ export function ProductFormModal({ open, product, onOpenChange, onSaved }: Produ
         <Col xs={24} md={12}>
           <ProFormDigit
             name="min_stock"
-            label="Minimum Stok"
+            label="Kritik eşik"
             min={0}
             placeholder="0"
             fieldProps={{ precision: 0, style: { width: '100%' } }}
-            rules={[{ required: true, message: 'Minimum stok zorunludur.' }, stockLimitRule]}
+            rules={[{ required: true, message: 'Kritik eşik zorunludur.' }, stockLimitRule]}
           />
         </Col>
         <Col xs={24} md={12}>

@@ -271,7 +271,7 @@ export function DashboardPage() {
                     { title: <TermTitle title="SKU" hint={termHints.sku} />, dataIndex: 'sku' },
                     { title: 'Stok', dataIndex: 'stock', align: 'right', render: formatNumber },
                     {
-                      title: <TermTitle title="Kritik Eşik" hint={termHints.criticalThreshold} />,
+                      title: <TermTitle title="Kritik eşik" hint={termHints.criticalThreshold} />,
                       dataIndex: 'critical_threshold',
                       align: 'right',
                       render: formatNumber,

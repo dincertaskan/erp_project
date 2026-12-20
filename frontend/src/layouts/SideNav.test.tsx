@@ -46,4 +46,19 @@ describe('SideNav', () => {
 
     expect(screen.getByRole('link', { name: /Kritik Stok/ })).toHaveTextContent('7');
   });
+
+  it('shows the real critical stock count instead of 99+', () => {
+    renderNav(undefined, 493);
+
+    const link = screen.getByRole('link', { name: /Kritik Stok/ });
+    expect(link).toHaveTextContent('493');
+    expect(link).not.toHaveTextContent('99+');
+    expect(link.querySelector('.ant-badge-count')).toHaveAttribute('title', 'Kritik stoktaki ürün sayısı: 493');
+  });
+
+  it('formats a four digit critical stock count with a thousands separator', () => {
+    renderNav(undefined, 1234);
+
+    expect(screen.getByRole('link', { name: /Kritik Stok/ })).toHaveTextContent('1.234');
+  });
 });

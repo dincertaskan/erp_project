@@ -75,8 +75,7 @@ const TR_ASSISTANT_LABELS: Record<string, string> = {
   product_name: 'Ürün Adı',
   stock: 'Stok',
   current_stock: 'Mevcut Stok',
-  reorder_point: 'Kritik Stok Eşiği',
-  min_stock: 'Asgari Stok',
+  critical_threshold: 'Kritik eşik',
   lead_time_days: 'Tedarik Sıresi (Gün)',
   sale_price: 'Satış Fiyatı',
   unit_price: 'Birim Fiyat',
@@ -128,8 +127,18 @@ const MONEY_KEYS = new Set([
   'total_amount',
   'stock_value',
 ]);
-// Tabloda yer kaplayan ama soruyu yanıtlamayan alanlar gösterilmez.
-const HIDDEN_COLUMNS = new Set(['id', 'description', 'image_url', 'is_active', 'created_at', 'updated_at']);
+// Tabloda yer kaplayan ama soruyu yanıtlamayan alanlar gösterilmez. Ürünün kritik eşiği tek sütunda
+// (critical_threshold) gösterilir; aynı eşiğin kaynağı olan min_stock ve reorder_point ayrıca gösterilmez.
+const HIDDEN_COLUMNS = new Set([
+  'id',
+  'description',
+  'image_url',
+  'is_active',
+  'created_at',
+  'updated_at',
+  'min_stock',
+  'reorder_point',
+]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T/;
 

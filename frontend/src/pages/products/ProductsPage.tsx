@@ -181,7 +181,7 @@ export function ProductsPage() {
       ),
     },
     {
-      title: <TermTitle title="Min. Stok" hint={termHints.minStock} />,
+      title: <TermTitle title="Kritik eşik" hint={termHints.criticalThreshold} />,
       dataIndex: 'min_stock',
       search: false,
       align: 'right',
