@@ -137,9 +137,13 @@ describe('RegisterPage', () => {
     const { container } = renderRoutes(routes, '/register');
 
     type('Şifre', 'demo12');
+    // Yazarken alanın altında kırmızı kural hatası çıkmaz; yalnızca gönderme denemesinden sonra çıkar.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText('Şifre en az 8 karakter olmalıdır.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hesap Oluştur' }));
 
     await waitFor(() => expect(ruleStates()).toEqual(['failed', 'failed', 'met', 'met']));
+    expect(await screen.findByText('Şifre en az 8 karakter olmalıdır.')).toBeInTheDocument();
     expect(container.querySelectorAll('.password-rules .anticon-close-circle')).toHaveLength(2);
     expect(post).not.toHaveBeenCalled();
 

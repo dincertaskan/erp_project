@@ -71,6 +71,8 @@ export function ChangePasswordPage() {
             label="Yeni Şifre"
             name="new_password"
             dependencies={['current_password']}
+            // Kural hataları yazarken değil, ilk gönderme denemesinden sonra gösterilir.
+            validateTrigger={submitAttempted ? ['onChange', 'onBlur'] : []}
             rules={[
               ...passwordRules,
               ({ getFieldValue }) => ({
