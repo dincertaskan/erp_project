@@ -1,5 +1,6 @@
 import type { CatalogProduct } from '@/api/shop';
 import { useCart } from '@/cart/useCart';
+import { displayProductName } from '@/utils/productName';
 import { ShoppingOutlined } from '@ant-design/icons';
 import { App, Button } from 'antd';
 import { useNavigate } from 'react-router-dom';
@@ -19,7 +20,7 @@ export function useAddToCart() {
     notification.success({
       key: NOTICE_KEY,
       message: 'Sepete eklendi',
-      description: `${product.name} · ${quantity} adet`,
+      description: `${displayProductName(product.name)} · ${quantity} adet`,
       placement: 'topRight',
       duration: 4,
       actions: (

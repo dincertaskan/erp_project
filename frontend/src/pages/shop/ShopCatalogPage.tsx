@@ -10,7 +10,6 @@ import {
   Grid,
   Input,
   Pagination,
-  Radio,
   Row,
   Select,
   Skeleton,
@@ -25,6 +24,7 @@ import { api } from '@/api/client';
 import type { CatalogCategory, CatalogPage, CatalogSort } from '@/api/shop';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatCurrency, formatNumber } from '@/utils/format';
+import { CategoryFilter } from './CategoryFilter';
 import { ShopProductCard } from './ShopProductCard';
 import { StockArrivalNotice } from './StockArrivalNotice';
 import { queryKeys } from '@/api/queryKeys';
@@ -140,24 +140,11 @@ export function ShopCatalogPage() {
 
   const filterPanel = (
     <Space direction="vertical" size={24} style={{ width: '100%' }}>
-      <div>
-        <Typography.Text strong>Kategoriler</Typography.Text>
-        <Radio.Group
-          style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}
-          value={filters.categoryId ?? 'all'}
-          onChange={(event) =>
-            update({ categoryId: event.target.value === 'all' ? undefined : event.target.value, price: undefined })
-          }
-        >
-          <Radio value="all">Tümü</Radio>
-          {(categories.data ?? []).map((category) => (
-            <Radio key={category.id} value={category.id}>
-              {category.name}{' '}
-              <Typography.Text type="secondary">({formatNumber(category.product_count)})</Typography.Text>
-            </Radio>
-          ))}
-        </Radio.Group>
-      </div>
+      <CategoryFilter
+        categories={categories.data ?? []}
+        value={filters.categoryId}
+        onChange={(categoryId) => update({ categoryId, price: undefined })}
+      />
       {maxPrice > minPrice ? (
         <div>
           <Typography.Text strong>Fiyat Aralığı</Typography.Text>

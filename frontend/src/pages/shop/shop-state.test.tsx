@@ -190,6 +190,22 @@ describe('MyOrderDetailPage', () => {
 });
 
 describe('ShopProductPage', () => {
+  it('shows a coded Olist name in a readable form in the title and breadcrumb', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => ({
+      data:
+        url === '/catalog/products/7'
+          ? { ...mouse, name: 'Ayakkabı · 002159', related: [], demand_request: null }
+          : url.endsWith('/also-bought')
+            ? []
+            : { items: [], total: 0, page: 1, page_size: 10 },
+    }));
+    renderRoutes([{ path: '/shop/products/:id', element: <ShopProductPage /> }], '/shop/products/7');
+
+    expect(await screen.findByRole('heading', { name: 'Ayakkabı (ürün 002159)' })).toBeInTheDocument();
+    expect(screen.getByText('SKU: ELK-0001')).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toContain('Ayakkabı (ürün 002159)'));
+  });
+
   it('says the product is no longer sold only on 404', async () => {
     vi.spyOn(api, 'get').mockRejectedValue(new ApiError(404, 'NOT_FOUND', 'Ürün bulunamadı.'));
     renderRoutes([{ path: '/shop/products/:id', element: <ShopProductPage /> }], '/shop/products/7');
