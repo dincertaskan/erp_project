@@ -81,6 +81,15 @@ describe('ShopProductCard', () => {
     expect(screen.getByText('Stokta Yok', { selector: '.ant-typography' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sepete Ekle/ })).toBeDisabled();
   });
+
+  it('shows a coded Olist name in a readable form without changing the product', () => {
+    const coded = { ...mouse, name: 'Ayakkabı · 002159' };
+    renderRoutes([{ path: '/', element: <ShopProductCard product={coded} /> }], '/');
+
+    expect(screen.getByRole('link', { name: 'Ayakkabı (ürün 002159)' })).toBeInTheDocument();
+    expect(screen.getByAltText('Ayakkabı · 002159')).toBeInTheDocument();
+    expect(coded.name).toBe('Ayakkabı · 002159');
+  });
 });
 
 describe('CartPage', () => {
@@ -175,6 +184,16 @@ describe('CartPage', () => {
     fireEvent.change(input, { target: { value: '' } });
     fireEvent.blur(input);
     await waitFor(() => expect(cartStore.get(9)[0].quantity).toBe(1));
+  });
+
+  it('shows a coded Olist name in a readable form in the cart line', async () => {
+    const coded = { ...mouse, name: 'Ayakkabı · 002159' };
+    cartStore.add(9, coded, 1);
+    vi.spyOn(api, 'post').mockResolvedValue({ data: { products: [coded], issues: [] } });
+    renderRoutes([{ path: '/shop/cart', element: <CartPage /> }], '/shop/cart');
+
+    expect(await screen.findByRole('link', { name: 'Ayakkabı (ürün 002159)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ayakkabı (ürün 002159) sepetten çıkar' })).toBeInTheDocument();
   });
 
   it('removes a line and falls back to the empty state', async () => {

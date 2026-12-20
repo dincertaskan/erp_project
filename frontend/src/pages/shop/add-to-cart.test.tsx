@@ -118,12 +118,13 @@ describe('Sepete eklendi bildirimi', () => {
   });
 
   it('is shown when adding from a product card too', async () => {
-    renderRoutes([{ path: '/', element: <ShopProductCard product={mouse} /> }], '/');
+    renderRoutes([{ path: '/', element: <ShopProductCard product={{ ...mouse, name: 'Ayakkabı · 002159' }} /> }], '/');
 
     fireEvent.click(screen.getByRole('button', { name: /Sepete Ekle/ }));
 
     expect(await screen.findByText('Sepete eklendi')).toBeInTheDocument();
-    expect(cartStore.get(9)).toMatchObject([{ quantity: 1 }]);
+    expect(screen.getByText('Ayakkabı (ürün 002159) · 1 adet')).toBeInTheDocument();
+    expect(cartStore.get(9)).toMatchObject([{ quantity: 1, name: 'Ayakkabı · 002159' }]);
   });
 
   it('offers a button-like "Sepete Git" link on the product page', async () => {

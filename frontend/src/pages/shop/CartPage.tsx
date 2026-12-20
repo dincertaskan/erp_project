@@ -18,6 +18,7 @@ import {
 } from 'antd';
 import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { displayProductName } from '@/utils/productName';
 import { ApiError, api } from '@/api/client';
 import type { CartIssue, CartValidation, MyOrderDetail, MyOrderSummary } from '@/api/shop';
 import type { Page } from '@/api/types';
@@ -175,7 +176,7 @@ export function CartPage() {
                         type="text"
                         danger
                         icon={<DeleteOutlined />}
-                        aria-label={`${line.name} sepetten çıkar`}
+                        aria-label={`${displayProductName(line.name)} sepetten çıkar`}
                         onClick={() => remove(line.productId)}
                       />,
                     ]}
@@ -191,7 +192,7 @@ export function CartPage() {
                           />
                         </div>
                       }
-                      title={<Link to={`/shop/products/${line.productId}`}>{line.name}</Link>}
+                      title={<Link to={`/shop/products/${line.productId}`}>{displayProductName(line.name)}</Link>}
                       description={
                         <Space direction="vertical" size={4}>
                           <Typography.Text type="secondary">{formatCurrency(line.price)} / adet</Typography.Text>
@@ -209,7 +210,7 @@ export function CartPage() {
                         value={line.quantity}
                         disabled={unavailable}
                         onChange={(value) => setQuantity(line.productId, Math.max(1, value ?? 1))}
-                        aria-label={`${line.name} adedi`}
+                        aria-label={`${displayProductName(line.name)} adedi`}
                       />
                       <Typography.Text strong style={{ minWidth: 100, textAlign: 'right', display: 'inline-block' }}>
                         {formatCurrency(Number(line.price) * line.quantity)}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { api, ApiError, tokenStorage } from '@/api/client';
 import type { CurrentUser } from '@/api/types';
@@ -72,6 +72,22 @@ describe('ProfilePage', () => {
 });
 
 describe('ChangePasswordPage', () => {
+  it('shows red crosses on unmet password rules only after a submit attempt', async () => {
+    auth.user = baseUser;
+    renderRoutes(routes, '/profile/password');
+    const states = () =>
+      within(screen.getByRole('list', { name: 'Şifre kuralları' }))
+        .getAllByRole('listitem')
+        .map((item) => item.getAttribute('data-state'));
+
+    expect(states()).toEqual(['pending', 'pending', 'pending', 'pending']);
+    fireEvent.change(screen.getByLabelText('Yeni Şifre'), { target: { value: 'yeni' } });
+    expect(states()).toEqual(['pending', 'pending', 'met', 'pending']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Şifreyi Güncelle' }));
+    await waitFor(() => expect(states()).toEqual(['failed', 'failed', 'met', 'failed']));
+  });
+
   it('shows a wrong current password under that field', async () => {
     auth.user = baseUser;
     vi.spyOn(api, 'post').mockRejectedValue(

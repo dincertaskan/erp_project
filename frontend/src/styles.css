@@ -719,6 +719,32 @@ body {
   color: var(--c-success);
 }
 
+.password-rules__item.is-failed {
+  color: var(--c-danger);
+}
+
+/* Henüz sağlanmamış kural: simge genişliğinde nötr gri nokta */
+.password-rules__dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+}
+
+.password-rules__dot::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-text-subtle);
+}
+
+/* Onay kutusu doğrulanmadığında kutunun kenarı da kırmızı olur */
+.ant-form-item-has-error .ant-checkbox-inner {
+  border-color: var(--c-danger);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
