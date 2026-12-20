@@ -74,6 +74,25 @@ export interface DraftsResult {
 /** Teslim beklenen durumlar (arka uçtaki OPEN_PURCHASE_ORDER_STATUSES) */
 export const openPurchaseOrderStatuses: ReadonlySet<PurchaseOrderStatus> = new Set(['ordered', 'partially_received']);
 
+/**
+ * Ürünün teslim beklenen satın alma siparişleri, en eskisi önce. Stok girişi penceresi tedarikçiden gelen malın
+ * sipariş üzerinden teslim alınmasını önermek için kullanır.
+ */
+export function useOpenPurchaseOrdersForProduct(productId: number) {
+  return useQuery({
+    queryKey: queryKeys.purchaseOrders.openForProduct(productId),
+    queryFn: async () => {
+      const { data } = await api.get<Page<PurchaseOrderListItem>>('/purchase-orders', {
+        params: { product_id: productId, status: [...openPurchaseOrderStatuses], page_size: 100 },
+        paramsSerializer: { indexes: null },
+      });
+      // Liste en yeni önce gelir; en eski bekleyen sipariş öne alınır.
+      return { orders: [...data.items].reverse(), total: data.total };
+    },
+    staleTime: 30 * 1000,
+  });
+}
+
 /** Ürün formu ve sipariş formu için aktif tedarikçiler (az sayıda olduğu varsayılır) */
 export function useActiveSuppliers(enabled = true) {
   return useQuery({

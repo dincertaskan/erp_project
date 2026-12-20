@@ -147,7 +147,7 @@ test('stok yetersizken onay reddedilir; depo girişinden sonra sipariş onaylan�
   const movement = warehouse.getByRole('dialog', { name: /^Stok (Girişi|Çıkışı)$/ });
   await expect(movement.getByText(shortProduct.name)).toBeVisible();
   await movement.getByText('Giriş', { exact: true }).click();
-  await movement.getByLabel('Miktar').fill('10');
+  await movement.getByLabel('Gelen adet').fill('10');
   await movement.getByLabel(/Açıklama/).fill('Tedarikçi teslimatı (uçtan uca test)');
   await movement.getByRole('button', { name: 'Kaydet' }).click();
   await expect(warehouse.getByText('Stok 2 adetten 12 adede çıktı.')).toBeVisible();

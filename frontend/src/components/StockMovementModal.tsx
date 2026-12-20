@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Form, Input, InputNumber, Modal, Segmented, Space, Typography } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ApiError, api } from '@/api/client';
+import { useOpenPurchaseOrdersForProduct } from '@/api/purchasing';
 import { availableFromDetails, invalidateStock } from '@/api/stock';
 import type { Product, StockMovementResult } from '@/api/types';
 import { useAuth } from '@/auth/useAuth';
@@ -43,6 +45,53 @@ function movementResultMessage({ movement }: StockMovementResult): string {
   return `Stok ${formatNumber(movement.previous_stock)} adetten ${formatNumber(movement.new_stock)} adede ${verb}.`;
 }
 
+/**
+ * Kayıttan önceki önizleme: "Kayıttan sonra stok: 413 adetten 414 adede çıkacak". Miktar girilmemişken ya da
+ * mevcut stoktan fazla çıkış yazılmışken stok değişmeyeceği için yalnızca mevcut stok gösterilir.
+ */
+function movementPreviewText(type: ManualMovementType, currentStock: number, quantity: number): string {
+  const current = formatNumber(currentStock);
+  if (!quantity || quantity < 0) return `Kayıttan sonra stok: ${current} adet (değişmeyecek)`;
+  if (type === 'out' && quantity > currentStock) {
+    return `Kayıttan sonra stok: ${current} adet (mevcut stoktan fazla çıkış yapılamaz)`;
+  }
+  const next = type === 'in' ? currentStock + quantity : currentStock - quantity;
+  const verb = type === 'in' ? 'çıkacak' : 'inecek';
+  return `Kayıttan sonra stok: ${current} adetten ${formatNumber(next)} adede ${verb}`;
+}
+
+const quantityLabels: Record<ManualMovementType, string> = {
+  in: 'Gelen adet',
+  out: 'Çıkan adet',
+};
+
+/** Ürünün teslim beklenen satın alma siparişi varsa tedarikçi malının sipariş üzerinden teslim alınması önerilir. */
+function OpenPurchaseOrderNotice({ productId, onNavigate }: { productId: number; onNavigate: () => void }) {
+  const { data } = useOpenPurchaseOrdersForProduct(productId);
+  const oldest = data?.orders[0];
+  if (!oldest) return null;
+  const others = data.total - 1;
+  return (
+    <Alert
+      type="info"
+      showIcon
+      style={{ marginBottom: 16 }}
+      message={
+        <>
+          Bu ürün için bekleyen {oldest.code} siparişi var
+          {others > 0 ? ` (+${formatNumber(others)} sipariş daha)` : ''}. Tedarikçiden gelen malı Satın Alma Siparişleri
+          sayfasından teslim almanız önerilir.
+        </>
+      }
+      action={
+        <Link to={`/purchase-orders/${oldest.id}`} onClick={onNavigate}>
+          Siparişi aç
+        </Link>
+      }
+    />
+  );
+}
+
 export function StockMovementModal({ product, initialType = 'in', ...rest }: StockMovementModalProps) {
   if (!product) return null;
   // Her açılışta form ve önizleme sıfırdan kurulur.
@@ -68,6 +117,7 @@ function MovementDialog({
   const quantity = Form.useWatch('quantity', form) ?? 0;
 
   const newStock = type === 'in' ? currentStock + quantity : currentStock - quantity;
+  const preview = movementPreviewText(type, currentStock, quantity);
   // Kritik: 0 < stok < eşik; stok 0'a inerse ürün kritik değil, tükenmiş sayılır.
   const statusAfter =
     type === 'out' && quantity > 0 && newStock >= 0 ? getStockStatus(newStock, product.critical_threshold) : null;
@@ -126,6 +176,8 @@ function MovementDialog({
         </div>
       </Space>
 
+      {type === 'in' ? <OpenPurchaseOrderNotice productId={product.id} onNavigate={onClose} /> : null}
+
       <Form
         form={form}
         layout="vertical"
@@ -145,7 +197,8 @@ function MovementDialog({
         </Form.Item>
         <Form.Item
           name="quantity"
-          label="Miktar"
+          label={quantityLabels[type]}
+          extra="Yeni toplamı değil, gelen ya da çıkan adedi yazın"
           dependencies={['movement_type']}
           rules={[
             { required: true, message: 'Miktar zorunludur.' },
@@ -186,11 +239,9 @@ function MovementDialog({
         </Form.Item>
       </Form>
 
-      {quantity > 0 && newStock >= 0 ? (
-        <Typography.Paragraph style={{ marginBottom: 8 }}>
-          Stok <strong>{formatNumber(currentStock)}</strong> → <strong>{formatNumber(newStock)}</strong> olacak.
-        </Typography.Paragraph>
-      ) : null}
+      <Typography.Paragraph className="movement-preview" strong style={{ marginBottom: 8 }} aria-live="polite">
+        {preview}
+      </Typography.Paragraph>
       {warning ? <Alert type="warning" showIcon message={warning} style={{ marginBottom: 8 }} /> : null}
       <Typography.Text type="secondary">İşlemi yapan: {user?.full_name}</Typography.Text>
     </Modal>
