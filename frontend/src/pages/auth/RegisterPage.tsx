@@ -94,7 +94,13 @@ export function RegisterPage() {
             </Form.Item>
           </Col>
           <Col xs={24} sm={12}>
-            <Form.Item label="Şifre" name="password" rules={passwordRules}>
+            <Form.Item
+              label="Şifre"
+              name="password"
+              rules={passwordRules}
+              // Kural hataları yazarken değil, ilk gönderme denemesinden sonra gösterilir.
+              validateTrigger={submitAttempted ? ['onChange', 'onBlur'] : []}
+            >
               <Input.Password autoComplete="new-password" />
             </Form.Item>
             <PasswordStrength value={password} showErrors={submitAttempted} />
