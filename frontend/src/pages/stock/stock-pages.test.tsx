@@ -53,6 +53,10 @@ beforeEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Stok penceresinin miktar alanı: girişte "Gelen adet", çıkışta "Çıkan adet" */
+const quantityLabel = /^(Gelen|Çıkan) adet$/;
+const preview = () => document.querySelector('.movement-preview');
+
 function renderModal(product: MovementProduct, initialType: 'in' | 'out' = 'in', initialQuantity?: number) {
   const onClose = vi.fn();
   renderRoutes(
@@ -85,17 +89,17 @@ describe('StockMovementModal', () => {
   it('previews the new stock and warns before falling below the minimum', async () => {
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText('Çıkan adet'), { target: { value: '5' } });
 
     expect(await screen.findByText('İşlem sonrası ürün kritik stoka düşecek.')).toBeInTheDocument();
-    expect(screen.getByText(/olacak/).textContent).toBe('Stok 12 → 7 olacak.');
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adetten 7 adede inecek');
     expect(screen.getByText('İşlemi yapan: Ayşe Kaya')).toBeInTheDocument();
   });
 
   it('warns that the product runs out instead of falling critical when stock reaches zero', async () => {
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '12' } });
 
     expect(await screen.findByText('İşlem sonrası ürün tükenecek.')).toBeInTheDocument();
     expect(screen.queryByText('İşlem sonrası ürün kritik stoka düşecek.')).not.toBeInTheDocument();
@@ -105,7 +109,7 @@ describe('StockMovementModal', () => {
     const post = vi.spyOn(api, 'post');
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('Çıkış işlemlerinde açıklama zorunludur.')).toBeInTheDocument();
@@ -116,7 +120,7 @@ describe('StockMovementModal', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue(movementResult(12, 62));
     const onClose = renderModal(mouse, 'in');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '50' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '50' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -137,7 +141,7 @@ describe('StockMovementModal', () => {
     );
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '10' } });
     fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: 'Sayım farkı' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
@@ -162,28 +166,110 @@ describe('StockMovementModal type and quantity', () => {
   it('starts with an empty quantity and a hint', () => {
     renderModal(mouse, 'in');
 
-    const quantity = screen.getByLabelText('Miktar');
+    const quantity = screen.getByLabelText('Gelen adet');
     expect(quantity).toHaveValue('');
     expect(quantity).toHaveAttribute('placeholder', 'Miktar girin');
+    expect(screen.getByText('Yeni toplamı değil, gelen ya da çıkan adedi yazın')).toBeInTheDocument();
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adet (değişmeyecek)');
   });
 
   it('fills a suggested quantity', () => {
     renderModal(mouse, 'in', 2);
 
-    expect(screen.getByLabelText('Miktar')).toHaveValue('2');
-    expect(screen.getByText(/olacak/)).toHaveTextContent('Stok 12 → 14 olacak.');
+    expect(screen.getByLabelText('Gelen adet')).toHaveValue('2');
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adetten 14 adede çıkacak');
   });
 
   it('tells how far the stock went down after a stock out', async () => {
     vi.spyOn(api, 'post').mockResolvedValue(movementResult(414, 413));
     const onClose = renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: 'Sayım farkı' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(await screen.findByText('Stok 414 adetten 413 adede indi.')).toBeInTheDocument();
+  });
+});
+
+describe('StockMovementModal open purchase orders', () => {
+  const purchaseOrder = (id: number, code: string, status = 'ordered') => ({
+    id,
+    code,
+    status,
+    supplier: { id: 1, name: 'Anadolu Tedarik' },
+    order_date: '2026-11-20',
+    expected_date: '2026-11-27',
+    is_late: false,
+    line_count: 1,
+    total_cost: '100.00',
+    created_at: '2026-11-20T10:00:00Z',
+  });
+
+  function mockOpenOrders(items: ReturnType<typeof purchaseOrder>[]) {
+    return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/purchase-orders') return { data: { items, total: items.length, page: 1, page_size: 100 } };
+      throw new Error(`unexpected ${url}`);
+    });
+  }
+
+  it('suggests receiving the oldest open purchase order and still allows a direct entry', async () => {
+    // Liste en yeni önce gelir: SAT-...-000009 en eski bekleyen sipariştir.
+    const get = mockOpenOrders([
+      purchaseOrder(12, 'SAT-2026-000012', 'partially_received'),
+      purchaseOrder(9, 'SAT-2026-000009'),
+    ]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue(movementResult(12, 13));
+    const onClose = renderModal(mouse, 'in');
+
+    const notice = await screen.findByText(/Bu ürün için bekleyen SAT-2026-000009 siparişi var/);
+    expect(notice).toHaveTextContent(
+      'Bu ürün için bekleyen SAT-2026-000009 siparişi var (+1 sipariş daha). Tedarikçiden gelen malı Satın Alma Siparişleri sayfasından teslim almanız önerilir.',
+    );
+    expect(screen.getByRole('link', { name: 'Siparişi aç' })).toHaveAttribute('href', '/purchase-orders/9');
+    expect(get).toHaveBeenCalledWith(
+      '/purchase-orders',
+      expect.objectContaining({
+        params: { product_id: 7, status: ['ordered', 'partially_received'], page_size: 100 },
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Gelen adet'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledWith(
+      '/stock/movements',
+      expect.objectContaining({ movement_type: 'in', quantity: 1 }),
+    );
+  });
+
+  it('closes the dialog when the purchase order link is followed', async () => {
+    mockOpenOrders([purchaseOrder(9, 'SAT-2026-000009')]);
+    const onClose = renderModal(mouse, 'in');
+
+    const link = await screen.findByRole('link', { name: 'Siparişi aç' });
+    expect(screen.getByText(/SAT-2026-000009 siparişi var\. Tedarikçiden/)).toBeInTheDocument();
+    fireEvent.click(link);
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('shows no notice without an open purchase order', async () => {
+    const get = mockOpenOrders([]);
+    renderModal(mouse, 'in');
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(screen.queryByText(/bekleyen/)).not.toBeInTheDocument();
+  });
+
+  it('hides the notice for a stock out', async () => {
+    mockOpenOrders([purchaseOrder(9, 'SAT-2026-000009')]);
+    renderModal(mouse, 'in');
+    expect(await screen.findByText(/bekleyen SAT-2026-000009/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Çıkış'));
+
+    await waitFor(() => expect(screen.queryByText(/bekleyen SAT-2026-000009/)).not.toBeInTheDocument());
   });
 });
 
@@ -202,12 +288,12 @@ describe('StockMovementModal validation', () => {
     const post = vi.spyOn(api, 'post');
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '13' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '13' } });
     fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: 'Sayım farkı' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('Yetersiz stok. Mevcut: 12.')).toBeInTheDocument();
-    expect(screen.queryByText(/olacak/)).not.toBeInTheDocument();
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adet (mevcut stoktan fazla çıkış yapılamaz)');
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -217,7 +303,7 @@ describe('StockMovementModal validation', () => {
     });
     const onClose = renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '12' } });
     fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: '  Fire  ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
@@ -234,7 +320,7 @@ describe('StockMovementModal validation', () => {
     const post = vi.spyOn(api, 'post');
     renderModal(mouse, 'out');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Açıklama'), { target: { value: '  ab ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
@@ -245,7 +331,7 @@ describe('StockMovementModal validation', () => {
   it('limits the reason to 500 characters', async () => {
     renderModal(mouse, 'in');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '1' } });
     fireEvent.change(screen.getByLabelText('Açıklama (isteğe bağlı)'), { target: { value: 'x'.repeat(501) } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
@@ -255,13 +341,14 @@ describe('StockMovementModal validation', () => {
   it('switches to stock out rules when the type changes', async () => {
     renderModal(mouse, 'in');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '20' } });
-    expect(await screen.findByText(/olacak/)).toHaveTextContent('Stok 12 → 32 olacak.');
+    fireEvent.change(screen.getByLabelText('Gelen adet'), { target: { value: '20' } });
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adetten 32 adede çıkacak');
 
     fireEvent.click(screen.getByText('Çıkış'));
 
     expect(await screen.findByLabelText('Açıklama')).toHaveAttribute('placeholder', 'Örn: Sayım farkı, fire');
-    expect(screen.queryByText(/olacak/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Çıkan adet')).toHaveValue('20');
+    expect(preview()).toHaveTextContent('Kayıttan sonra stok: 12 adet (mevcut stoktan fazla çıkış yapılamaz)');
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
     expect(await screen.findByText('Yetersiz stok. Mevcut: 12.')).toBeInTheDocument();
   });
@@ -270,7 +357,7 @@ describe('StockMovementModal validation', () => {
     vi.spyOn(api, 'post').mockRejectedValue(new ApiError(500, 'ERROR', 'İşlem sırasında bir hata oluştu.'));
     const onClose = renderModal(mouse, 'in');
 
-    fireEvent.change(screen.getByLabelText('Miktar'), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(quantityLabel), { target: { value: '5' } });
     fireEvent.click(screen.getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('İşlem sırasında bir hata oluştu.')).toBeInTheDocument();

@@ -83,6 +83,7 @@ export const queryKeys = {
   purchaseOrders: {
     all: ['purchase-orders'] as const,
     detail: (id: number | string) => ['purchase-orders', String(id)] as const,
+    openForProduct: (productId: number) => ['purchase-orders', 'open-for-product', productId] as const,
     products: (term: string | null) => ['purchase-order-products', term] as const,
   },
 

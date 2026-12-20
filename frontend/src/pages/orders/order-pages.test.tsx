@@ -249,7 +249,7 @@ describe('OrderDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Kablosuz Mouse için stok girişi yap' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Stok Girişi' });
-    expect(within(dialog).getByLabelText('Miktar')).toHaveValue('3');
+    expect(within(dialog).getByLabelText('Gelen adet')).toHaveValue('3');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
 
     expect(await screen.findByText('Stok 2 adetten 5 adede çıktı.')).toBeInTheDocument();
@@ -362,7 +362,7 @@ describe('OrderDetailPage', () => {
     const number = within(dialog).getByLabelText('Takip Numarası');
     expect(number).toHaveValue('YK-123456789');
     fireEvent.change(number, { target: { value: 'MNG-998877' } });
-    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'MNG Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)'), { target: { value: 'MNG Kargo' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Kaydet' }));
 
     await waitFor(() =>

@@ -41,6 +41,16 @@ beforeEach(() => {
 });
 
 describe('ship dialog', () => {
+  it('explains the tracking number format and marks the carrier optional', async () => {
+    renderShip();
+    const dialog = await openShipDialog();
+
+    expect(
+      within(dialog).getByText('5 ile 40 karakter arası, harf, rakam ve tire. Örnek: YK-123456789'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)')).toBeInTheDocument();
+  });
+
   it('requires a tracking number before shipping', async () => {
     const post = vi.spyOn(api, 'post');
     renderShip();
@@ -73,7 +83,9 @@ describe('ship dialog', () => {
     const dialog = await openShipDialog();
 
     fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: '  YK-123456789 ' } });
-    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'Aras Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)'), {
+      target: { value: 'Aras Kargo' },
+    });
     submit(dialog);
 
     await waitFor(() => expect(onDone).toHaveBeenCalledWith(updated));
@@ -98,15 +110,17 @@ describe('ship dialog', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { ...order, status: 'shipped' } });
     renderShip();
     let dialog = await openShipDialog();
-    expect(within(dialog).getByLabelText('Kargo Firması')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)')).toHaveValue('');
 
     fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-123456789' } });
-    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'Aras Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)'), {
+      target: { value: 'Aras Kargo' },
+    });
     submit(dialog);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     dialog = await openShipDialog();
-    expect(within(dialog).getByLabelText('Kargo Firması')).toHaveValue('Aras Kargo');
+    expect(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)')).toHaveValue('Aras Kargo');
     fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-987654321' } });
     submit(dialog);
     await waitFor(() =>
@@ -123,7 +137,7 @@ describe('ship dialog', () => {
     const dialog = await openShipDialog();
 
     fireEvent.change(within(dialog).getByLabelText('Takip Numarası'), { target: { value: 'YK-123456789' } });
-    fireEvent.change(within(dialog).getByLabelText('Kargo Firması'), { target: { value: 'MNG Kargo' } });
+    fireEvent.change(within(dialog).getByLabelText('Kargo Firması (isteğe bağlı)'), { target: { value: 'MNG Kargo' } });
     submit(dialog);
 
     expect(await screen.findByText('Olmadı.')).toBeInTheDocument();
@@ -151,7 +165,7 @@ describe('ship dialog', () => {
       '/',
     );
 
-    expect(await screen.findByLabelText('Kargo Firması')).toHaveValue('Yurtiçi Kargo');
+    expect(await screen.findByLabelText('Kargo Firması (isteğe bağlı)')).toHaveValue('Yurtiçi Kargo');
   });
 
   it('keeps the dialog open and shows the server error under the field', async () => {

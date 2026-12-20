@@ -1283,6 +1283,18 @@ h5.ant-typography.pick-list__subtitle {
   background: #b91c1c;
 }
 
+/* Barkod tarama penceresindeki elle giriş etiketi; kamera yoksa kalın ve belirgin */
+.barcode-manual-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.barcode-manual-label--muted {
+  font-weight: 400;
+  color: var(--c-text-secondary);
+}
+
 /* Sipariş detayındaki stok yetersiz uyarısı: her eksik ürün ve yanında stok girişi düğmesi */
 .shortage-list {
   margin: 4px 0 0;
