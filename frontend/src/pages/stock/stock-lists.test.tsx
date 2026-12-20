@@ -98,6 +98,20 @@ const lowMouse: CriticalProduct = {
   sold_last_30_days: 1200,
 };
 
+// Kritik eşiği 0 olsa da stoğu biten aktif ürün Tükenenler sekmesinde görünür.
+const emptyMouse: CriticalProduct = {
+  ...lowMouse,
+  id: 9,
+  sku: 'ELK-0009',
+  name: 'Kablolu Mouse',
+  stock: 0,
+  min_stock: 0,
+  critical_threshold: 0,
+  stock_status: 'out_of_stock',
+  shortage: 0,
+  sold_last_30_days: 0,
+};
+
 beforeEach(() => {
   vi.restoreAllMocks();
 });
@@ -175,11 +189,20 @@ describe('StockMovementsPage', () => {
 });
 
 describe('CriticalStockPage', () => {
-  function mockGet(count: number, items: CriticalProduct[] = [lowMouse]) {
-    return vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+  function mockGet(count: number, items: CriticalProduct[] = [lowMouse], outOfStock: CriticalProduct[] = [emptyMouse]) {
+    return vi.spyOn(api, 'get').mockImplementation(async (url: string, config?: { params?: unknown }) => {
       if (url === '/categories') return { data: [electronics] };
       if (url === '/stock/critical/count') return { data: { count } };
       if (url === '/stock/critical') return { data: page(items) };
+      if (url === '/stock/out-of-stock') {
+        // Sekme başlığındaki sayı için tek kayıtlık sayfa istenir.
+        return {
+          data:
+            (config?.params as { page_size?: number } | undefined)?.page_size === 1
+              ? { ...page(outOfStock.slice(0, 1)), total: outOfStock.length }
+              : page(outOfStock),
+        };
+      }
       throw new Error(`unexpected GET ${url}`);
     });
   }
@@ -202,13 +225,75 @@ describe('CriticalStockPage', () => {
     expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
     for (const [title, hint] of [
       ['SKU', termHints.sku],
-      ['Kritik Eşik', termHints.criticalThreshold],
+      ['Kritik eşik', termHints.criticalThreshold],
       ['Eksik Miktar', termHints.shortage],
     ]) {
       expect(screen.getByRole('columnheader', { name: new RegExp(`^${title}`) })).toContainElement(
         screen.getByRole('img', { name: hint }),
       );
     }
+  });
+
+  it('explains the page and keeps the critical list in the first tab', async () => {
+    signIn('warehouse');
+    mockGet(1);
+    renderPage();
+
+    expect(
+      screen.getByText(
+        'Stoğu kritik eşiğin altına inen ürünler burada listelenir. Stoğu tamamen biten ürünler Tükenenler sekmesindedir.',
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Kritik (1)', selected: true })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Tükenenler (1)', selected: false })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Kablosuz Mouse' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Kablolu Mouse' })).not.toBeInTheDocument();
+  });
+
+  it('lists out-of-stock products in their own tab without changing the critical count', async () => {
+    signIn('warehouse');
+    mockGet(1);
+    const { router } = renderPage();
+
+    fireEvent.click(await screen.findByRole('tab', { name: /Tükenenler/ }));
+
+    const row = (await screen.findByRole('link', { name: 'Kablolu Mouse' })).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Stokta Yok')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?sekme=tukenenler');
+    expect(screen.getByRole('tab', { name: 'Kritik (1)' })).toBeInTheDocument();
+
+    // Tükenen ürüne de stok girişi yapılabilir.
+    fireEvent.click(within(row).getByRole('button', { name: /Giriş/ }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Kablolu Mouse');
+  });
+
+  it('opens the out-of-stock tab from the address and filters it by category', async () => {
+    signIn('admin');
+    const get = mockGet(1);
+    renderRoutes([{ path: '/stock/critical', element: <CriticalStockPage /> }], '/stock/critical?sekme=tukenenler');
+
+    expect(await screen.findByRole('tab', { name: /Tükenenler/, selected: true })).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'Kablolu Mouse' });
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kategori' }));
+    fireEvent.click(await screen.findByTitle('Elektronik'));
+
+    await waitFor(() => {
+      const calls = get.mock.calls.filter(
+        ([url, config]) =>
+          url === '/stock/out-of-stock' && (config?.params as { page_size?: number } | undefined)?.page_size !== 1,
+      );
+      expect(calls[calls.length - 1][1]?.params).toMatchObject({ category_id: [1] });
+    });
+    expect(screen.getByRole('button', { name: /Satın Alma Taslağı Oluştur/ })).toBeInTheDocument();
+  });
+
+  it('shows an empty message when nothing is out of stock', async () => {
+    signIn('warehouse');
+    mockGet(1, [lowMouse], []);
+    renderRoutes([{ path: '/stock/critical', element: <CriticalStockPage /> }], '/stock/critical?sekme=tukenenler');
+
+    expect(await screen.findByText('Stoğu tükenen aktif ürün yok.')).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: 'Tükenenler (0)' })).toBeInTheDocument();
   });
 
   it('shows an empty message when a category filter has no critical products', async () => {

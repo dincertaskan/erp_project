@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Select } from 'antd';
 import { FieldLabel } from './FieldLabel';
 
@@ -23,5 +23,19 @@ describe('FieldLabel', () => {
 
     expect(screen.getByText('Asistana sorunuz')).toBeInTheDocument();
     expect(container.firstElementChild).toHaveClass('field-label--stacked');
+  });
+
+  it('shows a focusable hint next to the label', async () => {
+    render(
+      <FieldLabel label="Kategori filtresi" layout="stacked" hint="Yalnızca seçilen kategorinin satışlarını gösterir">
+        <Select aria-label="Kategori filtresi" placeholder="Tümü" options={[]} />
+      </FieldLabel>,
+    );
+
+    expect(screen.getByText('Kategori filtresi')).toHaveAttribute('aria-hidden', 'true');
+    const icon = screen.getByLabelText('Yalnızca seçilen kategorinin satışlarını gösterir');
+    expect(icon).toHaveAttribute('tabindex', '0');
+    fireEvent.focus(icon);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Yalnızca seçilen kategorinin satışlarını gösterir');
   });
 });

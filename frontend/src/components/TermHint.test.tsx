@@ -18,13 +18,13 @@ describe('TermTitle', () => {
     const onHeaderClick = vi.fn();
     render(
       <div onClick={onHeaderClick}>
-        <TermTitle title="Min. Stok" hint={termHints.minStock} />
+        <TermTitle title="Kritik eşik" hint={termHints.criticalThreshold} />
       </div>,
     );
 
-    fireEvent.click(screen.getByRole('img', { name: termHints.minStock }));
+    fireEvent.click(screen.getByRole('img', { name: termHints.criticalThreshold }));
     expect(onHeaderClick).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Min. Stok'));
+    fireEvent.click(screen.getByText('Kritik eşik'));
     expect(onHeaderClick).toHaveBeenCalledTimes(1);
   });
 });
@@ -32,8 +32,11 @@ describe('TermTitle', () => {
 describe('termHints', () => {
   it('describes the critical threshold the way stock status is computed', () => {
     // "altına inen": eşiğe eşit stok yeterlidir, eşiğin altı kritiktir, 0 stokta yoktur.
-    expect(termHints.criticalThreshold).toMatch(/^Kritik eşik: bu miktarın altına inen ürün kritik stokta sayılır/);
-    expect(termHints.criticalThreshold).toContain('stoğu 0 olan ürün Stokta Yok sayılır');
+    expect(termHints.criticalThreshold).toMatch(
+      /^Kritik eşik: stoğu bu miktarın altına inen ürün kritik stokta sayılır/,
+    );
+    expect(termHints.criticalThreshold).toContain('stoğu 0 olan ürün tükenmiş sayılır');
+    expect(termHints.criticalThreshold).toContain('Ürün kartında girilir');
     expect(getStockStatus(10, 10)).toBe('sufficient');
     expect(getStockStatus(9, 10)).toBe('critical');
     expect(getStockStatus(0, 10)).toBe('out_of_stock');

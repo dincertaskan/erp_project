@@ -224,7 +224,7 @@ Türlere göre sayılar: Yeni 24, Değişti 25, Durum güncellemesi 9, Kaldırı
 
   | No | Alan | Gereksinim | Öncelik |
   |---|---|---|---|
-  | FR-06 | Ürün | Yönetici ürünü ad, kod (SKU), kategori, satış fiyatı, maliyet, minimum stok, açıklama, görsel, varsayılan tedarikçi ve tedarik süresiyle ekleyebilmeli ve düzenleyebilmelidir. Kategori seçilince SKU önerilmeli, boş bırakılırsa otomatik üretilmelidir. Başlangıç stoğu yalnızca ürün eklenirken girilmeli ve stok hareketi olarak kaydedilmeli; sonraki değişiklikler stok işlemleriyle yapılmalıdır. | Zorunlu |
+  | FR-06 | Ürün | Yönetici ürünü ad, kod (SKU), kategori, satış fiyatı, maliyet, kritik eşik, açıklama, görsel, varsayılan tedarikçi ve tedarik süresiyle ekleyebilmeli ve düzenleyebilmelidir. Kategori seçilince SKU önerilmeli, boş bırakılırsa otomatik üretilmelidir. Başlangıç stoğu yalnızca ürün eklenirken girilmeli ve stok hareketi olarak kaydedilmeli; sonraki değişiklikler stok işlemleriyle yapılmalıdır. | Zorunlu |
 
 - **Gerekçe:** Başlangıç stoğunun hareket kaydı olmadan yazılması FR-09'u ihlal ediyordu; satın alma için tedarikçi ve tedarik süresi ürüne eklendi.
 - **Kanıt:** #66, #100; `backend/tests/test_sku.py`, `backend/tests/test_products.py`; `docs/api.md`, `POST /products`.
@@ -236,7 +236,7 @@ Türlere göre sayılar: Yeni 24, Değişti 25, Durum güncellemesi 9, Kaldırı
 
   | No | Alan | Gereksinim | Öncelik |
   |---|---|---|---|
-  | FR-10 | Stok | Stoğu sıfırdan büyük ve kritik eşiğin altında olan (0 < stok < eşik) aktif ürünler kritik stok olarak işaretlenmeli ve en kritik olan önce listelenmelidir; stoğu sıfır olan ürünler "Stokta Yok" olarak ayrı gösterilmelidir. Kritik eşik ürünün minimum stoğudur. Dinamik yeniden sipariş noktası açıksa eşik, ürünün satış geçmişinden tedarik süresi boyunca beklenen talebin üst kantili olarak hesaplanmalı; hesaplanamayan ürünlerde minimum stok kullanılmalıdır. Tüm ekranlar (dashboard, menü rozeti, kritik stok listesi, ürün filtresi) aynı tanımı kullanmalıdır. | Zorunlu |
+  | FR-10 | Stok | Stoğu sıfırdan büyük ve kritik eşiğin altında olan (0 < stok < eşik) aktif ürünler kritik stok olarak işaretlenmeli ve en kritik olan önce listelenmelidir; stoğu sıfır olan ürünler "Stokta Yok" olarak ayrı gösterilmelidir. Kritik eşik ürünün minimum stoğudur. Dinamik yeniden sipariş noktası açıksa eşik, ürünün satış geçmişinden tedarik süresi boyunca beklenen talebin üst kantili olarak hesaplanmalı; hesaplanamayan ürünlerde ürün kartında girilen kritik eşik kullanılmalıdır. Tüm ekranlar (dashboard, menü rozeti, kritik stok listesi, ürün filtresi) aynı tanımı kullanmalıdır. | Zorunlu |
 
 - **Gerekçe:** Ekranlar arasında farklı kritik stok sayıları görülmesi üzerine tanım tek yerde toplandı (PBI-07). Dinamik yeniden sipariş noktası 1. dönemde eklendi (PBI-47); varsayılan olarak kapalıdır (`DYNAMIC_REORDER_POINT=false`), hizmet düzeyi varsayılanı 0,95, tedarik süresi varsayılanı 7 gündür.
 - **Kanıt:** #57 (PBI-07), #91, #98; `backend/migrations/versions/0015_product_reorder_point.py`; `backend/tests/test_reorder_point.py`, `backend/tests/test_stock.py`; README, "Dinamik yeniden sipariş noktası"; `docs/mimari.md`, "Sipariş onayı" ayrıntıları; `docs/kullanici-kilavuzu.md`, "Kritik stok".
@@ -820,7 +820,7 @@ Türlere göre sayılar: Yeni 24, Değişti 25, Durum güncellemesi 9, Kaldırı
 
   | Terim | Tanım |
   |---|---|
-  | Kritik eşik | Kritik stok kararında kullanılan miktar: dinamik yeniden sipariş noktası açık ve hesaplanmışsa yeniden sipariş noktası, değilse minimum stok. |
+  | Kritik eşik | Kritik stok kararında kullanılan miktar: dinamik yeniden sipariş noktası açık ve hesaplanmışsa yeniden sipariş noktası, değilse ürün kartında girilen kritik eşik. |
   | Yeniden sipariş noktası | Ürünün satış geçmişinden, tedarik süresi boyunca beklenen talebin üst kantili olarak hesaplanan kritik eşik. |
   | Tedarik süresi | Bir ürünün tedarikçiye sipariş verildikten sonra gelmesi için beklenen gün sayısı. |
   | Tedarikçi | Ürünlerin satın alındığı firma. |

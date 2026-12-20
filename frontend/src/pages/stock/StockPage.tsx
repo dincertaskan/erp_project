@@ -102,7 +102,7 @@ export function StockPage() {
       ),
     },
     {
-      title: <TermTitle title="Min. Stok" hint={termHints.minStock} />,
+      title: <TermTitle title="Kritik eşik" hint={termHints.criticalThreshold} />,
       dataIndex: 'min_stock',
       align: 'right',
       render: (_, row) => formatNumber(row.min_stock),

@@ -178,10 +178,10 @@ Sistem stok durumunu her ekranda aynı kuralla belirler:
 | Durum | Kural |
 |---|---|
 | Stokta Yok | Stok 0 |
-| Kritik | Stok 0'dan büyük ama minimum stok seviyesinin altında (0 < stok < minimum) |
-| Yeterli | Stok, minimum stok seviyesine eşit ya da üstünde |
+| Kritik | Stok 0'dan büyük ama kritik eşiğin altında (0 < stok < kritik eşik) |
+| Yeterli | Stok, kritik eşiğe eşit ya da üstünde |
 
-Dinamik yeniden sipariş noktası açıksa minimum stok yerine ürünün satış geçmişinden hesaplanan kritik eşik kullanılır; eşiği hesaplanmamış ürünlerde minimum stok geçerlidir. Bu durumda ürün detayında "Minimum Stok" kartının altında "Satış geçmişine göre kritik eşik" görünür; "Kritik Stok" sayfasındaki "Kritik Eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Min. Stok", "Kritik Eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
+Kritik eşik ürün kartında girilir. Dinamik yeniden sipariş noktası açıksa ürün kartındaki kritik eşik yerine ürünün satış geçmişinden hesaplanan eşik kullanılır; eşiği hesaplanmamış ürünlerde ürün kartındaki kritik eşik geçerlidir. Bu durumda ürün detayında "Kritik eşik" kartının altında "Satış geçmişine göre hesaplanan eşik" görünür; "Kritik Stok" sayfasındaki "Kritik eşik" sütunu ve "Eksik Miktar" bu eşiğe göredir. Tablolarda "SKU", "Kritik eşik" ve "Eksik Miktar" başlıklarının yanındaki soru işareti simgesinin üzerine gelince ya da simgeye klavyeyle odaklanınca kısa açıklama görünür.
 
 "Genel Bakış"taki "Kritik Stoktaki Ürün" kartı, menüdeki rozet, "Kritik Stok" sayfası ve "Ürünler" sayfasındaki "Kritik" filtresi aynı ürünleri sayar. Stokta olmayan ürünler kritik sayılmaz; bunları "Ürünler" sayfasında "Stok durumu" filtresinden "Stokta Yok" seçerek görün.
 

@@ -51,8 +51,8 @@ describe('ReportsPage', () => {
     const salesCalls = () => get.mock.calls.filter(([url]) => url === '/reports/sales').length;
     const before = salesCalls();
 
-    expect(screen.getByText('Gruplama')).toBeInTheDocument();
-    const grouping = screen.getByRole('radiogroup', { name: 'Gruplama' });
+    expect(screen.getByText('Gruplama (satırlar neye göre toplansın)')).toBeInTheDocument();
+    const grouping = screen.getByRole('radiogroup', { name: 'Gruplama (satırlar neye göre toplansın)' });
     expect(
       within(grouping)
         .getAllByRole('radio')
@@ -95,7 +95,9 @@ describe('ReportsPage', () => {
     );
     expect(screen.queryByText(/Son listelenen rapor indirildi/)).not.toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Gruplama' })).getByText('Ay'));
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Gruplama (satırlar neye göre toplansın)' })).getByText('Ay'),
+    );
     fireEvent.click(screen.getByRole('button', { name: "Excel'e Aktar" }));
     await waitFor(() => expect(download).toHaveBeenCalledTimes(2));
     expect(download).toHaveBeenLastCalledWith(
@@ -129,9 +131,32 @@ describe('ReportsPage', () => {
 
     await screen.findByText('Toplam');
     expect(screen.getAllByLabelText('Tarih aralığı')).toHaveLength(2);
-    expect(screen.getByRole('combobox', { name: 'Kategori' })).toBeInTheDocument();
-    expect(screen.getByRole('radiogroup', { name: 'Gruplama' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Kategori filtresi' })).toBeInTheDocument();
+    expect(screen.getByText('Kategori filtresi')).toBeInTheDocument();
+    expect(screen.getByLabelText('Yalnızca seçilen kategorinin satışlarını gösterir')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Gruplama (satırlar neye göre toplansın)' })).toBeInTheDocument();
     expect(screen.getByText('Tümü')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: "Excel'e Aktar" })).toHaveTextContent('Excel');
+    expect(screen.getByRole('button', { name: "Excel'e Aktar" })).toHaveTextContent("Excel'e Aktar");
+  });
+
+  it('notes that a category filter grouped by category gives a single row', async () => {
+    vi.spyOn(api, 'get').mockImplementation(async (url: string) => {
+      if (url === '/categories') return { data: [{ id: 4, name: 'Elektronik', color: '#1677ff', is_active: true }] };
+      return { data: report };
+    });
+    renderRoutes([{ path: '/reports', element: <ReportsPage /> }], '/reports');
+    await screen.findByText('Toplam');
+    const note = 'Kategori filtresi seçiliyken kategoriye göre gruplama tek satırlık bir rapor verir.';
+    const grouping = screen.getByRole('radiogroup', { name: 'Gruplama (satırlar neye göre toplansın)' });
+
+    fireEvent.click(within(grouping).getByText('Kategori'));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Kategori filtresi' }));
+    fireEvent.click(await screen.findByTitle('Elektronik'));
+    expect(screen.getByText(note)).toBeInTheDocument();
+
+    fireEvent.click(within(grouping).getByText('Ürün'));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
   });
 });

@@ -152,6 +152,7 @@ class PurchaseOrderService:
         supplier_id: int | None,
         search: str | None,
         late: bool,
+        product_id: int | None = None,
     ) -> Page[PurchaseOrderListItem]:
         on = today()
         rows, total = self.orders.list(
@@ -159,6 +160,7 @@ class PurchaseOrderService:
             supplier_id=supplier_id,
             search=search,
             late_on=on if late else None,
+            product_id=product_id,
             offset=page.offset,
             limit=page.page_size,
         )

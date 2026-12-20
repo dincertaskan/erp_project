@@ -4,7 +4,7 @@ from collections.abc import Collection, Sequence
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload, selectinload
 
@@ -138,6 +138,7 @@ class PurchaseOrderRepository:
         search: str | None,
         late_on: date | None,
         offset: int,
+        product_id: int | None = None,
         limit: int,
     ) -> tuple[list[tuple[PurchaseOrder, int, Decimal]], int]:
         query = select(PurchaseOrder)
@@ -145,6 +146,13 @@ class PurchaseOrderRepository:
             query = query.where(PurchaseOrder.status.in_(statuses))
         if supplier_id is not None:
             query = query.where(PurchaseOrder.supplier_id == supplier_id)
+        if product_id is not None:
+            query = query.where(
+                exists().where(
+                    PurchaseOrderLine.purchase_order_id == PurchaseOrder.id,
+                    PurchaseOrderLine.product_id == product_id,
+                )
+            )
         if search:
             query = query.where(PurchaseOrder.code.ilike(contains_pattern(search)))
         if late_on is not None:

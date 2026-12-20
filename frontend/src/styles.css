@@ -1283,6 +1283,10 @@ h5.ant-typography.pick-list__subtitle {
   width: auto;
 }
 
+.report-filters__note {
+  margin-top: 12px;
+}
+
 .field-label__text {
   color: var(--c-text-secondary, inherit);
   font-size: 14px;
@@ -1303,6 +1307,18 @@ h5.ant-typography.pick-list__subtitle {
 .movement-type-switch--out .ant-segmented-item-selected,
 .movement-type-switch--out .ant-segmented-thumb {
   background: #b91c1c;
+}
+
+/* Barkod tarama penceresindeki elle giriş etiketi; kamera yoksa kalın ve belirgin */
+.barcode-manual-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  color: var(--c-text);
+}
+.barcode-manual-label--muted {
+  font-weight: 400;
+  color: var(--c-text-secondary);
 }
 
 /* Sipariş detayındaki stok yetersiz uyarısı: her eksik ürün ve yanında stok girişi düğmesi */

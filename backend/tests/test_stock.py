@@ -189,6 +189,52 @@ def test_critical_list_puts_the_most_critical_first(client, db, warehouse, make_
     assert count == {"count": 2}
 
 
+def test_out_of_stock_list_shows_active_products_with_zero_stock(client, warehouse, make_product):
+    make_product(sku="T-LOW", stock=1, min_stock=4)
+    make_product(sku="T-EMPTY-SMALL", name="B ürün", stock=0, min_stock=2)
+    make_product(sku="T-EMPTY-BIG", name="C ürün", stock=0, min_stock=9)
+    make_product(sku="T-ZERO-MIN", name="A ürün", stock=0, min_stock=0)
+    make_product(sku="T-PASSIVE", stock=0, min_stock=5, is_active=False)
+    make_product(sku="T-OK", stock=10, min_stock=5)
+    headers = auth_headers(warehouse)
+
+    body = client.get("/stock/out-of-stock", headers=headers).json()
+
+    # Kritik eşiği 0 olan ürün de tükenmiştir; eşiği yüksek olan önce, pasif ürün listelenmez.
+    assert [(p["sku"], p["shortage"]) for p in body["items"]] == [
+        ("T-EMPTY-BIG", 9),
+        ("T-EMPTY-SMALL", 2),
+        ("T-ZERO-MIN", 0),
+    ]
+    assert body["total"] == 3
+    assert {p["stock_status"] for p in body["items"]} == {"out_of_stock"}
+    assert {p["sold_last_30_days"] for p in body["items"]} == {0}
+    # Tükenenler ayrı listelenir; kritik stok sayısı ve listesi değişmez.
+    assert client.get("/stock/critical/count", headers=headers).json() == {"count": 1}
+    assert [p["sku"] for p in client.get("/stock/critical", headers=headers).json()["items"]] == ["T-LOW"]
+
+
+def test_out_of_stock_list_filters_by_category_and_pages(client, warehouse, make_product, make_category):
+    shoes, bags = make_category(), make_category()
+    make_product(shoes, sku="T-SHOE-1", stock=0, min_stock=3)
+    make_product(shoes, sku="T-SHOE-2", stock=0, min_stock=1)
+    make_product(bags, sku="T-BAG", stock=0, min_stock=2)
+    headers = auth_headers(warehouse)
+
+    body = client.get(
+        "/stock/out-of-stock", headers=headers, params={"category_id": shoes.id, "page": 2, "page_size": 1}
+    ).json()
+
+    assert body["total"] == 2
+    assert [p["sku"] for p in body["items"]] == ["T-SHOE-2"]
+
+
+def test_out_of_stock_list_is_for_staff_only(client, customer):
+    response = client.get("/stock/out-of-stock", headers=auth_headers(customer))
+
+    assert response.status_code == 403
+
+
 # (stok, minimum) sınır durumları: tükendi, kritik ve yeterli arasındaki tüm geçişler.
 STOCK_CASES = [(0, 0), (0, 5), (1, 5), (4, 5), (5, 5), (6, 5), (3, 0)]
 # (stok, reorder_point) min_stock = 5 iken: eşik min_stock'tan küçük, büyük ve sıfır.
