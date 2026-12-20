@@ -29,6 +29,7 @@ const cameraUnavailableMessages = {
   unsupported: `Kamera kullanılamıyor: bu tarayıcı ya da bağlantı kamerayı desteklemiyor. ${MANUAL_HINT}`,
   denied: `Kamera izni verilmedi. ${MANUAL_HINT}`,
   failed: `Kamera açılamadı. ${MANUAL_HINT}`,
+  noDetector: `Bu tarayıcı kamerayla barkod okumayı desteklemiyor. ${MANUAL_HINT}`,
 } as const;
 
 /** Kamera yalnızca güvenli bağlamda (https ya da localhost) ve getUserMedia destekleniyorsa açılabilir. */
@@ -101,6 +102,12 @@ export function BarcodeScannerModal({ open, onClose, onDetected }: BarcodeScanne
         markUnavailable(cameraUnavailableMessages.unsupported);
         return;
       }
+      // Barkod algılama yoksa kamera görüntüsü işe yaramaz; izin istemeden doğrudan elle girişe geçilir.
+      const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
+      if (!Detector) {
+        markUnavailable(cameraUnavailableMessages.noDetector);
+        return;
+      }
       setCameraState('starting');
 
       try {
@@ -123,14 +130,6 @@ export function BarcodeScannerModal({ open, onClose, onDetected }: BarcodeScanne
 
         setCameraState('ready');
         setErrorMessage(null);
-
-        const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
-        if (!Detector) {
-          setErrorMessage(
-            'Tarayıcı otomatik barkod algılamayı desteklemiyor; barkodu/SKU kodunu aşağıdan okutabilir veya yazabilirsiniz.',
-          );
-          return;
-        }
 
         const detector = new Detector({
           formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'],

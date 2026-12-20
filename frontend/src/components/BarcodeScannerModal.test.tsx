@@ -3,7 +3,7 @@ import { App, ConfigProvider } from 'antd';
 import trTR from 'antd/locale/tr_TR';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/api/client';
 import { StockPage } from '@/pages/stock/StockPage';
 import { BarcodeScannerModal } from './BarcodeScannerModal';
@@ -13,6 +13,7 @@ const cameraUnavailableMessages = {
     'Kamera kullanılamıyor: bu tarayıcı ya da bağlantı kamerayı desteklemiyor. Barkodu elle yazıp Ara’ya basın.',
   denied: 'Kamera izni verilmedi. Barkodu elle yazıp Ara’ya basın.',
   failed: 'Kamera açılamadı. Barkodu elle yazıp Ara’ya basın.',
+  noDetector: 'Bu tarayıcı kamerayla barkod okumayı desteklemiyor. Barkodu elle yazıp Ara’ya basın.',
 };
 
 vi.mock('@/api/client', async () => {
@@ -132,7 +133,15 @@ describe('BarcodeScannerModal camera fallback', () => {
     Object.defineProperty(window, 'isSecureContext', { value, configurable: true });
   }
 
+  beforeEach(() => {
+    // Kamera akışını sınamak için barkod algılayıcısı olan bir tarayıcı varsayılır.
+    (window as unknown as Record<string, unknown>).BarcodeDetector = class {
+      detect = vi.fn().mockResolvedValue([]);
+    };
+  });
+
   afterEach(() => {
+    delete (window as unknown as Record<string, unknown>).BarcodeDetector;
     vi.restoreAllMocks();
     if (originalMediaDevices) Object.defineProperty(navigator, 'mediaDevices', originalMediaDevices);
     else delete (navigator as unknown as Record<string, unknown>).mediaDevices;
@@ -166,6 +175,16 @@ describe('BarcodeScannerModal camera fallback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ara' }));
 
     expect(onDetected).toHaveBeenCalledWith('ELK-0001');
+  });
+
+  it('goes straight to manual entry without asking for the camera when barcode detection is unsupported', async () => {
+    delete (window as unknown as Record<string, unknown>).BarcodeDetector;
+    const getUserMedia = vi.fn();
+    setMediaDevices({ getUserMedia });
+    renderScanner();
+
+    await expectManualEntry(cameraUnavailableMessages.noDetector);
+    expect(getUserMedia).not.toHaveBeenCalled();
   });
 
   it('treats a browser without getUserMedia as unsupported', async () => {
