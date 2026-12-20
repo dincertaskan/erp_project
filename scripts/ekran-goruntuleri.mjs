@@ -63,8 +63,23 @@ async function login(email) {
   return (await res.json());
 }
 
+// Sayfa çizilene kadar bekler: kök öğe dolu, yükleme göstergesi yok. İlk açılışta geliştirme sunucusu
+// modülleri derlerken sabit bekleme yetmeyebiliyor (boş beyaz görüntü).
+async function waitForRender(timeout = 20000) {
+  const started = Date.now();
+  while (Date.now() - started < timeout) {
+    const ready = await evaluate(
+      `document.readyState === 'complete' && (document.querySelector('#root')?.childElementCount ?? 0) > 0 && !document.querySelector('.ant-spin-spinning, .ant-skeleton-active')`,
+    ).catch(() => false);
+    if (ready) return;
+    await sleep(250);
+  }
+}
+
 async function go(path, wait = 2500) {
   await send('Page.navigate', { url: APP + path });
+  await sleep(500);
+  await waitForRender();
   await sleep(wait);
 }
 
@@ -97,7 +112,9 @@ const authGet = async (token, path) =>
 const clickText = (selector, text) =>
   `(() => { const el = [...document.querySelectorAll(${JSON.stringify(selector)})].find(e => e.textContent.trim().includes(${JSON.stringify(text)})); if (el) el.click(); return !!el; })()`;
 
-// --- Herkese açık ekranlar
+// --- Herkese açık ekranlar (açık tema)
+await go('/login');
+await evaluate(`localStorage.clear(); localStorage.setItem('erp-theme', 'light'); true`);
 await go('/login');
 await shot('01-giris');
 await go('/register');
@@ -183,11 +200,11 @@ await go('/categories', 2500);
 await shot('34-yonetici-kategoriler');
 await go('/orders', 3000);
 await shot('35-yonetici-siparisler');
-const pendingOrders = await (await fetch(`${API}/orders?status=pending&page_size=20`, { headers: { Authorization: `Bearer ${admin.access_token}` } })).json();
+const pendingOrders = await (await fetch(`${API}/orders?status=pending&page_size=100`, { headers: { Authorization: `Bearer ${admin.access_token}` } })).json();
 const withShortage = [];
 for (const o of pendingOrders.items) {
   const d = await (await fetch(`${API}/orders/${o.id}`, { headers: { Authorization: `Bearer ${admin.access_token}` } })).json();
-  if (d.shortages?.length) withShortage.push(d.id);
+  if (d.shortages?.length && !d.shortages.some((s) => s.name.startsWith('Deney ürünü'))) withShortage.push(d.id);
 }
 if (withShortage[0]) { await go(`/orders/${withShortage[0]}`, 3000); await shot('36-yonetici-siparis-detayi-eksik-stok'); }
 const partial = pos.items.find((o) => o.status === 'partially_received');
