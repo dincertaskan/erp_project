@@ -115,6 +115,7 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Belgeler
 
+- Kullanıcı kılavuzu: kayıt ekranındaki şifre göster/gizle simgesi ve yöneticinin sipariş iptal onay penceresi eklendi; menü grup adları ve stok penceresi başlıkları ekrandaki yazımla eşitlendi
 - README Türkçe ve İngilizce olarak yeniden düzenlendi: logo, ekran görüntüleri, rollere göre özellikler ve hızlı başlangıç; ayrıntılı kurulum ve işletim bölümleri `docs/kurulum-ve-isletim.md` dosyasına taşındı (#193)
 - Kullanıcı kılavuzu: role göre menü grupları, "Stok girişi yap" akışı, iki yerden sipariş iptali, kritik eşik ve Tükenenler sözlüğü, satın alma teslim alma önceliği; ekran görüntüleri yenilendi ve 10 yeni ekran eklendi (#191)
 - Kullanıcı kılavuzu ekran görüntüleri güncel Amberp temasıyla yeniden çekildi

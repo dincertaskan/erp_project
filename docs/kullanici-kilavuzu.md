@@ -80,7 +80,7 @@ Arka arkaya çok sayıda hatalı deneme yapılırsa giriş bir süre engellenir 
 
 1. Giriş ekranında "Kayıt Ol" bağlantısına tıklayın.
 2. "Ad Soyad", "E-posta", isteğe bağlı "Telefon (isteğe bağlı)", "Şifre" ve "Şifre Tekrarı" alanlarını doldurun. Mağaza sizin için daha önce müşteri kaydı açtıysa size iletilen kodu "Davet kodu (isteğe bağlı)" alanına girin; hesabınız bu kayda bağlanır ve önceki siparişlerinizi "Siparişlerim"de görürsünüz.
-3. "Şifre" alanının altında şifre kuralları listelenir. Yazmaya başlamadan önce her kuralın yanında gri bir nokta vardır; yazdıkça sağlanan kural yeşil tikle işaretlenir, sağlanmayan kural gri kalır. Formu göndermeye çalıştığınızda sağlanmayan kurallar kırmızı çarpıyla gösterilir.
+3. "Şifre" alanının altında şifre kuralları listelenir. Yazmaya başlamadan önce her kuralın yanında gri bir nokta vardır; yazdıkça sağlanan kural yeşil tikle işaretlenir, sağlanmayan kural gri kalır. Formu göndermeye çalıştığınızda sağlanmayan kurallar kırmızı çarpıyla gösterilir. "Şifre" ve "Şifre Tekrarı" alanlarının sağındaki göz simgesine basınca yazdığınız şifre görünür; yeniden basınca gizlenir.
 4. "Demo sistem olduğunu biliyorum, gerçek kişisel veri girmeyeceğim." kutusunu işaretleyip "Hesap Oluştur" butonuna basın. Kutu işaretli değilse hemen altında kırmızı bir uyarı çıkar.
 5. "Hesabınız oluşturuldu" mesajıyla giriş ekranına dönülür; yeni hesapla giriş yapın.
 
@@ -89,6 +89,8 @@ Kayıt formundan açılan hesaplar her zaman Müşteri rolündedir. E-postanıza
 ![Kayıt ekranı](images/02-kayit.jpg)
 
 ![Kayıt formunda şifre kuralları yazarken işaretleniyor](images/03-kayit-sifre-kurallari.jpg)
+
+![Göz simgesiyle şifre gösteriliyor](images/04-kayit-sifre-goster.jpg)
 
 ### Ürün bulma
 
@@ -153,7 +155,7 @@ Tedarikçiden gelen mal "Satın Alma Siparişleri" sayfasından teslim alınır 
 
 1. "Stok" grubundan "Stok İşlemleri" sayfasını açın. Üstte "Aktif Ürün", "Kritik Stok" ve "Bugünkü Hareket" sayıları yer alır.
 2. Ürünü "Ürün adı veya ürün kodu (SKU) ile arayın" kutusuyla bulun; gerekirse "Kategori" ve "Stok durumu" ile süzün.
-3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok İşlemi" penceresi açılır.
+3. Satırdaki "Giriş" ya da "Çıkış" butonuna basın. "Stok Girişi" ya da "Stok Çıkışı" penceresi açılır.
 4. "İşlem Türü"nü seçin ve gelen ya da çıkan adedi yazın; alanın adı girişte "Gelen adet", çıkışta "Çıkan adet" olur. Buraya yeni toplamı değil, değişen adedi yazın. Pencerede kayıttan sonraki stok her zaman önizlenir (ör. "Kayıttan sonra stok: 413 adetten 414 adede çıkacak"). Ürünün bekleyen bir satın alma siparişi varsa pencerede bilgi kutusu ve siparişe giden bağlantı görünür; tedarikçiden gelen malı o siparişten teslim almanız önerilir, doğrudan giriş yine yapılabilir. "Açıklama" girişte isteğe bağlı, çıkışta zorunludur (ör. sayım farkı, fire).
 5. "Kaydet" ile işlemi tamamlayın. İşlem sonucunda ürün kritik stoka düşecekse pencerede "İşlem sonrası ürün kritik stoka düşecek.", stok 0'a inecekse "İşlem sonrası ürün tükenecek." uyarısı görünür.
 
@@ -169,7 +171,7 @@ Mevcut stoktan fazla çıkış yapılamaz; bu durumda "Yetersiz stok. Mevcut: ..
 
 "Stok İşlemleri" sayfasında ürünü barkoduyla ya da SKU'suyla hızlıca bulabilirsiniz. Arama kutusu ürün adında ya da SKU'da eşleşen ürünleri bulur; barkodla bulmak için barkod etiketlerinde SKU kodu bulunmalıdır.
 
-- **USB ya da el tipi barkod okuyucu:** sayfa açıldığında imleç arama kutusundadır. Etiketi okutun; okuyucu kodu yazıp Enter'a basar. Tek bir ürün eşleşirse "Stok İşlemi" penceresi giriş seçili olarak doğrudan açılır. Birden fazla ürün eşleşirse liste süzülür, ürünü satırdan seçin.
+- **USB ya da el tipi barkod okuyucu:** sayfa açıldığında imleç arama kutusundadır. Etiketi okutun; okuyucu kodu yazıp Enter'a basar. Tek bir ürün eşleşirse "Stok Girişi" penceresi doğrudan açılır. Birden fazla ürün eşleşirse liste süzülür, ürünü satırdan seçin.
 - **Kamera (telefon, tablet, dizüstü):** arama kutusunun yanındaki "Barkod Tara" butonuna basın. "Kamerayla Barkod / SKU Tara" penceresinde tarayıcı kamera izni ister; izin verin ve barkodu kameraya gösterin (arka kamera tercih edilir). Kod okununca pencere kapanır, kod arama kutusuna yazılır ve tek ürün eşleşirse işlem penceresi açılır. Code 128, Code 39, EAN-13, EAN-8, UPC ve QR kodlar tanınır.
 - **Elle giriş:** aynı penceredeki "Barkod / SKU Kodu (manuel veya okuyucu ile)" alanına kodu yazıp "Ara" butonuna ya da Enter'a basın.
 
@@ -266,7 +268,7 @@ Depo Personeli ürün ve kategori ekleyemez, ürün maliyetini göremez.
 
 ERP Asistanı, stok bilgilerini menülerde gezinmeden Türkçe bir soruyla getirir. Asistan yalnızca bilgi okur; veriyi kendisi değiştirmez. Asistanı Depo Personeli ve Yönetici kullanır; Müşteri hesabıyla asistan kullanılamaz.
 
-1. "GENEL" grubundan "ERP Asistanı" sayfasını açın. Sayfa diğer sayfalar gibi sol menüyle birlikte açılır; başka bir sayfaya menüden geçebilirsiniz.
+1. "Genel" grubundan "ERP Asistanı" sayfasını açın. Sayfa diğer sayfalar gibi sol menüyle birlikte açılır; başka bir sayfaya menüden geçebilirsiniz.
 2. Sorunuzu kutuya yazıp "Sor" butonuna ya da Enter'a basın. Hazır sorulardan birine ("Genel stok özeti nedir?", "Kritik stoktaki ürünleri listele" vb.) tıklayarak da sorabilirsiniz.
 3. "Yanıt" kartında kısa bir özet, sayısal değerler kartlarda, liste sonuçları tabloda (sayfa başına 8 satır) gösterilir. Sayılar ve tutarlar Türkçe biçimdedir (ör. 32.959 ya da 1.250,00 ₺); tabloda ürün ve kategori gibi kayıtlar adlarıyla, stok durumu ve hareket türü Türkçe karşılıklarıyla yazılır. Kartın başlığındaki etiketler hangi sorgunun çalıştığını ("Stok Özeti", "Kritik Stok", "Stok Hareketleri", "Talep Tahminleri", "Satış Raporu") ve sonucun durumunu ("Tamamlandı", "Onay Gerekli", "Onaylandı") gösterir.
 
@@ -295,7 +297,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Genel Bakış
 
-"GENEL" grubundaki "Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
+"Genel" grubundaki "Genel Bakış" sayfasında "Bugünkü Satış", "Bu Ayki Satış", "Onay Bekleyen Sipariş" ve "Kritik Stoktaki Ürün" kartları, "Satış Trendi" grafiği, "En Çok Satan Ürünler", "Kritik Stoktaki Ürünler" ve "Son Siparişler" listeleri yer alır. "Tümünü Gör" bağlantıları ilgili sayfaya gider.
 
 ![Genel bakış](images/30-yonetici-dashboard.jpg)
 
@@ -329,7 +331,7 @@ Girişten sonra "Genel Bakış" sayfası açılır. Yönetici, Depo Personelinin
 
 ### Stok önerileri
 
-"STOK" grubundaki "Stok Önerileri" sayfası (yalnızca yönetici), stoğu kritik eşiğin altına inmiş ürünler için talep tahminlerine göre ne kadar sipariş verilmesi gerektiğini önerir; yönetici her öneriyi onaylar, düzeltir ya da reddeder.
+"Stok" grubundaki "Stok Önerileri" sayfası (yalnızca yönetici), stoğu kritik eşiğin altına inmiş ürünler için talep tahminlerine göre ne kadar sipariş verilmesi gerektiğini önerir; yönetici her öneriyi onaylar, düzeltir ya da reddeder.
 
 1. "Öneri Üret" butonuna basın. Yalnızca stoğu kritik eşiğin altında olan aktif ürünler için "Beklemede" durumunda öneri oluşur (eşik "Kritik stok" sayfasındakiyle aynıdır). Şu ürünler atlanır:
    - zaten bekleyen bir önerisi olanlar (bir üründe aynı anda tek bekleyen öneri olur),
@@ -366,6 +368,8 @@ Diğer işlemler: "Kargoya Ver" (Hazırlanıyor → Kargolandı; takip numarası
 ![Sipariş listesi](images/35-yonetici-siparisler.jpg)
 
 ![Sipariş onay penceresi](images/52-yonetici-onay-penceresi.jpg)
+
+![Sipariş iptal onay penceresi: "İptal Et" iptali onaylar, "Vazgeç" pencereyi kapatır](images/55-yonetici-iptal-onayi.jpg)
 
 ### Yetersiz stoğu çözme
 
@@ -433,7 +437,7 @@ Yönetici kendi rolünü değiştiremez ve kendi hesabını pasife alamaz. Siste
 
 ### İşlem geçmişi
 
-"YÖNETİM" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması, stok önerileri ("Öneri Üretimi": oluşan ve atlanan öneri sayıları ile kategori, "Öneri Kararı": karar, durum, sipariş miktarı ve açılan satın alma taslağı, "Öneri Temizliği": temizlik komutunun sildiği kayıt sayıları), başarısız giriş denemeleri ve yanlış mevcut şifreyle yapılan şifre değiştirme denemeleri ("Hatalı Şifre Değiştirme").
+"Yönetim" grubundaki "İşlem Geçmişi" sayfası, kritik işlemlerin kim tarafından ne zaman yapıldığını gösterir: rol değişikliği, kullanıcı ve müşteri durumu (pasife alma, aktifleştirme), ürün fiyatı ya da maliyeti değişikliği, sipariş iptali, stok sayımının tamamlanması, stok önerileri ("Öneri Üretimi": oluşan ve atlanan öneri sayıları ile kategori, "Öneri Kararı": karar, durum, sipariş miktarı ve açılan satın alma taslağı, "Öneri Temizliği": temizlik komutunun sildiği kayıt sayıları), başarısız giriş denemeleri ve yanlış mevcut şifreyle yapılan şifre değiştirme denemeleri ("Hatalı Şifre Değiştirme").
 
 1. Sayfa son 7 günün kayıtlarıyla açılır, en yeni kayıt en üsttedir.
 2. "Tarih" aralığı, "Olay" (birden fazla seçilebilir) ve "Kullanıcı" (işlemi yapan kişi, ada ya da e-postaya göre aranır) ile süzüp "Filtrele" butonuna basın.
