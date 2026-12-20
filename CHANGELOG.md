@@ -8,6 +8,10 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Eklenenler
 
+- Demo verisindeki deney kayıtlarını silmeden gizleyen `--deactivate-pilot` seçeneği (#176)
+- Yönetici sipariş listesinde onay bekleyen siparişler için "Stok" sütunu (#173)
+- Sipariş detayındaki stok uyarısından doğrudan stok girişi (#178)
+- Ürün kodu, kritik eşik, min. stok ve eksik miktar için açıklama simgeleri (#181)
 - Proje iskeleti: kök `.gitignore`, sabitlenmiş bağımlılıklar, Docker Compose ve test kurulumu (#10, #11)
 - Yeni veri modeli, Alembic migration'ları ve başlangıç verisi (#13)
 - JWT kimlik doğrulama, rol denetimi ve kullanıcı yönetimi (#14, #30)
@@ -42,6 +46,14 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Değişenler
 
+- Mağazada "Sepetim" yazısı, büyük sepet rozeti ve "Sepete eklendi" bildirimi; adet kutusunda etiket ile − ve + düğmeleri (#172)
+- Kayıt sayfası sıkılaştırıldı; isteğe bağlı alanlar işaretlendi, şifre kuralları yazarken gösteriliyor (#174)
+- Depo personeli menüsünde siparişler "Sevkiyat" grubunda; kargo penceresinde son kullanılan firma seçili geliyor (#175)
+- Asistan depo personeline yalnızca yetkili olduğu hazır soruları gösteriyor (#177)
+- Stok giriş/çıkış penceresinde belirgin sekme, seçime göre başlık ve önceki/yeni değeri yazan bildirim (#178)
+- Satış raporunda gruplama düğmeleri, tablonun üstünde gruplama açıklaması ve Excel uyarısı (#179)
+- Sepet özetinde "Fiyatlara KDV dahildir" notu; son kullanılan ödeme yöntemi seçili geliyor (#180)
+- Bağımlılık güncellemeleri: FastAPI, Uvicorn, bcrypt, Ruff, Vitest, React Query, Ant Design Plots, Playwright (#182)
 - Sayfaya özgü liste istatistikleri ve işletim düzeltmeleri (#47)
 - Üretim Compose dosyası, Docker sağlamlaştırması ve CI kapıları (#48)
 - Kimlik doğrulama, giriş sınırlama ve yapılandırma sağlamlaştırması (#57)
@@ -91,6 +103,7 @@ Her satırın sonunda ilgili PR numarası yer alır.
 
 ### Belgeler
 
+- Kullanıcı kılavuzu ekran görüntüleri güncel Amberp temasıyla yeniden çekildi
 - API özeti, kullanıcı kılavuzu ve lisans listesi (#41, #45)
 - Deney sonuçları: post-hoc testler, etki büyüklükleri, geçerlilik tehditleri ve yeniden çalıştırmalar (#49, #72, #88)
 - Kullanıcı kılavuzu ekran görüntüleri ve güncellemeleri (#50, #63, #74, #125)
