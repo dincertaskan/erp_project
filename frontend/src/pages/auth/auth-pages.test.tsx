@@ -114,6 +114,56 @@ describe('RegisterPage', () => {
     ]);
   });
 
+  const ruleStates = () =>
+    within(screen.getByRole('list', { name: 'Şifre kuralları' }))
+      .getAllByRole('listitem')
+      .map((item) => item.getAttribute('data-state'));
+
+  it('starts every password rule as a neutral dot and shows ticks while typing', () => {
+    const { container } = renderRoutes(routes, '/register');
+
+    expect(ruleStates()).toEqual(['pending', 'pending', 'pending', 'pending']);
+    expect(container.querySelectorAll('.password-rules__dot')).toHaveLength(4);
+    expect(container.querySelector('.password-rules .anticon-close-circle')).toBeNull();
+
+    type('Şifre', 'demo12');
+    expect(ruleStates()).toEqual(['pending', 'pending', 'met', 'met']);
+    expect(container.querySelectorAll('.password-rules .anticon-check-circle')).toHaveLength(2);
+    expect(container.querySelector('.password-rules .anticon-close-circle')).toBeNull();
+  });
+
+  it('shows a red cross on unmet password rules only after a submit attempt', async () => {
+    const post = vi.spyOn(api, 'post');
+    const { container } = renderRoutes(routes, '/register');
+
+    type('Şifre', 'demo12');
+    fireEvent.click(screen.getByRole('button', { name: 'Hesap Oluştur' }));
+
+    await waitFor(() => expect(ruleStates()).toEqual(['failed', 'failed', 'met', 'met']));
+    expect(container.querySelectorAll('.password-rules .anticon-close-circle')).toHaveLength(2);
+    expect(post).not.toHaveBeenCalled();
+
+    type('Şifre', 'Demo1234');
+    expect(ruleStates()).toEqual(['met', 'met', 'met', 'met']);
+  });
+
+  it('warns right under the consent box when it is not ticked', async () => {
+    const post = vi.spyOn(api, 'post');
+    renderRoutes(routes, '/register');
+
+    type('Ad Soyad', 'Deniz Ak');
+    type('E-posta', 'deniz@example.com');
+    type('Şifre', 'Demo1234');
+    type('Şifre Tekrarı', 'Demo1234');
+    fireEvent.click(screen.getByRole('button', { name: 'Hesap Oluştur' }));
+
+    const warning = await screen.findByText('Devam etmek için demo sistem olduğunu onaylayın.');
+    const consentItem = screen.getByRole('checkbox').closest('.ant-form-item');
+    expect(consentItem).toContainElement(warning);
+    expect(consentItem).toHaveClass('ant-form-item-has-error');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('marks optional fields and puts the consent box right above the submit button', () => {
     renderRoutes(routes, '/register');
 
