@@ -4,6 +4,7 @@ import { Column } from '@ant-design/plots';
 import { PageContainer } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -25,6 +26,7 @@ import { useCategories } from '@/api/catalog';
 import { api, errorMessage } from '@/api/client';
 import { colors, darkColors } from '@/theme';
 import { formatCurrency, formatNumber } from '@/utils/format';
+import { termHints } from '@/utils/labels';
 import { OrderReportTab } from './OrderReportTab';
 import { ReportError } from './ReportError';
 import { downloadReport, defaultRange, getRangePresets, rangeParams, type DateRange } from './reportShared';
@@ -144,11 +146,11 @@ export function ReportsPage() {
               onChange={(value) => value && setDraft((d) => ({ ...d, range: value as DateRange }))}
             />
           </FieldLabel>
-          <FieldLabel label="Kategori" layout="stacked">
+          <FieldLabel label="Kategori filtresi" layout="stacked" hint={termHints.reportCategoryFilter}>
             <Select
               allowClear
               placeholder="Tümü"
-              aria-label="Kategori"
+              aria-label="Kategori filtresi"
               style={{ width: 120 }}
               popupMatchSelectWidth={false}
               value={draft.categoryId}
@@ -156,9 +158,9 @@ export function ReportsPage() {
               onChange={(categoryId?: number) => setDraft((d) => ({ ...d, categoryId }))}
             />
           </FieldLabel>
-          <FieldLabel label="Gruplama" layout="stacked">
+          <FieldLabel label="Gruplama (satırlar neye göre toplansın)" layout="stacked">
             <Segmented<GroupBy>
-              aria-label="Gruplama"
+              aria-label="Gruplama (satırlar neye göre toplansın)"
               value={draft.groupBy}
               options={groupOptions}
               onChange={(groupBy) => setDraft((d) => ({ ...d, groupBy }))}
@@ -174,9 +176,17 @@ export function ReportsPage() {
             disabled={!hasData}
             onClick={download}
           >
-            Excel
+            Excel&apos;e Aktar
           </Button>
         </Space>
+        {draft.groupBy === 'category' && draft.categoryId !== undefined ? (
+          <Alert
+            type="info"
+            showIcon
+            className="report-filters__note"
+            message="Kategori filtresi seçiliyken kategoriye göre gruplama tek satırlık bir rapor verir."
+          />
+        ) : null}
         {stale ? (
           <Typography.Paragraph type="warning" role="status" style={{ margin: '12px 0 0' }}>
             Filtreler değişti. Tablo ve Excel dosyası son listelenen raporu gösteriyor ({reportCaption(applied)}).
